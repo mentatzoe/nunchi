@@ -2,6 +2,8 @@
 
 **Agreed.** The first usable version lets an application record a conversation and request a social reading for one participant. The application decides how to act on it.
 
+Nunchi provides the JSON-RPC API, CLI and tool definitions. Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
+
 ## Delivery milestones
 
 Core API development and dataset preparation can proceed in parallel. Room management can start as soon as the core API persists events.

@@ -2,6 +2,8 @@
 
 Nunchi provides social readings of shared conversations. The calling application supplies events and decides how to use the results.
 
+Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
+
 | Document | Purpose |
 | --- | --- |
 | [Overview](Nunchi-Overview.md) | Product and development status |

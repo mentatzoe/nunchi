@@ -101,8 +101,9 @@ Let callers choose deterministic selection rules and excerpt size limits. Count 
 
 Nunchi works independently of the conversation channel, agent runtime and model provider. Applications supply the events, participant and room information, relationships and revisions. Nunchi uses a configured endpoint for assessments that require a model.
 
-The following responsibilities stay outside the library.
+**Out of scope**
 
+- Integrations with caller applications, including MCP bridges, agent plugins and agent runners.
 - Connecting to channels, collecting events and delivering messages or reactions.
 - Scheduling turns, choosing responses, coordinating participation, taking actions, maintaining private tasks and commitments, and moderating conversations.
 - Starting and stopping the library process, authenticating callers, controlling access, and deciding which tools to register and expose.

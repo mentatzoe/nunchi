@@ -18,6 +18,10 @@ Earlier editorial changes clarified the library’s social purpose, examples and
 
 The revision clarifies that callers can combine standard and custom dimensions. Each assessment retains its settings and result whether it runs locally, uses its own model request or shares one with other assessments. The seven capabilities are unchanged.
 
+### Caller application integrations
+
+The system boundary now explicitly excludes integrations with caller applications, including MCP bridges, agent plugins and agent runners.
+
 ## 7 December 2026
 
 ### Proposal subtitle

@@ -2,6 +2,8 @@
 
 Nunchi is a library for interpreting the social dynamics of shared conversations. The caller supplies events and requests a reading for a participant. The caller owns the messaging connection and decides how to act. Nunchi runs no agent and schedules no turns.
 
+Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
+
 **Architecture.** A Python process exposes 21 operations through JSON-RPC 2.0 over standard input and output. The host can reuse the process across requests. Local SQLite holds history and settings.
 
 A reading returns separate results for the questions the caller asks. Nunchi can answer them locally, send separate model requests or combine compatible assessments in one request. The result contract is the same in each case.

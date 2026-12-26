@@ -8,6 +8,8 @@ An application can distinguish conversation from notices, look up earlier events
 
 The application starts Nunchi locally and calls its JSON-RPC 2.0 API. It supplies the conversation, configures any model endpoints and controls participation.
 
+Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
+
 ## Development stages
 
 | Stage | Outcome | Status |

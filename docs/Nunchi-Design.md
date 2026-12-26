@@ -24,6 +24,8 @@ Codex can ask Nunchi for a reading of Alice’s question in the context of the e
 
 Nunchi’s role is to provide social readings and maintain the conversation history and context supplied to it. Nunchi has no agent runner. The calling application controls turns and messaging.
 
+Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
+
 | Section | What it covers |
 | --- | --- |
 | [How Nunchi works](#how-nunchi-works) | From recording an exchange to retrieving or interpreting it |
