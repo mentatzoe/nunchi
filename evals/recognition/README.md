@@ -1,5 +1,7 @@
 # Conversation recognition study
 
+[Case index](../README.md#recognition-cases) · [Evidence variants](cases.md) · [Platform results](platforms.md)
+
 Can the same words be a status notice in one event and a conversational reply in another? A preliminary study on 18 December 2026 varied which evidence two AI reviewers saw. Run `python evals/recognition/report.py` from the repository root to reproduce the counts from the saved judgements.
 
 | Question | Result |

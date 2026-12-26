@@ -112,6 +112,8 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 ### Assessment evaluation and default selection
 
+[Conversation scenes](../evals/README.md#conversation-scenes) · [Recognition cases](../evals/README.md#recognition-cases) · [Verification checks](../evals/README.md#verification-checks) · [Platform results](../evals/README.md#platform-results)
+
 **Depends on** multi-target social interpretation and results from the development evaluations.
 
 Run the following comparisons as the relevant operations become available. Use development cases to select methods and defaults. Reserve the held-out cases for release qualification.
