@@ -1,7 +1,8 @@
 """Reproduce counts from the preliminary review. No inference or network calls."""
+
+import json
 from collections import Counter
 from pathlib import Path
-import json
 
 
 def read(name):

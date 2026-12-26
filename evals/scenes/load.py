@@ -35,10 +35,12 @@ def read_cases(split: str = "development") -> Iterator[dict]:
             raise ValueError(f"Inconsistent expectation in {case['case_id']}")
         yield {
             "case": case,
-            "input": deepcopy({
-                "room": scene["room"],
-                "participants": scene["participants"],
-                "events": scene["events"][:stop],
-            }),
+            "input": deepcopy(
+                {
+                    "room": scene["room"],
+                    "participants": scene["participants"],
+                    "events": scene["events"][:stop],
+                }
+            ),
             "expected": expected,
         }

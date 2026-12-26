@@ -61,10 +61,14 @@ class SceneTests(unittest.TestCase):
             self.assertNotIn(case["case_id"], cases)
             cases[case["case_id"]] = item
             self.assertEqual(set(inputs), {"room", "participants", "events"})
-            self.assertIn(case["participant_id"], {p["participant_id"] for p in inputs["participants"]})
+            self.assertIn(
+                case["participant_id"], {p["participant_id"] for p in inputs["participants"]}
+            )
             available = [e["event_id"] for e in inputs["events"]]
             self.assertEqual(available[-1], case["targets"][-1])
-            self.assertTrue(set(case["targets"]) <= set(case["relevant_event_ids"]) <= set(available))
+            self.assertTrue(
+                set(case["targets"]) <= set(case["relevant_event_ids"]) <= set(available)
+            )
             self.assertEqual(item["expected"] is None, case["kind"] == "survey")
         self.assertEqual({k for k, v in cases.items() if v["expected"]}, {"07-address", "25-offer"})
 
