@@ -1,0 +1,331 @@
+# Nunchi technical design
+
+Nunchi is a library for interpreting the social dynamics of shared conversations. The caller supplies events and requests a reading for a participant. The caller owns the messaging connection and decides how to act. Nunchi runs no agent and schedules no turns.
+
+**Architecture.** A Python process exposes 21 operations through JSON-RPC 2.0 over standard input and output. The host can reuse the process across requests. Local SQLite holds history and settings.
+
+A reading returns separate results for the questions the caller asks. Nunchi can answer them locally, send separate model requests or combine compatible assessments in one request. The result contract is the same in each case.
+
+## How an application uses Nunchi
+
+A caller in any language can launch the executable and exchange JSON. For a persistent session, start `nunchi rpc` and keep its input open. The example follows one application from recording messages to using a reading.
+
+| Step | Application | Nunchi |
+| --- | --- | --- |
+| Start | Launch the process with a store and approved endpoint configuration. | Read local settings. Open the store on first use. |
+| Set up | Create the room and identify participants. | Return records with stable IDs. |
+| Record | Send three events with `record_events`. | Commit each event independently and return three statuses. |
+| Read | After confirming the writes, send `request_reading` for Alice’s question. | Select evidence, run the judges and return a reading. |
+| Continue | Send further calls and match replies by ID. | Reuse the store and HTTP connections. Keep separate requests independent. |
+| Finish | Close standard input after the last request. | Finish accepted work, flush replies, release resources and exit. |
+
+No native language binding is required. The public contract consists of the method names, JSON schemas, effects and errors. The Python modules behind them are private.
+
+## Architecture at a glance
+
+| Decision | Why it matters |
+| --- | --- |
+| One operation registry | The protocol, commands and tool definitions share the same names, input rules, effects and results. |
+| SQLite on a local filesystem | Separate processes on the same machine can share history without a database service. Writes take turns. |
+| One snapshot per reading | Later arrivals can change the count of newer events without changing what the judges saw. |
+| Independent assessment results | If excerpt tone times out, the caller still receives the summary, target tone and any other completed parts. |
+
+A recorded message is immediately available to subsequent requests against the same store. Recording alone never invokes a model.
+
+## From request to reading
+
+Alice offers to host the first round of a trivia night. Codex replies “Trivia night sounds great!” Later, Alice asks “Codex, are you hosting the first round then? What time?” The application requests a reading of Alice’s question for Codex.
+
+Nunchi takes two short reads of the room. The first fixes the evidence and settings. The second counts events after the last target just before returning the result. Between those reads, another caller can record a message without waiting for any judge to finish.
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant R as Reading
+    participant S as SQLite
+    participant J as Judges
+    C->>R: Read for Codex
+    Note over R,S: Read transaction
+    R->>S: Load evidence and settings
+    S-->>R: Snapshot
+    Note over R,J: No open transaction
+    R->>J: Recognise Alice’s question
+    J-->>R: Conversational
+    R->>J: Interpret with the shared excerpt
+    J-->>R: Results or errors by part
+    Note over R,S: Fresh read transaction
+    R->>S: Count events after the target
+    S-->>R: Count and latest reference
+    R-->>C: Reading package
+```
+
+A possible summary is “Alice may have taken your enthusiasm as an offer to host.” The caller receives the underlying messages and the results of each assessment, including any uncertainty or failure.
+
+## One implementation of each operation
+
+Use one `asyncio` event loop per process. A reader decodes lines, a dispatcher validates requests and a single writer serialises complete responses. Continue reading while model requests run so independent calls and cancellation can proceed.
+
+Register each operation with its name, request and result types, effects and handler. Generate the JSON schemas, tool descriptions and command help from strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models. Version the wire contract independently of the store.
+
+Room manages records. Settings resolves overrides. Social reading coordinates the judges and assembles results. Only storage workers access SQLite. Only judges call the model endpoint.
+
+| Entry point | How the caller uses it |
+| --- | --- |
+| JSON-RPC | Start `nunchi rpc`. Send UTF-8 requests, one JSON value per line. Match replies to outstanding IDs. Diagnostics use standard error. |
+| Command line | Run `nunchi fetch` or another operation. Send its params object on standard input. Read one result or error on standard output. The process exits after that call. |
+| Tools | Ask `tool_definitions` for schemas. Register selected definitions in the host. Send tool arguments to the matching JSON-RPC method. |
+
+One-shot commands exit with a non-zero status for a rejected operation. A returned batch or reading can include failed parts. Inspect those statuses even on a successful command.
+
+Use a kind tag and string IDs for references in JSON. A caller can copy this reference from a tool result into a command line request for `fetch` against the same store.
+
+```json
+{
+  "kind": "event",
+  "room_id": "Trivia",
+  "event_id": "question"
+}
+```
+
+An explicit selection replaces the default list of retrieval, inspection and assessment tools. Only the host registers and invokes the tools. Nunchi returns serialisable definitions.
+
+Validate the request before dispatch. For `record_events`, validate the room argument and non-empty array first. For JSON inputs, decode the individual records only after this check. Apply the same rule to the tool’s input schema. Otherwise one malformed event could prevent the entire batch from reaching the handler.
+
+Reject an invalid parameter shape with the protocol error `-32602`. Use `invalid_input` for a well-formed request that breaks a domain rule, such as an empty target list. A missing event ID inside a valid import fails only that item. Preserve submission order and include a safe error message with every failure.
+
+## Storage and writes
+
+Open the configured store with [APSW](https://pypi.org/project/apsw/), using the platform’s local application data directory by default. Enable foreign keys, write-ahead logging (WAL), full synchronisation and a bounded lock wait. Keep the store on a local filesystem shared by processes on [one machine](https://www.sqlite.org/wal.html).
+
+Use a bounded pool of worker threads with one connection per worker. Start by testing one writer and two readers per store per process. A worker completes a whole transaction before accepting its next job. SQLite serialises writers across processes. No judge holds a transaction open.
+
+Check the SQLite version actually loaded by APSW before opening a store for shared writes. Require a release with the [WAL reset fix](https://www.sqlite.org/releaselog/3_51_3.html) or a verified backport. Reject an unsupported build with `storage_unavailable`. Include the SQLite version in release tests.
+
+| Stored data | Keys and constraints |
+| --- | --- |
+| Rooms and participants | Separate tables keyed by the room ID or participant ID supplied by the caller. A room’s parent points to another room. Memberships use the pair of room and participant IDs. Store extensible metadata as JSON. |
+| Events | Key by room and event ID. Store the supplied actor or author, source, trigger, mentions and optional order. Index the full room ordering key and add an index for the latest message by author. Keep a monotonic import sequence for paging. |
+| Links | Store one row per supplied link with its source event, position, relation and target key. Index both directions. Enforce a foreign key only on the source so that a target may arrive later. |
+| Settings | Store overrides by scope, judge and field. Use an explicit scope key for global, room, participant and participant-in-room values. Store window overrides separately at global and room scope. |
+
+### Recording the exchange
+
+Create the Trivia room with `set_room` and record Alice and Codex with `set_participant`. Give the messages the IDs `offer`, `reply` and `question`. Submit all three event records to `record_events` for Trivia. The operation runs one transaction per event in submission order.
+
+Each transaction starts with `BEGIN IMMEDIATE` to acquire the write lock before reading current state. Check that the room exists. For a new key, insert the event and outgoing links, commit, then report `recorded`. Roll back a failed transaction independently and continue with the next event.
+
+For the same key, compare all supplied event fields, including source, trigger, mentions, order and outgoing links. Compare timestamps as instants, JSON objects by field and text exactly. Preserve list order. Treat omitted lists as empty. Exclude incoming links and the internal import sequence. Return `already_present` for equality or `id_conflict` otherwise. A second writer compares against the first committed version.
+
+`record_edit` and `record_deletion` construct ordinary events with their own IDs, actors if supplied and links to the original. They use the same writer as imports. A deletion can arrive first. Its link resolves as soon as the original arrives. An author ID likewise survives a missing or deleted profile. `fetch_related_events` searches both link indexes, filters by relation and reports missing keys separately from failed lookups.
+
+## Concurrent changes and upgrades
+
+**Metadata and settings.** Apply metadata and settings patches to the latest committed values under the same write lock. Merge at the supplied field paths. An explicit clear removes a value. Concurrent edits to different fields survive and the last commit wins on a shared field. Check the proposed parent’s ancestor chain under this lock to prevent two simultaneous moves creating a cycle.
+
+**Room deletion.** For `delete_room`, check for history under the lock. If the room contains events and the caller has not explicitly requested history deletion, return `invalid_input` without changing anything. On success, detach direct children and remove the room, its history, memberships and scoped settings atomically. An event committed first blocks unconfirmed deletion. A later write to the deleted room fails with `not_found`.
+
+**Participant deletion.** Remove the profile, memberships and scoped settings. Keep author IDs on past events. The caller must never reuse a deleted participant ID. Join and departure events never update membership.
+
+**Upgrades.** Check the schema version inside each read and write transaction, before data access. A mismatch in an already open process returns `storage_unavailable` with the incompatible version. On open, migrate supported older stores under a write lock. Recheck the version after acquiring the lock, run ordered migrations and integrity checks, then commit. Roll back failures. Refuse newer unsupported schemas without modification.
+
+## Four calls about Alice’s question
+
+The target is Alice’s question. The calls that need context use a window of three events. Each operation can run independently.
+
+| Operation | Execution for the trivia exchange |
+| --- | --- |
+| `fetch_excerpt` | Locate the question and scan backwards for three events. Return the offer, reply and question in order. No judge runs. |
+| `recognise` | Assess Alice’s question in isolation. Include any trigger and links without following the links. |
+| `classify` | Give the tone judge all three messages and assess the question. Skip recognition, even if the target is a notice. |
+| `request_reading` | Recognise the question. For a conversational result with default settings, assess addressee, target tone, excerpt tone and summary for Codex. Refresh the count and latest reference. |
+
+After all three writes succeed, send the following request as one line. The example is expanded for readability.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 8,
+  "method": "request_reading",
+  "params": {
+    "participant": "Codex",
+    "targets": [{
+      "kind": "event",
+      "room_id": "Trivia",
+      "event_id": "question"
+    }],
+    "window": 3
+  }
+}
+```
+
+The reply carries ID 8. The result identifies `question` as the sole target. It includes `offer`, `reply` and `question` as evidence. A timed-out excerpt tone assessment appears inside that result. A missing target fails the operation with `not_found`.
+
+## Selecting records
+
+Assign each new room an internal generation ID. Use one ordering key within a room. Compare the UTC timestamp, then whether the supplied `order` is missing, then its integer value when present, then the event ID in binary UTF-8 order. Supplied values precede missing ones. Event bounds compare the full key. Time bounds compare the timestamp alone. Accept RFC 3339 instants with explicit offsets and up to microsecond precision.
+
+Apply all search filters together. Match text literally. Exclude the named `before` and `after` events. On page one, resolve both bounds, including “since last spoke”, and capture the highest committed import sequence for the room in that same read.
+
+Return an opaque cursor only if another page exists. Bind it to the store and room generation, normalised filters, resolved bounds, import sequence ceiling and last returned key. Validate these on continuation. Resume strictly after that key without recomputing “last spoke”. Exclude later imports even if their timestamps fall inside the range. A new search includes them.
+
+For excerpts, scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest message before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
+
+Find the first recorded event independently of the window. Resolve explicit links by room and event ID within the same snapshot. Distinguish an existing event outside the excerpt, a missing event and a failed lookup. Return an empty list for a successful search with no matches.
+
+## Preparing a reading
+
+Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets and unknown dimensions with `invalid_input`. Report missing targets as `not_found`. Deduplicate and sort targets. End the excerpt at the last target.
+
+Include room purpose and norms, the named participant, authors, participants explicitly mentioned and their memberships in this room. Preserve missing profile references. Share the same immutable evidence across interpreting judges. Close the read transaction before assessment. Judges have no database or tool access.
+
+### Selecting the assessments
+
+Run recognition once per target using the same routine as `recognise`. Use the participant’s effective judge settings without adding their profile to recognition evidence. Omit a target only for an evidence-supported non-conversational finding with confidence at or above the minimum. Compare the minimum with confidence alone. The score measures support for the category. A missing confidence, indeterminate finding or failure leaves the target eligible.
+
+Create one job per requested assessment. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested.
+
+Explicit dimensions replace defaults. Keep notices in the excerpt. If all targets qualify for omission, return recognition, records and reasons without invoking interpretation. Standalone classification uses all supplied targets, including notices.
+
+## Shared evidence and input limits
+
+The reading window selects events from the room. Resolve an explicit reply by its indexed key. Keep any author or text fetched beyond the window separate from the excerpt and include it in the evidence budget. Apply each judge’s input limit separately, counting the metadata and messages in the same deterministic UTF-8 JSON encoding. For model requests, also check the model’s context allowance when known, including instructions and space for the response.
+
+1. Protect the entire interval from the earliest target to the last, including intervening events and required metadata. If the window excludes a target, fail the affected jobs with `limit_exceeded`. For `[offer, question]` and a window of two, return both recognitions and the excerpt `[reply, question]`.
+2. Check the protected interval against each job’s limits. Remove only jobs that cannot fit it and report their failures. A recognition job checks its single event independently.
+3. Extend the interval backwards one whole event at a time, including associated metadata, while it fits every remaining job. Freeze the resulting evidence for all interpretation jobs. Return the exact excerpt sent and flag shortening. Retain the selected excerpt if no job can run.
+
+With both of Alice’s messages selected, a full reading with tone as its only dimension returns five interpretation results. It identifies the audience for each message, assesses target tone and excerpt tone, and summarises the exchange. Codex’s reply informs the reading even though the caller selected only Alice’s messages.
+
+### Executing assessments
+
+Select the method for each question from the evaluation results. Candidates include rules, probabilistic decision models, model requests and combinations of these methods. For example, recognition can use an explicit event type when it settles the question and consult a model for ambiguous cases. Each path sees only the original event. Finish recognition before interpreting eligible targets.
+
+**Separate requests.** Use distinct calls for incompatible settings. For example, a summary configured for a different model from tone needs its own call.
+
+**Shared request.** Within one reading, jobs can share a structured response when they use the same authorised endpoint, model, options and evidence, and their instructions and time limits can all be honoured. Give each result its own key and schema. If the model cannot accommodate the combined prompt and response, split the request and retain the original evidence.
+
+**Local decisions.** Rules and probabilistic models use the same evidence and result contracts. They consume no HTTP request slots. Preserve any explicit caller choice of model or prompt when selecting an execution method. Never substitute a different method after an endpoint failure.
+
+## Returning the result
+
+Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. Preserve available records and reference the evidence used. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets.
+
+Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the latest reference. Include edits and deletions. If the room was deleted or replaced, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
+
+**Later event.** The target is Codex’s reply. Alice’s question arrives during assessment. The count is one and the latest reference identifies her question. A forward fetch from the reply retrieves it.
+
+**Late import.** The target is Alice’s question. Codex’s earlier reply arrives during assessment. The count stays zero because the reply precedes the question. A new reading can use it.
+
+## Configuration and model endpoints
+
+Resolve settings from the environment, local `.env`, user configuration and built-in defaults, in that order. Treat each endpoint and model pair as one value. A process keeps its authorised destinations and credentials separate from the store. The caller can set up a direct provider or a compatible gateway.
+
+### Scope of configuration
+
+Apply `configure` to subsequent requests in the same process. A successful call with `save: true` also writes non-secret defaults to the user configuration file. Write atomically. A failed save leaves the active configuration unchanged. Never persist a key.
+
+Wait for the configuration reply before sending dependent calls. In-flight work keeps its original store and endpoint. A one-shot command loses process-local changes at exit. Stored judge overrides, including endpoint identifiers and model names, are shared by all processes using that store.
+
+### Effective settings
+
+Use one resolver for `fetch_settings` and execution. For each judge field, use the first value set for the participant in this room, the participant, the room, all rooms or the configured default. Return the source of each value. Clearing Codex’s three-second limit reveals Trivia’s five-second limit without changing the selected model. Resolve the window separately in request, room, global and built-in order. Clearing an override removes the stored field and restores inheritance.
+
+## Running the judges
+
+Resolve each job’s settings before selecting how to run it. For a model call, validate the endpoint, model and options locally. A missing or unauthorised endpoint yields `provider_failed` for the jobs that require it.
+
+**HTTP.** Use a pooled HTTPX client for each authorised endpoint. Support the Chat Completions request format at a configurable base URL, including gateways such as [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) and [OpenRouter](https://openrouter.ai/docs/api/reference/overview). Reject incompatible options with `invalid_input`. Report a failed request as `provider_failed`.
+
+**Response format.** Request schema enforcement when supported. Otherwise ask for JSON text. Parse and validate both locally. An invalid or missing part returns `invalid_result` for that key. Unparseable output fails every job sharing the response. A transport failure affects the same jobs and returns `provider_failed`. Preserve all other results.
+
+**Recognition.** Use the same routine for `recognise` and the recognition stage of `request_reading`. Each target is assessed in isolation. Include supplied source, trigger and link fields without resolving links. A method can return `indeterminate`. The omission rule applies equally to all methods.
+
+**Credentials.** Bind the credential to the provider and approved base URL, including scheme, host, effective port and path prefix. Obtain this association from trusted host configuration. A changed URL requires its own authorisation. A store override may select only a locally authorised endpoint. Disable redirects and automatic retries. Never forward secrets or conversation evidence to a fallback. Redact logs and errors.
+
+### Concurrency and cancellation
+
+Allow independent calls to overlap within a reading and across requests. Alice’s addressee assessment and the summary can run together once recognition finishes. The caller can still record events, fetch history and cancel a reading while an endpoint is busy.
+
+Limit in-flight model calls with one configurable `asyncio.Semaphore` per process. A shared request uses one slot. A limit of one runs model calls sequentially. Choose the release limit from measurements. Use an `asyncio.TaskGroup` per request and convert expected failures to per-job results before they can cancel unrelated work.
+
+Bound time in the queue separately from execution. Start the execution clock when work begins. Keep jobs with different queue or execution limits separate. Report `timed_out` with phase `queue` or `execution`. Use a monotonic clock, release any slot on every exit and ignore late replies. The endpoint may still finish its own work.
+
+Track active requests by ID. On cancellation stop scheduling further work and cancel outstanding HTTP tasks. A database worker finishes a transaction already committing. Check for cancellation before the next batch item. Return `cancelled` for a stopped request, preserve committed records and ignore a late cancellation.
+
+**Validation.** Keep trusted instructions separate from conversation evidence. Validate requested keys, categories, audience alternatives and evidence references. Accept scores and confidence in the range zero to one or an explicit unavailable value. Nunchi supplies event identities and scope. Never execute returned text.
+
+## Packaging and process lifecycle
+
+Publish one Python package with the `nunchi` command. Use CPython 3.15 as the development baseline. Test installation on 3.14 and 3.15 before declaring the minimum supported version. Check the installed versions of APSW, SQLite, HTTPX and Pydantic alongside the interpreter.
+
+### Installation
+
+Test clean installations on Linux, macOS and Windows for x86-64 and ARM64. Record the operating system, architecture and system library versions. Confirm that binary distributions of APSW and pydantic-core install without a compiler. Advertise only combinations that pass the release tests.
+
+Run the trivia exchange on each target using the installed command. Confirm that a second invocation resolves the first invocation’s references and that a caller can reuse a single process for multiple readings.
+
+### Shutdown and recovery
+
+On end of input, stop accepting requests, finish accepted calls within their limits and flush pending replies before closing the HTTP and database pools. On a broken output pipe, cancel outstanding work and close resources. The caller decides whether to restart the process.
+
+If the process stops after committing an event but before acknowledging it, replay the original event ID and contents. Expect `already_present`. An interrupted reading can be requested again and will use the records available at that time.
+
+## Protocol behaviour
+
+Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing defined in Design. Parse each line independently. Respond to syntax errors with `-32700` and invalid request objects with `-32600`. Use `-32601` for unknown methods, `-32602` for invalid method parameters and `-32603` for unexpected internal failures. A malformed line must leave the next request readable.
+
+**Application errors.** Use the numeric mappings in Design for domain failures. Keep the stable name in `error.data.code`. A valid `record_events` request with one malformed event returns a result containing a failed item. A malformed envelope fails before any writes.
+
+**Batches.** A non-empty JSON-RPC array groups independent calls. Return a single array of their replies. Omit notifications. Send nothing for an all-notification batch. An empty array is an invalid request. Use separate lines when one call must complete before the next can run.
+
+**Request IDs.** Keep IDs unique until completion. For a conflicting active ID, reject the new request as invalid with a null response ID. Preserve the original. A notification lacks an ID. Ignore notifications other than `$/cancelRequest` without executing operations or sending a reply.
+
+**Cancellation example.** A notification with method `$/cancelRequest` and params `{"id":8}` asks Nunchi to stop request 8. If it succeeds, the original call receives error 1008. If request 8 already completed, its result stands. No second reply is sent.
+
+## Verification
+
+Use fixed judge outputs and capture the exact evidence passed to each judge. Run the contract tests through JSON-RPC, the CLI and a host invoking returned tool definitions. Interleave independent IDs, a malformed line, a batch, a cancellation and an ordinary request. Verify the expected reply count and the absence of diagnostics on standard output.
+
+| Check | Expected behaviour |
+| --- | --- |
+| Run the same requests through all three interfaces | Results, statuses and errors match. References resolve across all three. A reading starts no turn and sends no message. |
+| Pause a judge and import history from another process | The write commits while the model waits. The excerpt stays fixed. Only later events increase the count. |
+| Force a timeout on excerpt tone | Target tone, addressees, summary and records remain available. Only excerpt tone fails. |
+| Race two writes or a deletion against a first insert | One record per event ID. A committed event survives a deletion that omitted permission to remove history. |
+| Upgrade a populated store and inject a migration failure | Failed upgrades restore the prior schema. After success, an incompatible older process rejects reads and writes. |
+| Use two credentials and put instructions in messages | Only authorised destinations receive evidence or credentials. Untrusted content cannot change a judge’s task. |
+
+### Assessing the readings
+
+Use explicit test settings for the first three-message reading. Compare the same question alone and in context. Check the addressee and record how the summary changes. Keep the abridged example separate from the original scene 25 transcript.
+
+Reserve held-out events and scenes before tuning. Compare paired notices and replies. Report missing confidence, indeterminate results and failures separately. Set the maximum fraction of clear notices sent for interpretation below 100% on development cases. Require zero skipped clear conversations and compliance with that ceiling on held-out events. If no threshold passes, revise the judge and test fresh cases.
+
+Compare coverage of relevant messages against excerpt size. For explicit replies, measure the cost and value of returning the link alone, adding the author or adding both author and text as separate evidence. Keep the window fixed for that comparison. Use original transcripts and event IDs. Score known answers separately from open questions.
+
+### Verifying assessment execution
+
+Run identical cases with individual requests, compatible jobs sharing a response, deterministic rules, probabilistic models and hybrid methods. Use fixed results first to verify evidence, result keys and status handling. Then compare actual judgements on labelled events and social scenes.
+
+For a shared response, corrupt one category, omit one key and fail the whole response in separate tests. Verify the affected results in each case. Repeat with schema enforcement and with JSON text. Change only the summary’s endpoint and check that its evidence and credentials go solely to that endpoint.
+
+Compare the same jobs sequentially and concurrently. Exercise timeouts while queued and while executing. Cancel one reading while another continues. Verify that every slot is released and the surviving request retains its own results.
+
+## Performance and reliability
+
+Measure process startup separately from a warm request. Record end-to-end latency, queue time, model execution time, peak memory and installed size. Test event recording and retrieval without model calls. Report their cost even when model latency dominates readings.
+
+| Workload | What to measure |
+| --- | --- |
+| Import history while another process reads | Committed events per second, lock waits and the 95th percentile of fetch latency. Verify replay adds no duplicates. |
+| Fetch 20 events from a growing room | Median and 95th percentile latency, with the same history, indexes and cache state. Include a million-event case. |
+| Read Alice’s question | With fixed local replies, separate evidence selection, queue time and result assembly. Repeat through the same proxy and report network and model time separately. |
+| Interrupt imports and cancel readings | Check stored records after replay. Check that tasks and connections return to their idle counts and late replies leave results unchanged. |
+
+**Concurrency.** Start with one reading, then repeat with several simultaneous readings. For the same jobs, compare limits of 1, 4, 16 and 32 model calls per process. Hold the hardware, data, endpoint, model and workload fixed. Record provider limits, throttling, timeouts and the effect on independent record queries and cancellation.
+
+**Cost per reading.** Measure model calls, tokens sent and received, actual or estimated cost, and the proportion of readings with all requested results. Report these alongside median and 95th percentile latency. Report failed and incomplete readings separately. After a forced process exit, verify every acknowledged write.
+
+**Evidence for the language choice.** A preliminary comparison used small stand-ins on a two-core Linux x86-64 machine, a million stored events and a simulated endpoint taking half a second per call. The two builds used CPython 3.15.3 with HTTPX and Rust 1.100.1 with reqwest. With 32 calls allowed, 20 readings completed in 2.07 seconds in Python and 2.01 seconds in Rust. Startup took 183 ms and 2 ms respectively.
+
+Reusing the Python process spreads startup costs across requests. It provides no release guarantee. Revisit the implementation language if installation requirements or measured local processing costs prevent adoption.
