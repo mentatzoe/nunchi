@@ -175,6 +175,14 @@ class Exchanges(ContractCase):
                     self.assertEqual(row["assessment"]["status"] == "unrequested",
                                      key not in parts)
 
+        # Per-judgement citations can be a strict subset of the supplied records.
+        for assessment in [result.get("summary", {})] + [
+            row["assessment"] for row in result.get("addressees", []) + result["classifications"]
+        ]:
+            if assessment.get("status") == "completed":
+                for record in assessment["value"]["records_used"]:
+                    self.assertIn(record, result["records_used"])
+
         dims = settings["dimensions"]
         seen = set()
         for row in result["classifications"]:
@@ -189,8 +197,6 @@ class Exchanges(ContractCase):
             if row["assessment"]["status"] == "completed":
                 answer = row["assessment"]["value"]
                 self.assertIn(answer["category"], dims[row["dimension"]]["value"]["categories"])
-                for record in answer["records_used"]:
-                    self.assertIn(record, result["records_used"])
 
     def test_tool_arguments_match_the_public_contract(self):
         tool = example("tool_definitions")["response"]["result"][0]
@@ -259,11 +265,20 @@ class Protocol(ContractCase):
         errors = {1001: "invalid_input", 1002: "not_found", 1003: "limit_exceeded",
                   1004: "storage_unavailable", 1005: "provider_failed",
                   1006: "invalid_result", 1007: "timed_out", 1008: "cancelled"}
+        lookup_paths = {
+            "fetch": "/params/reference", "list_rooms": "/params/parent",
+            "list_participants": "/params/room", "search_events": "/params/room",
+            "fetch_excerpt": "/params/anchor", "fetch_related_events": "/params/event",
+            "recognise": "/params/event", "classify": "/params/targets/0",
+            "request_reading": "/params/targets/0", "fetch_settings": "/params/participant",
+        }
         for method in METHODS:
             schema = f"responses/{method}"
             for code, name in errors.items():
                 with self.subTest(method=method, error=name):
                     data = {"part": method, "code": name}
+                    if code == 1002 and method in lookup_paths:
+                        data["path"] = lookup_paths[method]
                     if code == 1007:
                         data["phase"] = "queue"
                     err = {"code": code, "message": "Test failure", "data": data}

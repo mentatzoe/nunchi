@@ -249,7 +249,8 @@
                       "items": {
                         "$ref": "#/$defs/EvidenceRef"
                       },
-                      "uniqueItems": true
+                      "uniqueItems": true,
+                      "description": "References to the records this judgement relied on. Each must also appear in the top-level records_used."
                     }
                   },
                   "required": [
@@ -358,7 +359,8 @@
           "items": {
             "$ref": "#/$defs/EvidenceRef"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "References to the records this judgement relied on. Each must also appear in the top-level records_used."
         }
       },
       "required": [
@@ -656,7 +658,8 @@
           "items": {
             "$ref": "#/$defs/EvidenceRef"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Distinct references to every record supplied to at least one judge that ran, including judges that subsequently failed. Exclude records only retrieved or prepared for jobs that never started."
         },
         "additional_evidence": {
           "type": "array",
@@ -732,7 +735,8 @@
                       "items": {
                         "$ref": "#/$defs/EvidenceRef"
                       },
-                      "uniqueItems": true
+                      "uniqueItems": true,
+                      "description": "References to the records this judgement relied on. Each must also appear in the top-level records_used."
                     }
                   },
                   "required": [
@@ -843,7 +847,8 @@
           "items": {
             "$ref": "#/$defs/EvidenceRef"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Distinct references to every record supplied to at least one judge that ran, including judges that subsequently failed. Exclude records only retrieved or prepared for jobs that never started."
         },
         "additional_evidence": {
           "type": "array",

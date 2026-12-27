@@ -172,7 +172,7 @@ Return an opaque cursor only if another page exists. Bind it to the store and ro
 
 For excerpts, scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest explicit `message` before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
 
-Find the first recorded event independently of the window. Resolve explicit links by room and event ID within the same snapshot. Distinguish an existing event outside the excerpt, a missing event and a failed lookup. Return an empty list for a successful search with no matches.
+For a room, `fetch` reads the parent, direct children and current members in one snapshot. Return their references in `related`. Use `search_events` for history. Find the first recorded event independently of the window. Resolve explicit links by room and event ID within the same snapshot. Distinguish an existing event outside the excerpt, a missing event and a failed lookup. Return an empty list for a successful search with no matches.
 
 ## Preparing a reading
 
@@ -210,7 +210,7 @@ Select the method for each question from the evaluation results. Candidates incl
 
 ## Returning the result
 
-Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. Preserve available records and reference the evidence used. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets.
+Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. For readings and direct classifications, collect the distinct record references from inputs delivered to judges that ran. Return this set in `records_used`, including inputs to judges that later failed. Exclude evidence prepared only for jobs that never started. Validate each judgement’s citations against its own input. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets.
 
 Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the room’s latest reference even at zero. Include edits and deletions. If the room was deleted or replaced, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
 
@@ -276,7 +276,7 @@ If the process stops after committing an event but before acknowledging it, repl
 
 Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing defined in Design. Parse each line independently. Respond to syntax errors with `-32700` and invalid request objects with `-32600`. Use `-32601` for unknown methods, `-32602` for invalid method parameters and `-32603` for unexpected internal failures. A malformed line must leave the next request readable.
 
-**Application errors.** Use the numeric mappings in Design for domain failures. Keep the stable name in `error.data.code`. For `1009`, include the JSON Pointer to the unresolved field in `path`, typed `candidates` and `more` in `error.data`. A valid `record_events` request with one malformed event returns a result containing a failed item. A malformed envelope fails before any writes.
+**Application errors.** Use the numeric mappings in Design for domain failures. Keep the stable name in `error.data.code`. On reads, `1002` and `1009` require `error.data.path`, a JSON Pointer to the first unresolved field before sorting or deduplication. Only `1009` includes `candidates` and `more`. A valid `record_events` request with one malformed event returns a result containing a failed item. A malformed envelope fails before any writes.
 
 **Batches.** A non-empty JSON-RPC array groups independent calls. Return a single array of their replies. Omit notifications. Send nothing for an all-notification batch. An empty array is an invalid request. Use separate lines when one call must complete before the next can run.
 
@@ -286,7 +286,7 @@ Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing 
 
 ## Verification
 
-Use fixed judge outputs and capture the exact evidence passed to each judge. Run the contract tests through JSON-RPC, the CLI and a host invoking returned tool definitions. Interleave independent IDs, a malformed line, a batch, a cancellation and an ordinary request. Verify the expected reply count and the absence of diagnostics on standard output.
+Capture each judge’s input and use fixed results. Compare the union of input references with `records_used`. Test rejection before dispatch and failure after dispatch separately. Run the contract tests through JSON-RPC, the CLI and a host invoking returned tool definitions. Interleave independent IDs, a malformed line, a batch, a cancellation and an ordinary request. Verify the expected reply count and the absence of diagnostics on standard output.
 
 | Check | Expected behaviour |
 | --- | --- |

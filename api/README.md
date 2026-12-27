@@ -73,6 +73,13 @@ The caller supplies the evidence available to it. Nunchi preserves the records a
 | Manage events | [Import events](examples/variants/import-without-type.json) once per room and event ID. Preserve available evidence, sequence at tied times and unresolved links. Each [edit](examples/record_edit.json) or [deletion](examples/record_deletion.json) adds a linked event and retains earlier content. |
 | Fetch records | [Fetch](examples/fetch.json) returns related references. List [rooms](examples/list_rooms.json) and [participants](examples/list_participants.json), [follow links](examples/fetch_related_events.json), [page through a fixed search](examples/variants/next-page.json) or select a [window](examples/fetch_excerpt.json). Every event counts. Distinguish [empty results](examples/variants/search-empty.json) from failed lookups. |
 
+**Evidence in a result.** For `request_reading` and `classify`, top-level `records_used` lists each record supplied to any judge that ran, once. A judge that fails after receiving its input still counts. A job rejected before it starts contributes nothing. Each judgement’s own `records_used` identifies the subset it relied on.
+
+| Example | What appears in the top-level list |
+| --- | --- |
+| [Window too small for the summary](examples/variants/window-too-small.json) | Recognition saw `offer` and `question` separately. The excerpt also returns `reply`, but no judge saw it. Only the two targets appear. |
+| [Notice and reply](examples/variants/mixed-targets.json) | The summary judge received the Builds room, the profiles and memberships of CI, Alice and Codex, and both events. The summary itself cites just the two events. |
+
 **Assessment rules.** Judges read records without changing them. Score measures support for a category. Confidence measures certainty. Report each independently, with `null` for an unavailable estimate. Only a supported non-conversational judgement meeting the minimum confidence can exclude a target from interpretation. Keep it available as context. Missing confidence, an indeterminate result or a failed judge leaves the target eligible. Report each omission and each failed part separately.
 
 **Interfaces and storage.** The API, CLI and [tool definitions](examples/tool_definitions.json) share operation arguments, effects, statuses, errors and references. Applications host tools and manage connections, agent runtimes and message delivery. Instances using the same [store](examples/configure.json) share committed records and settings. Serialise writes, compare competing imports with the first committed event and preserve data across supported upgrades. Document changes in behaviour and interfaces. Send each credential only to its authorised endpoint. Exclude secrets from records, results and logs.
@@ -185,7 +192,7 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 
 ### Ambiguity and retries
 
-Resolve the room, people and events in that order using the same snapshot as the read. A single match proceeds immediately. No assessment runs until all required references resolve. On an unresolved selector, `error.data.part` identifies the operation and `error.data.path` points to the first unresolved field in the original request. Array indices start at zero.
+Resolve the room, people and events in that order using the same snapshot as the read. A single match proceeds immediately. No assessment runs until all required references resolve. For both `1002 not_found` and `1009 ambiguous_match`, return the operation in `error.data.part` and a JSON Pointer to the first unresolved field in `error.data.path`. This includes exact ID lookups. Use the original request order and zero-based array indices.
 
 | Outcome | Complete response | Example retry |
 | --- | --- | --- |
@@ -193,6 +200,8 @@ Resolve the room, people and events in that order using the same snapshot as the
 | Two people named Alice | [1009 ambiguous_match](examples/variants/ambiguous-author.json) | [Retry with the author reference](examples/variants/retry-author.json) |
 | Two possible viewpoints | [1009 ambiguous_match](examples/variants/ambiguous-viewpoint.json) | [Retry with the viewpoint reference](examples/variants/retry-viewpoint.json) |
 | The same question a week apart | [1009 ambiguous_match](examples/variants/ambiguous-event.json) | [Retry with the earlier event reference](examples/variants/retry-event.json) |
+| [Missing event by ID](examples/variants/missing-event.json) | `1002` at `/params/reference` | Check the event and room IDs. |
+| [Second target missing](examples/variants/multiple-targets-missing.json) | `1002` at `/params/targets/1` | Correct the second target before retrying the reading. |
 | No event matches | [1002 not_found](examples/variants/selector-not-found.json) | Refine the search. A [collection with no matches](examples/variants/search-empty.json) returns an empty list. |
 
 Each candidate contains a typed `reference` plus available distinguishing details. Replace the field at `path` with a selected reference or narrow the criteria. The caller may also leave the choice unresolved. When `more` is true the list is incomplete. No candidate is preferred. Return each reference at most once.
@@ -203,7 +212,7 @@ A retry is a new request. Pin choices with references if they must not drift. Fo
 
 | Read | Selector fields and complete examples |
 | --- | --- |
-| `fetch` | `reference.kind` selects room, participant or event. Supply an optional `room` for a person or event. See the three record examples above. |
+| `fetch` | `reference.kind` selects room, participant or event. Supply an optional `room` for a person or event. For a [room with a parent and children](examples/variants/fetch-room-hierarchy.json), `related` contains the parent, direct children and current members. Omit absent relationships. Use `search_events` for room history. |
 | `list_rooms`, `list_participants` | [Children of a named room](examples/variants/list-by-parent.json) · [Members of a named room](examples/variants/list-by-room.json) |
 | `search_events` | [Search after a selected message](examples/variants/search-by-name.json). Resolve the room, author, last speaker and event bounds. The search itself may return many events. |
 | `fetch_related_events` | [Follow incoming links to a matched event](examples/variants/related-by-text.json) |
@@ -260,6 +269,7 @@ An [excerpt](examples/fetch_excerpt.json) reports the first recorded event indep
 
 | Output | Interpretation |
 | --- | --- |
+| `records_used` | One reference per record supplied to a judge that ran. Each judgement’s own list contains the records it relied on. |
 | `recognition`, `addressees` | One keyed result per target. Addressees can be participants, the room or an unknown audience with alternatives. |
 | `classifications` | One entry per selected dimension for all eligible targets together. Tone in a reading also gets an excerpt entry. The enclosing participant applies to every classification. |
 | `summary` | The social meaning of the exchange for the named participant, including uncertainty. |

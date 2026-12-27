@@ -1,0 +1,50 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 73,
+    "method": "fetch",
+    "params": {
+      "reference": {
+        "kind": "room",
+        "room_id": "Games"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 73,
+    "result": {
+      "reference": {
+        "kind": "room",
+        "room_id": "Games"
+      },
+      "record": {
+        "room_id": "Games",
+        "parent_id": "Community",
+        "name": "Games"
+      },
+      "related": [
+        {
+          "kind": "room",
+          "room_id": "Community"
+        },
+        {
+          "kind": "room",
+          "room_id": "Trivia"
+        },
+        {
+          "kind": "room",
+          "room_id": "Chess"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Codex"
+        }
+      ]
+    }
+  }
+}

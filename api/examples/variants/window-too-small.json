@@ -80,11 +80,6 @@
         {
           "kind": "event",
           "room_id": "Trivia",
-          "event_id": "reply"
-        },
-        {
-          "kind": "event",
-          "room_id": "Trivia",
           "event_id": "question"
         }
       ],

@@ -17,7 +17,8 @@ class Capabilities(ContractCase):
         guide = (API / "README.md").read_text(encoding="utf-8")
         section = guide.split("## Capability contracts\n")[1].split("\n## ")[0]
         capabilities = re.findall(r"^### (.+)$", model, re.M)
-        rows = re.findall(r"^\| (.+?) \| (.+) \|$", section, re.M)[2:]
+        table = next(t for t in section.split("\n\n") if t.startswith("| Capability |"))
+        rows = re.findall(r"^\| (.+?) \| (.+) \|$", table, re.M)[2:]
         self.assertTrue(capabilities)
         self.assertCountEqual(capabilities, [name for name, _ in rows])
         for _, detail in rows:
@@ -97,6 +98,51 @@ class Capabilities(ContractCase):
                     record.pop("timestamp", None)
                     record["registered_at"] = SEEN
                 self.check("responses/" + method, response)
+
+    def test_records_given_to_judges_are_distinct_from_the_excerpt_and_citations(self):
+        for name in ("window-too-small", "all-omitted", "recognition-only"):
+            with self.subTest(case=name):
+                result = variant(name)["response"]["result"]
+                self.assertCountEqual(result["records_used"], result["targets"])
+
+        # These fixtures have profiles and memberships for the listed people.
+        # The missing-profile fixture has neither for Codex.
+        for name, people in [("mixed-targets", ["CI", "Alice", "Codex"]),
+                             ("later-message", ["Alice", "Codex"]),
+                             ("missing-profile", ["Alice"]),
+                             ("shortened", ["Alice", "Codex"])]:
+            with self.subTest(case=name):
+                result = variant(name)["response"]["result"]
+                room = result["room_id"]
+                expected = [dict(kind="room", room_id=room)]
+                for person in people:
+                    expected.append(dict(kind="participant", participant_id=person))
+                    expected.append(dict(kind="membership", room_id=room, participant_id=person))
+                expected.extend(dict(kind="event", room_id=room, event_id=e["event_id"])
+                                for e in result["excerpt"]["events"])
+                self.assertCountEqual(result["records_used"], expected)
+
+        mixed = variant("mixed-targets")["response"]["result"]
+        self.assertCountEqual(mixed["summary"]["value"]["records_used"], mixed["targets"])
+        small = variant("window-too-small")["response"]["result"]
+        self.assertIn("reply", [e["event_id"] for e in small["excerpt"]["events"]])
+        self.assertNotIn("reply", [e["event_id"] for e in small["records_used"]])
+
+    def test_room_fetch_returns_the_immediate_hierarchy_and_current_members(self):
+        result = variant("fetch-room-hierarchy")["response"]["result"]
+        parent = dict(kind="room", room_id=result["record"]["parent_id"])
+        expected = [parent, dict(kind="room", room_id="Trivia"), dict(kind="room", room_id="Chess"),
+                    dict(kind="participant", participant_id="Alice"),
+                    dict(kind="participant", participant_id="Codex")]
+        self.assertCountEqual(result["related"], expected)
+        schema = "responses/fetch#/$defs/result"
+        self.check(schema, dict(result, related=expected + [dict(EVENT, room_id="Games")]), False)
+        self.check(schema, dict(result, related=expected[-2:]), False)
+        leaf = variant("fetch-named-room")["response"]["result"]
+        members = variant("list-by-room")["response"]["result"]
+        self.assertCountEqual(leaf["related"], [dict(kind="participant",
+                              participant_id=m["participant"]["participant_id"]) for m in members])
+        self.assertEqual(variant("list-by-parent")["response"]["result"], [])
 
     def test_zero_count_still_returns_room_latest(self):
         schema = "types/assessments#/$defs/NewerEvents"

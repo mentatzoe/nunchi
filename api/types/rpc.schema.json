@@ -116,7 +116,7 @@
         "path": {
           "type": "string",
           "pattern": "^/params(?:/(?:[^~/]|~[01])+)+$",
-          "description": "JSON Pointer into the original request. Array indices start at zero."
+          "description": "JSON Pointer to the first unresolved field in the original request. Required for not_found and ambiguous_match on reads, including lookups by ID. Array indices start at zero."
         },
         "candidates": {
           "$ref": "#/$defs/Candidates"
@@ -168,18 +168,7 @@
             ],
             "properties": {
               "part": {
-                "enum": [
-                  "fetch",
-                  "list_rooms",
-                  "list_participants",
-                  "search_events",
-                  "fetch_related_events",
-                  "fetch_excerpt",
-                  "recognise",
-                  "request_reading",
-                  "classify",
-                  "fetch_settings"
-                ]
+                "$ref": "#/$defs/ReadMethod"
               }
             }
           },
@@ -215,6 +204,23 @@
                 ]
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "not_found"
+              },
+              "part": {
+                "$ref": "#/$defs/ReadMethod"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path"
+            ]
           }
         }
       ]
@@ -630,6 +636,20 @@
         }
       ],
       "description": "Distinct references of one kind. Include distinguishing details where known. A true more flag signals additional matches."
+    },
+    "ReadMethod": {
+      "enum": [
+        "fetch",
+        "list_rooms",
+        "list_participants",
+        "search_events",
+        "fetch_related_events",
+        "fetch_excerpt",
+        "recognise",
+        "request_reading",
+        "classify",
+        "fetch_settings"
+      ]
     }
   }
 }

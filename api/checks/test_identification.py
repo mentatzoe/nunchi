@@ -54,6 +54,33 @@ class Identification(ContractCase):
         error = variant("multiple-targets-ambiguous")["response"]["error"]
         self.assertEqual(error["data"]["path"], "/params/targets/1")
 
+    def test_not_found_points_to_the_first_unresolved_input(self):
+        for name, expected in [("missing-event", "/params/reference"),
+                               ("selector-not-found", "/params/targets/0"),
+                               ("multiple-targets-missing", "/params/targets/1")]:
+            with self.subTest(case=name):
+                sample = variant(name)
+                request = sample["request"]
+                data = sample["response"]["error"]["data"]
+                self.assertEqual((data["code"], data["path"]), ("not_found", expected))
+                parent, key = locate(request, data["path"])
+                self.assertEqual(parent[key], request["params"]["reference"] if name == "missing-event"
+                                 else variant("selector-not-found")["request"]["params"]["targets"][0])
+                self.assertNotIn("candidates", data)
+                self.assertNotIn("more", data)
+
+    def test_missing_path_fails_for_every_read(self):
+        for method in READS:
+            with self.subTest(method=method):
+                response = variant("missing-event")["response"]
+                data = response["error"]["data"]
+                data["part"] = method
+                del data["path"]
+                self.check("responses/" + method, response, False)
+                self.check("responses", response, False)
+        # A room disappearing after resolution is a part failure, not a bad selector.
+        self.check("responses/request_reading", variant("room-replaced")["response"])
+
     def test_ambiguity_requires_a_path_and_distinct_candidates_of_one_kind(self):
         for case in ("room", "author", "viewpoint", "event"):
             with self.subTest(case=case):

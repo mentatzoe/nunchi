@@ -19,7 +19,8 @@
       "message": "Event not found",
       "data": {
         "code": "not_found",
-        "part": "fetch"
+        "part": "fetch",
+        "path": "/params/reference"
       }
     }
   }

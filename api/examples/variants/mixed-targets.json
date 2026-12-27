@@ -86,6 +86,37 @@
       },
       "records_used": [
         {
+          "kind": "room",
+          "room_id": "Builds"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "CI"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Codex"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Builds",
+          "participant_id": "CI"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Builds",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Builds",
+          "participant_id": "Codex"
+        },
+        {
           "kind": "event",
           "room_id": "Builds",
           "event_id": "build"

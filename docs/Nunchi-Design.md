@@ -143,7 +143,10 @@ Success returns `result`. If the event has never been recorded, the reply carrie
   "jsonrpc": "2.0", "id": 7,
   "error": {
     "code": 1002, "message": "Event not found",
-    "data": {"code": "not_found", "part": "fetch"}
+    "data": {
+      "code": "not_found", "part": "fetch",
+      "path": "/params/reference"
+    }
   }
 }
 ```
@@ -171,7 +174,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 **Events.** Identify an event within one room. Use its ID or combine author, type, literal text and time. If Alice repeats a question, narrow the time range or explicitly ask for the latest match. The search range selects the message. The excerpt window controls the context around it.
 
-**Resolution.** Resolve the room, people and events in one snapshot. Each required match must identify one record before assessment starts. No match gives `1002 not_found`. Multiple matches give `1009 ambiguous_match` with the field path, candidate references and a flag indicating whether more matches exist. A caller can narrow the criteria or retry with a chosen reference.
+**Resolution.** Resolve the room, people and events in one snapshot. Each required match must identify one record before assessment starts. For no match (`1002 not_found`) or multiple matches (`1009 ambiguous_match`), `error.data.path` points to the first unresolved field in the original request. For example, `/params/targets/1` identifies the second target. Ambiguity also returns candidate references and a flag indicating whether more exist. A caller can narrow the criteria or retry with a chosen reference.
 
 [Lookup options by operation](../api/README.md#identification-by-operation) cover retrieval, assessments and effective settings. Writes, saved settings and links use stable IDs.
 
@@ -219,7 +222,7 @@ Supply the original reference and a new event ID. Include the time and actor whe
 
 #### fetch
 
-Identify a room, participant or event by reference or matching fields. Return the record and references to related records. For example, `fetch(Event(Trivia, question))` returns Alice’s question with references to Alice, the room and any linked events.
+Identify a room, participant or event by reference or matching fields. Return the record and related references. For a room, include its parent if present, all direct children and all current members. Retrieve its history with `search_events`. For example, `fetch(Event(Trivia, question))` returns Alice’s question with references to Alice, the room and any linked events.
 
 #### list_rooms
 
@@ -419,9 +422,13 @@ Reading
     by scope and dimension
   summary
   window, excerpt
-  references to records used
+  records_used: inputs to judges that ran
   newer events: count?, latest?, error?
 ```
+
+The top-level `records_used` in a reading or standalone classification lists each record supplied to any judge that ran, including a judge that later failed. A judgement’s own list identifies the records it relied on.
+
+For example, select `offer` and `question` with a two-event window. Recognition sees each target. The summary cannot run because the window excludes `offer`. The excerpt contains `reply` and `question`, but only `offer` and `question` belong in `records_used`.
 
 By default, a reading includes all three interpretation parts.
 
@@ -621,7 +628,7 @@ Store endpoint identifiers, model choices and non-secret settings. Keep credenti
 Use fixed judge outputs across all three interfaces. Compare results, statuses and errors for each capability. Resolve returned references through another interface.
 
 - **Library boundary.** Start Nunchi with only standard streams and a test store. Confirm recording starts no assessment. Request a reading and verify no turn is scheduled and no message is delivered. Check for unrequested child processes or listening ports.
-- **Identification.** Compare a reading by ID with the same reading by room, author and text. Repeat with duplicate names and messages. Check the field path, candidates and absence of judge calls. Retry with a returned reference.
+- **Identification.** Compare a reading by ID with the same reading by room, author and text. Repeat with duplicate names and messages. Check the field path, candidates and absence of judge calls. Remove the second target from storage and expect `not_found` at `/params/targets/1`. Retry with a returned reference.
 - **Rooms and participants.** Reject containment cycles. Change Codex’s role in one room and verify the other is unchanged.
 - **Room deletion.** Delete an empty room. Call `delete_room` on Trivia without requesting history deletion. Expect `invalid_input` with the room, messages, settings, memberships and child links intact. Repeat with explicit history deletion. Verify that the API can no longer retrieve the room or its history and the detached children retain theirs. Test the same safeguard when a concurrent write records the first event just before the deletion check.
 - **Events.** Record Alice’s original question, an edit and a deletion. Replay the original, then change the trigger, source, mentions, order or an outgoing link individually. Expect `already_present` for a replay and `id_conflict` for each change. Fetch both texts and the deletion. Repeat with the deletion first. The same ID in another room is independent.

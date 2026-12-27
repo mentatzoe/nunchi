@@ -161,6 +161,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Ten read operations](../api/README.md#identification-by-operation) | Compare an ID request with a unique selector under the same snapshot and settings. Check the resolved keys and inputs. |
 | [Room, participant and event collisions](../api/README.md#ambiguity-and-retries) | Return the unresolved path and same-kind candidates. Retry with a returned reference. No judge runs on a failed lookup. |
 | [Several targets](../api/examples/variants/multiple-targets-ambiguous.json) | Report the unresolved target’s index. Do not assess the remaining targets. |
+| [Missing event](../api/examples/variants/missing-event.json) | Require `/params/reference` on a failed fetch and `/params/targets/1` for a [missing second target](../api/examples/variants/multiple-targets-missing.json). No judge runs. |
 | [No match](../api/examples/variants/selector-not-found.json) | Distinguish a missing singular target from a successful [empty search](../api/examples/variants/search-empty.json). |
 | [Separate time ranges](../api/examples/variants/reading-by-range.json) | Vary the search interval without changing the matched event. The reading window stays fixed. |
 | [Stable writes](../api/README.md#identification-by-operation) | Reject selectors in mutations, membership references, stored links and saved windows. |
@@ -172,6 +173,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Persistence](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | Retrieve all three Trivia messages after restart |
 | [Batch recording](../docs/Nunchi-Design.md#contract-tests) | Preserve valid events around a malformed one |
 | [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room |
+| [Room references](../api/examples/variants/fetch-room-hierarchy.json) | Return only the parent, direct child rooms and current members. Cross-check against the stored parent, `list_rooms` and `list_participants`. Repeat with [no parent or children](../api/examples/variants/fetch-named-room.json). |
 | [Room deletion](../docs/Nunchi-Design.md#contract-tests) | Require explicit history deletion and preserve child rooms |
 | [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Replay, conflicts and out-of-order imports |
 | [Time and sequence](../api/README.md#event-evidence) | Check source time, caller registration and a sequence-only batch. Compare filtering, “since last spoke” and the original order after replay. |
@@ -180,6 +182,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Settings and tools](../docs/Nunchi-Design.md#contract-tests) | Inheritance, clearing and explicit tool selection |
 | [Storage](../docs/Nunchi-Design.md#contract-tests) | Late arrivals, room replacement and upgrades |
 | [Scoped settings](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | Restore the inherited timeout and preserve model selection |
+| [Judge inputs](../api/examples/variants/mixed-targets.json) | Compare `records_used` with the distinct references delivered to judges. Check each result’s citations against its own input. Include inputs when a judge fails after starting. Exclude [unused context](../api/examples/variants/window-too-small.json) if no judge received it. |
 | [Protected context](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | Keep both targets and the intervening event or report the limit |
 
 [Back to index](#nunchi-evaluation-index)
