@@ -1,0 +1,151 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 46,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "window": 1
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 46,
+    "result": {
+      "room_id": "Builds",
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "excerpt": {
+        "window": 1,
+        "events": [
+          {
+            "room_id": "Builds",
+            "event_id": "build",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "CI",
+            "content": "Build 276 passed.",
+            "trigger": {
+              "kind": "pipeline_completed"
+            }
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "additional_evidence": [],
+      "omissions": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "reason": "Supported pipeline notice at the configured confidence minimum."
+        }
+      ],
+      "interpreted_events": [],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "non_conversational",
+              "method": "rules",
+              "evidence": [
+                "The pipeline completion triggered this notice."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": 1,
+              "confidence": 1
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "assessment": {
+            "status": "omitted",
+            "reason": "Supported pipeline notice at the configured confidence minimum."
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "scope": "targets",
+          "dimension": "tone",
+          "events": [],
+          "assessment": {
+            "status": "omitted",
+            "reason": "Supported pipeline notice at the configured confidence minimum."
+          }
+        },
+        {
+          "scope": "excerpt",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "build"
+            }
+          ],
+          "assessment": {
+            "status": "omitted",
+            "reason": "Supported pipeline notice at the configured confidence minimum."
+          }
+        }
+      ],
+      "summary": {
+        "status": "omitted",
+        "reason": "Supported pipeline notice at the configured confidence minimum."
+      },
+      "newer_events": {
+        "count": 1,
+        "latest": {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
+      }
+    }
+  }
+}

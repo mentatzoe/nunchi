@@ -1,0 +1,26 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "configure",
+    "params": {
+      "store_path": "trivia.sqlite",
+      "provider": {
+        "endpoint": "local-chat",
+        "model": "example-model"
+      },
+      "save": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "store_path": "trivia.sqlite",
+      "provider": {
+        "endpoint": "local-chat",
+        "model": "example-model"
+      }
+    }
+  }
+}

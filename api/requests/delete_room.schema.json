@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "delete_room · request",
+  "description": "Non-empty rooms require explicit permission to remove history.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "delete_room"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delete_history": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "room_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

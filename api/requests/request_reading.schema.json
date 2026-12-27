@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "request_reading · request",
+  "description": "Interpret one or more targets for the participant. Default to all three parts and the effective dimensions. Explicit lists replace defaults.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "request_reading"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "description": "At least one event in one room is required by the domain. Empty or mixed-room selections return invalid_input."
+        },
+        "participant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window": {
+          "$ref": "../types/records.schema.json#/$defs/Window"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "addressees",
+              "classifications",
+              "summary"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [
+            "addressees",
+            "classifications",
+            "summary"
+          ]
+        }
+      },
+      "required": [
+        "participant",
+        "targets"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

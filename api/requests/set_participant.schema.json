@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_participant · request",
+  "description": "Create or patch the participant. Upsert listed memberships by room. Only remove explicitly named memberships.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "set_participant"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "person",
+            "agent",
+            "bot"
+          ]
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "channel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "account_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "channel",
+              "account_id"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "memberships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "room_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              },
+              "metadata": {
+                "type": "object"
+              },
+              "clear": {
+                "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+              }
+            },
+            "required": [
+              "room_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove_memberships": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "clear": {
+          "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+        }
+      },
+      "required": [
+        "participant_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

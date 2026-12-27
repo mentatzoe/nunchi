@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "request_reading · response",
+  "description": "One recognition and addressee entry per distinct target. Retain evidence, individual result statuses and the separate later-event check.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "../types/rpc.schema.json#/$defs/ApplicationError"
+            },
+            {
+              "properties": {
+                "data": {
+                  "properties": {
+                    "part": {
+                      "const": "request_reading"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "$ref": "../types/rpc.schema.json#/$defs/ProtocolFailure"
+    }
+  ],
+  "$defs": {
+    "result": {
+      "$ref": "../types/assessments.schema.json#/$defs/Reading"
+    }
+  }
+}

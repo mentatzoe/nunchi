@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "configure · response",
+  "description": "Effective configuration for subsequent calls in this process. A failed save leaves it unchanged. A null provider means none is configured.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "../types/rpc.schema.json#/$defs/ApplicationError"
+            },
+            {
+              "properties": {
+                "data": {
+                  "properties": {
+                    "part": {
+                      "const": "configure"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "$ref": "../types/rpc.schema.json#/$defs/ProtocolFailure"
+    }
+  ],
+  "$defs": {
+    "result": {
+      "type": "object",
+      "properties": {
+        "store_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "oneOf": [
+            {
+              "$ref": "../types/settings.schema.json#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "store_path",
+        "provider"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

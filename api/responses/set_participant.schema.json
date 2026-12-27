@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_participant · response",
+  "description": "Stored participant and current memberships. Room-specific roles stay on memberships.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "../types/rpc.schema.json#/$defs/ApplicationError"
+            },
+            {
+              "properties": {
+                "data": {
+                  "properties": {
+                    "part": {
+                      "const": "set_participant"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "$ref": "../types/rpc.schema.json#/$defs/ProtocolFailure"
+    }
+  ],
+  "$defs": {
+    "result": {
+      "$ref": "../types/records.schema.json#/$defs/Participant"
+    }
+  }
+}

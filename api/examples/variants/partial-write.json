@@ -1,0 +1,61 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": [
+        {
+          "event_id": "offer",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:00Z",
+          "author_id": "Alice",
+          "content": "I can do it if nobody else wants to?"
+        },
+        {
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "content": "Trivia night sounds great!"
+        },
+        {
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "result": [
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "status": "recorded"
+      },
+      {
+        "status": "failed",
+        "error": {
+          "code": "invalid_input",
+          "part": "events[1]",
+          "message": "Missing event_id."
+        }
+      },
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "status": "recorded"
+      }
+    ]
+  }
+}

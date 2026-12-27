@@ -1,0 +1,41 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "set_participant",
+    "params": {
+      "participant_id": "Alice",
+      "kind": "person",
+      "names": [
+        "Alice"
+      ],
+      "memberships": [
+        {
+          "room_id": "Trivia",
+          "roles": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+      "participant_id": "Alice",
+      "kind": "person",
+      "names": [
+        "Alice"
+      ],
+      "memberships": [
+        {
+          "room_id": "Trivia",
+          "roles": [
+            "member"
+          ]
+        }
+      ]
+    }
+  }
+}

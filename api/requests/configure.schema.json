@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "configure · request",
+  "description": "Set the path, the authorised endpoint and model pair, or both. Save only non-secret defaults when requested.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "configure"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "store_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "$ref": "../types/settings.schema.json#/$defs/Provider"
+        },
+        "save": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "store_path"
+          ]
+        },
+        {
+          "required": [
+            "provider"
+          ]
+        }
+      ]
+    }
+  }
+}

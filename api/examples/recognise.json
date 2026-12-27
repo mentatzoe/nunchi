@@ -1,0 +1,40 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "method": "recognise",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "settings_for": "Codex"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "assessment": {
+        "status": "completed",
+        "value": {
+          "category": "conversational",
+          "method": "model",
+          "evidence": [
+            "The author asks Codex about hosting and timing."
+          ],
+          "gaps": [],
+          "contradictions": [],
+          "score": 0.96,
+          "confidence": 0.92
+        }
+      }
+    }
+  }
+}

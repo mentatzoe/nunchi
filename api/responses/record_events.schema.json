@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "record_events · response",
+  "description": "One status per array position, including malformed items. Other committed writes survive an item failure.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "../types/rpc.schema.json#/$defs/ApplicationError"
+            },
+            {
+              "properties": {
+                "data": {
+                  "properties": {
+                    "part": {
+                      "const": "record_events"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "$ref": "../types/rpc.schema.json#/$defs/ProtocolFailure"
+    }
+  ],
+  "$defs": {
+    "result": {
+      "type": "array",
+      "items": {
+        "$ref": "../types/records.schema.json#/$defs/RecordingStatus"
+      },
+      "minItems": 1
+    }
+  }
+}

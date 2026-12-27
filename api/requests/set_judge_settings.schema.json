@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "set_judge_settings · request",
+  "description": "Apply changes at exactly one scope. An explicit empty scope selects global settings.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "set_judge_settings"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "../types/settings.schema.json#/$defs/Scope"
+        },
+        "set": {
+          "$ref": "../types/settings.schema.json#/$defs/StoredSettings",
+          "minProperties": 1
+        },
+        "clear": {
+          "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+        }
+      },
+      "required": [
+        "scope"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "set"
+          ]
+        },
+        {
+          "required": [
+            "clear"
+          ]
+        }
+      ]
+    }
+  }
+}

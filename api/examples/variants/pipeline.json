@@ -1,0 +1,39 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 41,
+    "method": "recognise",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Builds",
+        "event_id": "build"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 41,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Builds",
+        "event_id": "build"
+      },
+      "assessment": {
+        "status": "completed",
+        "value": {
+          "category": "non_conversational",
+          "method": "rules",
+          "evidence": [
+            "The pipeline completion triggered this notice."
+          ],
+          "gaps": [],
+          "contradictions": [],
+          "score": 1,
+          "confidence": 1
+        }
+      }
+    }
+  }
+}

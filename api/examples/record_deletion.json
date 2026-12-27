@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "method": "record_deletion",
+    "params": {
+      "original": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "event_id": "deletion",
+      "timestamp": "2026-12-01T18:02:00Z",
+      "author_id": "Alice"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "deletion"
+      },
+      "status": "recorded"
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fetch_excerpt · request",
+  "description": "Select backwards including the anchor or forwards strictly after it. Since last spoke only applies backwards.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "fetch_excerpt"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "oneOf": [
+            {
+              "$ref": "../types/records.schema.json#/$defs/EventRef"
+            },
+            {
+              "$ref": "../types/records.schema.json#/$defs/TimeAnchor"
+            }
+          ]
+        },
+        "direction": {
+          "enum": [
+            "backward",
+            "forward"
+          ],
+          "default": "backward"
+        },
+        "window": {
+          "$ref": "../types/records.schema.json#/$defs/Window"
+        }
+      },
+      "required": [
+        "anchor"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

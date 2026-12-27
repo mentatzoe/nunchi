@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · response line",
+  "description": "Check the specific operation using its outstanding request ID. No line is sent for an all-notification batch.",
+  "oneOf": [
+    {
+      "anyOf": [
+        {
+          "$ref": "responses/configure.schema.json"
+        },
+        {
+          "$ref": "responses/tool_definitions.schema.json"
+        },
+        {
+          "$ref": "responses/set_room.schema.json"
+        },
+        {
+          "$ref": "responses/delete_room.schema.json"
+        },
+        {
+          "$ref": "responses/set_participant.schema.json"
+        },
+        {
+          "$ref": "responses/delete_participant.schema.json"
+        },
+        {
+          "$ref": "responses/record_events.schema.json"
+        },
+        {
+          "$ref": "responses/record_edit.schema.json"
+        },
+        {
+          "$ref": "responses/record_deletion.schema.json"
+        },
+        {
+          "$ref": "responses/fetch.schema.json"
+        },
+        {
+          "$ref": "responses/list_rooms.schema.json"
+        },
+        {
+          "$ref": "responses/list_participants.schema.json"
+        },
+        {
+          "$ref": "responses/search_events.schema.json"
+        },
+        {
+          "$ref": "responses/fetch_related_events.schema.json"
+        },
+        {
+          "$ref": "responses/fetch_excerpt.schema.json"
+        },
+        {
+          "$ref": "responses/set_excerpt_window.schema.json"
+        },
+        {
+          "$ref": "responses/recognise.schema.json"
+        },
+        {
+          "$ref": "responses/request_reading.schema.json"
+        },
+        {
+          "$ref": "responses/classify.schema.json"
+        },
+        {
+          "$ref": "responses/set_judge_settings.schema.json"
+        },
+        {
+          "$ref": "responses/fetch_settings.schema.json"
+        }
+      ]
+    },
+    {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "responses/configure.schema.json"
+          },
+          {
+            "$ref": "responses/tool_definitions.schema.json"
+          },
+          {
+            "$ref": "responses/set_room.schema.json"
+          },
+          {
+            "$ref": "responses/delete_room.schema.json"
+          },
+          {
+            "$ref": "responses/set_participant.schema.json"
+          },
+          {
+            "$ref": "responses/delete_participant.schema.json"
+          },
+          {
+            "$ref": "responses/record_events.schema.json"
+          },
+          {
+            "$ref": "responses/record_edit.schema.json"
+          },
+          {
+            "$ref": "responses/record_deletion.schema.json"
+          },
+          {
+            "$ref": "responses/fetch.schema.json"
+          },
+          {
+            "$ref": "responses/list_rooms.schema.json"
+          },
+          {
+            "$ref": "responses/list_participants.schema.json"
+          },
+          {
+            "$ref": "responses/search_events.schema.json"
+          },
+          {
+            "$ref": "responses/fetch_related_events.schema.json"
+          },
+          {
+            "$ref": "responses/fetch_excerpt.schema.json"
+          },
+          {
+            "$ref": "responses/set_excerpt_window.schema.json"
+          },
+          {
+            "$ref": "responses/recognise.schema.json"
+          },
+          {
+            "$ref": "responses/request_reading.schema.json"
+          },
+          {
+            "$ref": "responses/classify.schema.json"
+          },
+          {
+            "$ref": "responses/set_judge_settings.schema.json"
+          },
+          {
+            "$ref": "responses/fetch_settings.schema.json"
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  ]
+}

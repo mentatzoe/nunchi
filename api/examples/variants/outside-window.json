@@ -1,0 +1,57 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 51,
+    "method": "fetch_excerpt",
+    "params": {
+      "anchor": {
+        "kind": "event",
+        "room_id": "Builds",
+        "event_id": "reaction"
+      },
+      "window": 1
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 51,
+    "result": {
+      "window": 1,
+      "events": [
+        {
+          "room_id": "Builds",
+          "event_id": "reaction",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "author_id": "Alice",
+          "content": "Finally!",
+          "links": [
+            {
+              "relation": "replies_to",
+              "target": {
+                "kind": "event",
+                "room_id": "Builds",
+                "event_id": "build"
+              }
+            }
+          ]
+        }
+      ],
+      "history_start": {
+        "kind": "event",
+        "room_id": "Builds",
+        "event_id": "build"
+      },
+      "outside": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "missing": [],
+      "errors": [],
+      "shortened": false
+    }
+  }
+}

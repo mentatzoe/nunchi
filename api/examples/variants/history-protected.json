@@ -1,0 +1,22 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "method": "delete_room",
+    "params": {
+      "room_id": "Trivia"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 24,
+    "error": {
+      "code": 1001,
+      "message": "Deleting this room requires explicit history deletion.",
+      "data": {
+        "code": "invalid_input",
+        "part": "delete_room"
+      }
+    }
+  }
+}

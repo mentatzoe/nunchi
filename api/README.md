@@ -1,0 +1,166 @@
+# Nunchi API
+
+**Review draft.** The [design](../docs/Nunchi-Design.md#public-interface) defines the 21 operations and their behaviour. The schemas propose the exact JSON representation. [Decisions for review](#decisions-for-review) identify choices that change what a caller can do or rely on.
+
+[Operations](#operations) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+
+## Operations
+
+Each method links to its specification. Each example contains a complete request and response. Only the two values inside the example travel over JSON-RPC.
+
+### Set-up
+
+| Operation | JSON Schema | Example |
+| --- | --- | --- |
+| [`configure`](../docs/Nunchi-Design.md#configure) | [Request](requests/configure.schema.json) · [Response](responses/configure.schema.json) | [JSON](examples/configure.json) |
+| [`tool_definitions`](../docs/Nunchi-Design.md#tool_definitions) | [Request](requests/tool_definitions.schema.json) · [Response](responses/tool_definitions.schema.json) | [JSON](examples/tool_definitions.json) |
+
+### Rooms and participants
+
+| Operation | JSON Schema | Example |
+| --- | --- | --- |
+| [`set_room`](../docs/Nunchi-Design.md#set_room) | [Request](requests/set_room.schema.json) · [Response](responses/set_room.schema.json) | [JSON](examples/set_room.json) |
+| [`delete_room`](../docs/Nunchi-Design.md#delete_room) | [Request](requests/delete_room.schema.json) · [Response](responses/delete_room.schema.json) | [JSON](examples/delete_room.json) |
+| [`set_participant`](../docs/Nunchi-Design.md#set_participant) | [Request](requests/set_participant.schema.json) · [Response](responses/set_participant.schema.json) | [JSON](examples/set_participant.json) |
+| [`delete_participant`](../docs/Nunchi-Design.md#delete_participant) | [Request](requests/delete_participant.schema.json) · [Response](responses/delete_participant.schema.json) | [JSON](examples/delete_participant.json) |
+
+### Events
+
+| Operation | JSON Schema | Example |
+| --- | --- | --- |
+| [`record_events`](../docs/Nunchi-Design.md#record_events) | [Request](requests/record_events.schema.json) · [Response](responses/record_events.schema.json) | [JSON](examples/record_events.json) |
+| [`record_edit`](../docs/Nunchi-Design.md#record_edit) | [Request](requests/record_edit.schema.json) · [Response](responses/record_edit.schema.json) | [JSON](examples/record_edit.json) |
+| [`record_deletion`](../docs/Nunchi-Design.md#record_deletion) | [Request](requests/record_deletion.schema.json) · [Response](responses/record_deletion.schema.json) | [JSON](examples/record_deletion.json) |
+
+### Retrieval and windows
+
+| Operation | JSON Schema | Example |
+| --- | --- | --- |
+| [`fetch`](../docs/Nunchi-Design.md#fetch) | [Request](requests/fetch.schema.json) · [Response](responses/fetch.schema.json) | [JSON](examples/fetch.json) |
+| [`list_rooms`](../docs/Nunchi-Design.md#list_rooms) | [Request](requests/list_rooms.schema.json) · [Response](responses/list_rooms.schema.json) | [JSON](examples/list_rooms.json) |
+| [`list_participants`](../docs/Nunchi-Design.md#list_participants) | [Request](requests/list_participants.schema.json) · [Response](responses/list_participants.schema.json) | [JSON](examples/list_participants.json) |
+| [`search_events`](../docs/Nunchi-Design.md#search_events) | [Request](requests/search_events.schema.json) · [Response](responses/search_events.schema.json) | [JSON](examples/search_events.json) |
+| [`fetch_related_events`](../docs/Nunchi-Design.md#fetch_related_events) | [Request](requests/fetch_related_events.schema.json) · [Response](responses/fetch_related_events.schema.json) | [JSON](examples/fetch_related_events.json) |
+| [`fetch_excerpt`](../docs/Nunchi-Design.md#fetch_excerpt) | [Request](requests/fetch_excerpt.schema.json) · [Response](responses/fetch_excerpt.schema.json) | [JSON](examples/fetch_excerpt.json) |
+| [`set_excerpt_window`](../docs/Nunchi-Design.md#set_excerpt_window) | [Request](requests/set_excerpt_window.schema.json) · [Response](responses/set_excerpt_window.schema.json) | [JSON](examples/set_excerpt_window.json) |
+
+### Recognition and social reading
+
+| Operation | JSON Schema | Example |
+| --- | --- | --- |
+| [`recognise`](../docs/Nunchi-Design.md#recognise) | [Request](requests/recognise.schema.json) · [Response](responses/recognise.schema.json) | [JSON](examples/recognise.json) |
+| [`request_reading`](../docs/Nunchi-Design.md#request_reading) | [Request](requests/request_reading.schema.json) · [Response](responses/request_reading.schema.json) | [JSON](examples/request_reading.json) |
+| [`classify`](../docs/Nunchi-Design.md#classify) | [Request](requests/classify.schema.json) · [Response](responses/classify.schema.json) | [JSON](examples/classify.json) |
+
+### Judge settings
+
+| Operation | JSON Schema | Example |
+| --- | --- | --- |
+| [`set_judge_settings`](../docs/Nunchi-Design.md#set_judge_settings) | [Request](requests/set_judge_settings.schema.json) · [Response](responses/set_judge_settings.schema.json) | [JSON](examples/set_judge_settings.json) |
+| [`fetch_settings`](../docs/Nunchi-Design.md#fetch_settings) | [Request](requests/fetch_settings.schema.json) · [Response](responses/fetch_settings.schema.json) | [JSON](examples/fetch_settings.json) |
+
+## Reading the schemas
+
+Use JSON Schema Draft 2020-12. Load each document from its file URI, resolve relative references against that file and enable date-time format checks. The bundle is self-contained. In a schema, `required` lists the mandatory fields. Omit unavailable optional fields unless the schema explicitly allows null.
+
+| What to validate | Schema |
+| --- | --- |
+| One incoming line, including batches and cancellation | [Requests](requests.schema.json) |
+| One outgoing line, including batches | [Responses](responses.schema.json) |
+| One particular call or reply | Use the method’s request or response file above. Match responses to methods by outstanding ID. |
+| CLI or tool arguments | Resolve `#/$defs/params` within the request file. Include referenced definitions when exporting a tool. |
+| A successful operation’s return value | Resolve `#/$defs/result` within the response file, including for a null deletion result. |
+| One item in an accepted import | Resolve `#/$defs/event` within [record_events](requests/record_events.schema.json). |
+| Shared definitions | [Records and windows](types/records.schema.json) · [Assessments](types/assessments.schema.json) · [Settings](types/settings.schema.json) · [Protocol and errors](types/rpc.schema.json) |
+
+Each of the 21 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. A batch has no execution order guarantee.
+
+The schemas describe shape. Check identity, ordering, field interactions and stored state using the rules below and the linked operation specifications. For example, the schema accepts two event references from different rooms so the operation can return `invalid_input` for that selection. A valid schema alone cannot establish whether either record exists.
+
+## Decisions for review
+
+The examples use the recommendations below. These choices remain open until approved.
+
+| Choice | Recommended contract | Implication for callers |
+| --- | --- | --- |
+| [Event content](types/records.schema.json) | Allow optional text in `content`. Preserve unrecognised event types, sources, relations and triggers. | Messages and captions retain their text. If callers need structured content preserved intact, the field must accept structured JSON before release. |
+| [Missing profile](examples/variants/missing-profile.json) | Allow a participant ID without a registered profile, including as the viewpoint. Report the missing reference. | An application can read a conversation before importing its directory. It cannot rely on missing names or roles. Requiring registration would reject the entire call. |
+| [Clearing fields](examples/variants/room-clear.json) | Omission preserves a field. Use explicit field paths to clear it and a separate list to remove memberships. | Clients can store JSON null in metadata and remove one nested key without replacing sibling values. |
+| [Search boundaries](examples/search_events.json) | Match text case-sensitively. Include the start time and exclude the end time. Treat `limit` as a page maximum. Permit paging even when no limit is supplied. | Adjacent intervals share no events. Clients follow the cursor until absent. Requiring an explicit page size would make unbounded requests invalid. |
+| [Failed assessment](examples/variants/recognition-failed.json) | Return a failed judge inside `result` even for standalone recognition or when every judge fails. Reserve a top-level error for a failed operation. | Callers inspect assessment status even after successful dispatch. This preserves the target and evidence that remain available. |
+| [Field selection](examples/variants/recognition-only.json) | Return explicit `unrequested` statuses. Accept `parts: []` for a reading with records and recognition only. Require a non-empty list when specifying dimensions. | Callers can distinguish a deliberate selection from an omission or failure. For a single event without context they can call `recognise` directly. |
+
+## Records and updates
+
+- IDs are non-empty, case-sensitive strings supplied by the caller. Copy a typed reference into [fetch](examples/fetch.json). An event key includes its room. A membership in `records_used` identifies a participant and a room. Retrieve it through the profile or room member list.
+- [Room and participant updates](../docs/Nunchi-Design.md#edits-deletions-and-replay) merge the supplied fields. Metadata merges by field path. A supplied list replaces that field, except that memberships are patched by room. `clear: [["metadata", "topic"]]` removes only the nested topic. Path segments are literal keys. Reject protected keys, conflicting set and clear paths, repeated membership edits or simultaneous edits and removals for the same room with `invalid_input`. A missing kind stays unknown.
+- [Write events](examples/record_events.json) in one named room. An item may repeat its room ID for replay. A mismatch fails that item. Timestamps have explicit offsets and up to six fractional digits. Compare instants, then supplied integer order before missing order, then event ID in binary UTF-8 order. Compare ordered lists as given. Missing event lists mean empty lists.
+- An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. The original text survives either change.
+- The default [tool list](examples/tool_definitions.json) contains `fetch`, `list_rooms`, `list_participants`, `search_events`, `fetch_related_events`, `fetch_excerpt`, `fetch_settings`, `recognise`, `request_reading` and `classify`. An explicit list replaces it. The caller controls registration.
+
+## Search and context
+
+[Search](examples/search_events.json) intersects the filters. Use case-sensitive literal text matching and exclude events named by `before` and `after`. Continue with the same filters, limit and opaque cursor. Freeze the time bounds, last-spoke position and visible imports on the first page. A cursor for a different query is invalid. A successful empty search returns `{"events": []}`.
+
+| Window value | Selection |
+| --- | --- |
+| `3` | At most three events. Reactions and notices each count. |
+| `{"rule":"duration","duration_ms":60000}` | Up to one minute from the anchor, including the far boundary. |
+| `{"rule":"through","endpoint":{"room_id":"Trivia","timestamp":"2026-12-01T18:00:00Z"}}` | Through the inclusive time or event boundary in the same room. |
+| `{"rule":"all"}` | All recorded events in the chosen direction. |
+| `{"rule":"since_last_spoke","participant_id":"Codex"}` | Backwards only. Start after Codex’s last message before the anchor, or at history start if absent. |
+
+An object rule can also set a positive event `limit`. Apply it outwards from the anchor. Backwards includes the anchor. Forwards starts strictly after it. Return chronological events. Readings and direct classifications always look backwards from the last target. Reject an incompatible direction or endpoint with `invalid_input`.
+
+An [excerpt](examples/fetch_excerpt.json) reports the first recorded event independently of its window. When that start is unavailable, check `errors` before treating a null start as empty history. Distinguish `outside` links from `missing` references and lookup `errors`. Keep any extra reply evidence separate. `shortened` records trimming for an assessment input limit.
+
+## Assessments and settings
+
+[Recognise](examples/recognise.json) one event in isolation. `settings_for` selects overrides. The judge receives no profile or resolved links. The recognition categories are `conversational`, `non_conversational` and `indeterminate`. Score measures support for the category. Confidence measures certainty. Both range from zero to one. Null means unavailable.
+
+[Classify](examples/classify.json) assesses all targets together, including notices. A [reading](examples/request_reading.json) recognises each target separately. Deduplicate targets and put them in room order. Omit from interpretation only a supported non-conversational target whose confidence reaches the minimum. Identify each omission and preserve the event as context. `interpreted_events` identifies the eligible targets even when a requested judge subsequently fails. It and `omissions` partition the targets.
+
+| Output | Interpretation |
+| --- | --- |
+| `recognition`, `addressees` | One keyed result per target. Addressees can be participants, the room or an unknown audience with alternatives. |
+| `classifications` | One entry per selected dimension for all eligible targets together. Tone in a reading also gets an excerpt entry. The enclosing participant applies to every classification. |
+| `summary` | The social meaning of the exchange for the named participant, including uncertainty. |
+| `newer_events` | Count events after the last target in room order. Include the latest later event when positive. Return an error alone if the count is unavailable. |
+
+Omitting `parts` requests all three interpretation parts. Explicit dimensions replace the defaults. Return the configured categories for each dimension. Unknown dimensions, empty target lists and mixed rooms are domain errors. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
+
+[Configure](examples/configure.json) selects a store or an authorised endpoint and model together. Credentials stay in local host configuration. With `save: false` changes last for this process. [Judge overrides](examples/set_judge_settings.json) persist in the store. Scope `{}` means global. Supply a room, participant or both to narrow it. A clear removes an override. Resolve each field from participant in room, participant, room, global, then configured settings. Resolve the provider pair, each dimension definition and each judge’s options as whole values. A custom dimension supplies its question and categories together. Only tone has an excerpt assessment.
+
+[Effective settings](examples/fetch_settings.json) include a source per value. Timeout fields count milliseconds. The input limit counts bytes in the shared UTF-8 JSON encoding, with the model’s own allowance checked separately. Window selection uses request, room, global, then built-in precedence. Scores and judgements in these examples are illustrative. Numerical settings, tone categories and provider names are sample inputs. The [evaluation plan](../docs/Nunchi-Plan.md#assessment-evaluation-and-default-selection) determines release defaults.
+
+## Errors and partial results
+
+| Failure | Caller sees |
+| --- | --- |
+| [Protocol](types/rpc.schema.json) | `-32700` malformed JSON, `-32600` invalid request, `-32601` unknown method, `-32602` invalid parameter shape or `-32603` internal failure. |
+| [Operation](../docs/Nunchi-Design.md#errors) | `error.code` from 1001 to 1008, a safe message, the stable name in `error.data.code` and method in `error.data.part`. |
+| [Import item](examples/variants/partial-write.json) | One status per input position. A failed item has a named error. A replay conflict has status `id_conflict` and leaves the original intact. |
+| [Assessment](examples/variants/partial-reading.json) | `completed` with a value, `failed` with a named error, `omitted` with a reason, or `unrequested`. A timeout includes phase `queue` or `execution`. |
+
+An invalid `record_events` envelope fails before any writes. Its array accepts arbitrary items at dispatch, including in the tool schema. Validate each item separately against [EventInput](types/records.schema.json) and continue after failure. Reject an active duplicate request ID with a null response ID and preserve the original call.
+
+Cancellation is a notification. Send one final reply to the original request. Preserve committed records. Ignore notifications other than cancellation. Return a single array for a non-empty batch of calls, excluding notifications. Send nothing for an all-notification batch.
+
+## Examples by scenario
+
+The primary examples use the short Trivia walkthrough. Record [Alice](examples/set_participant.json) and [Codex](examples/variants/second-participant.json) in the [room](examples/set_room.json), then [record three messages](examples/record_events.json). Compare [the excerpt](examples/fetch_excerpt.json), [recognition](examples/recognise.json), [classification](examples/classify.json) and [the reading](examples/request_reading.json) before the edit and deletion. The variants below are independent scenarios.
+
+| Scenario | Exchanges |
+| --- | --- |
+| Same build result, separate stores | [Record automatic notice](examples/variants/record-pipeline.json) → [recognise](examples/variants/pipeline.json) · [Record lookup reply](examples/variants/record-lookup.json) → [recognise](examples/variants/lookup.json) · [Withhold trigger](examples/variants/record-trigger-missing.json) → [recognise](examples/variants/trigger-missing.json) |
+| Recording | [Malformed envelope](examples/variants/invalid-params.json) · [Malformed item](examples/variants/partial-write.json) · [Replay and conflict](examples/variants/replay.json) |
+| Record changes | [Clear metadata](examples/variants/room-clear.json) · [Remove membership](examples/variants/remove-membership.json) · [Protect history](examples/variants/history-protected.json) |
+| Retrieval | [Next page](examples/variants/next-page.json) · [Missing event](examples/variants/missing-event.json) · [Original missing](examples/variants/missing-original.json) · [Original outside window](examples/variants/outside-window.json) |
+| Time and limits | [Since last spoke](examples/variants/since-last-spoke.json) · [Forward excerpt](examples/variants/future-events.json) · [Input shortened](examples/variants/shortened.json) · [Protected evidence exceeds window](examples/variants/window-too-small.json) |
+| Recognition and omission | [Judge failed](examples/variants/recognition-failed.json) · [Interpretation still attempted](examples/variants/reading-after-failure.json) · [Mixed targets](examples/variants/mixed-targets.json) · [All omitted](examples/variants/all-omitted.json) |
+| Reading | [Partial timeout](examples/variants/partial-reading.json) · [Missing profile](examples/variants/missing-profile.json) · [Later message](examples/variants/later-message.json) · [Room replaced](examples/variants/room-replaced.json) |
+| Domain errors | [Empty targets](examples/variants/empty-targets.json) · [Mixed rooms](examples/variants/mixed-rooms.json) · [Unknown dimension](examples/variants/unknown-dimension.json) |
+| Settings | [Override](examples/variants/override.json) · [Clear](examples/variants/restore-inheritance.json) · [Effective values](examples/variants/restore-observed.json) · [Custom dimension](examples/variants/custom-dimension.json) · [Clear window](examples/variants/clear-window.json) |
+| Protocol | [Batch](examples/variants/batch.json) · [Cancellation notification](examples/variants/cancel-notification.json) · [Original call cancelled](examples/variants/cancelled.json) |
+
+[Back to operations](#operations)

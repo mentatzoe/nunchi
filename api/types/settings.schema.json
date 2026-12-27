@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · Judge settings and inheritance",
+  "description": "Shared definitions. Select a named type under $defs.",
+  "$defs": {
+    "Provider": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Locally authorised endpoint identifier or base URL. Never include credentials."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "endpoint",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "description": "An empty object means global. Supply one ID for a room or participant, or both IDs for a participant in a room."
+    },
+    "Dimension": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "question",
+        "categories"
+      ],
+      "additionalProperties": false
+    },
+    "StoredJudge": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "options": {
+          "type": "object",
+          "description": "Non-secret model options validated for the selected endpoint."
+        },
+        "execution_timeout_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "queue_timeout_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input_limit_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "StoredRecognition": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "options": {
+          "type": "object",
+          "description": "Non-secret model options validated for the selected endpoint."
+        },
+        "execution_timeout_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "queue_timeout_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input_limit_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "omission_min_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "StoredSettings": {
+      "type": "object",
+      "properties": {
+        "recognition": {
+          "$ref": "#/$defs/StoredRecognition"
+        },
+        "addressees": {
+          "$ref": "#/$defs/StoredJudge"
+        },
+        "summary": {
+          "$ref": "#/$defs/StoredJudge"
+        },
+        "classifications": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "$ref": "#/$defs/StoredJudge"
+              },
+              "excerpt": {
+                "$ref": "#/$defs/StoredJudge"
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1
+          }
+        },
+        "dimensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Dimension"
+          }
+        },
+        "default_dimensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "EffectiveJudge": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/Provider"
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "prompt": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "object",
+              "description": "Non-secret model options validated for the selected endpoint."
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "execution_timeout_ms": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "queue_timeout_ms": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "input_limit_bytes": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "EffectiveRecognition": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/Provider"
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "prompt": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "object",
+              "description": "Non-secret model options validated for the selected endpoint."
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "execution_timeout_ms": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "queue_timeout_ms": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "input_limit_bytes": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "omission_min_confidence": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "EffectiveSettings": {
+      "type": "object",
+      "properties": {
+        "recognition": {
+          "$ref": "#/$defs/EffectiveRecognition"
+        },
+        "addressees": {
+          "$ref": "#/$defs/EffectiveJudge"
+        },
+        "summary": {
+          "$ref": "#/$defs/EffectiveJudge"
+        },
+        "classifications": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "$ref": "#/$defs/EffectiveJudge"
+              },
+              "excerpt": {
+                "$ref": "#/$defs/EffectiveJudge"
+              }
+            },
+            "additionalProperties": false,
+            "minProperties": 1
+          }
+        },
+        "dimensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/Dimension"
+              },
+              "source": {
+                "enum": [
+                  "participant_in_room",
+                  "participant",
+                  "room",
+                  "global",
+                  "configured"
+                ]
+              }
+            },
+            "required": [
+              "value",
+              "source"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "default_dimensions": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "dimensions",
+        "default_dimensions"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

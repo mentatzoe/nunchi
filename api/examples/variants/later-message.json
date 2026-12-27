@@ -1,0 +1,221 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 53,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "reply"
+        }
+      ],
+      "window": 2,
+      "parts": [
+        "addressees"
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 53,
+    "result": {
+      "room_id": "Trivia",
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "reply"
+        }
+      ],
+      "excerpt": {
+        "window": 2,
+        "events": [
+          {
+            "room_id": "Trivia",
+            "event_id": "offer",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "Alice",
+            "content": "I can do it if nobody else wants to?"
+          },
+          {
+            "room_id": "Trivia",
+            "event_id": "reply",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "Codex",
+            "content": "Trivia night sounds great!"
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "additional_evidence": [],
+      "records_used": [
+        {
+          "kind": "room",
+          "room_id": "Trivia"
+        },
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "reply"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Codex"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Trivia",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Trivia",
+          "participant_id": "Codex"
+        }
+      ],
+      "interpreted_events": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "reply"
+        }
+      ],
+      "omissions": [],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "reply"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "conversational",
+              "method": "model",
+              "evidence": [
+                "The author expresses enthusiasm about trivia night."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": null,
+              "confidence": null
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "reply"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "audience": {
+                "kind": "unknown",
+                "alternatives": [
+                  {
+                    "kind": "participants",
+                    "participant_ids": [
+                      "Alice"
+                    ]
+                  },
+                  {
+                    "kind": "room"
+                  }
+                ]
+              },
+              "evidence": [
+                "The enthusiasm could be directed at Alice or the whole group. The text names neither."
+              ],
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Trivia",
+                  "event_id": "offer"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "Trivia",
+                  "event_id": "reply"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "scope": "targets",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "reply"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        },
+        {
+          "scope": "excerpt",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "offer"
+            },
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "reply"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "summary": {
+        "status": "unrequested"
+      },
+      "newer_events": {
+        "count": 1,
+        "latest": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 38,
+    "method": "recognise",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 38,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "assessment": {
+        "status": "failed",
+        "error": {
+          "code": "provider_failed",
+          "part": "recognition",
+          "message": "The configured endpoint was unavailable."
+        }
+      }
+    }
+  }
+}

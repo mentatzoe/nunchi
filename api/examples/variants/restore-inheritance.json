@@ -1,0 +1,28 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 32,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "participant_id": "Codex"
+      },
+      "clear": [
+        [
+          "recognition",
+          "execution_timeout_ms"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 32,
+    "result": {
+      "scope": {
+        "participant_id": "Codex"
+      },
+      "settings": {}
+    }
+  }
+}

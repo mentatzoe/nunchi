@@ -1,0 +1,160 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "method": "fetch_settings",
+    "params": {
+      "room_id": "Trivia",
+      "participant_id": "Codex"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "result": {
+      "settings": {
+        "recognition": {
+          "provider": {
+            "value": {
+              "endpoint": "local-chat",
+              "model": "example-model"
+            },
+            "source": "room"
+          },
+          "execution_timeout_ms": {
+            "value": 5000,
+            "source": "room"
+          },
+          "queue_timeout_ms": {
+            "value": 2000,
+            "source": "configured"
+          },
+          "input_limit_bytes": {
+            "value": 16384,
+            "source": "configured"
+          },
+          "omission_min_confidence": {
+            "value": 1.0,
+            "source": "configured"
+          }
+        },
+        "addressees": {
+          "provider": {
+            "value": {
+              "endpoint": "local-chat",
+              "model": "example-model"
+            },
+            "source": "configured"
+          },
+          "execution_timeout_ms": {
+            "value": 8000,
+            "source": "configured"
+          },
+          "queue_timeout_ms": {
+            "value": 2000,
+            "source": "configured"
+          },
+          "input_limit_bytes": {
+            "value": 16384,
+            "source": "configured"
+          }
+        },
+        "summary": {
+          "provider": {
+            "value": {
+              "endpoint": "local-chat",
+              "model": "example-model"
+            },
+            "source": "configured"
+          },
+          "execution_timeout_ms": {
+            "value": 8000,
+            "source": "configured"
+          },
+          "queue_timeout_ms": {
+            "value": 2000,
+            "source": "configured"
+          },
+          "input_limit_bytes": {
+            "value": 16384,
+            "source": "configured"
+          }
+        },
+        "classifications": {
+          "tone": {
+            "targets": {
+              "provider": {
+                "value": {
+                  "endpoint": "local-chat",
+                  "model": "example-model"
+                },
+                "source": "configured"
+              },
+              "execution_timeout_ms": {
+                "value": 8000,
+                "source": "configured"
+              },
+              "queue_timeout_ms": {
+                "value": 2000,
+                "source": "configured"
+              },
+              "input_limit_bytes": {
+                "value": 16384,
+                "source": "configured"
+              }
+            },
+            "excerpt": {
+              "provider": {
+                "value": {
+                  "endpoint": "local-chat",
+                  "model": "example-model"
+                },
+                "source": "configured"
+              },
+              "execution_timeout_ms": {
+                "value": 8000,
+                "source": "configured"
+              },
+              "queue_timeout_ms": {
+                "value": 2000,
+                "source": "configured"
+              },
+              "input_limit_bytes": {
+                "value": 16384,
+                "source": "configured"
+              }
+            }
+          }
+        },
+        "dimensions": {
+          "tone": {
+            "value": {
+              "question": "How does the wording come across in this conversation?",
+              "categories": [
+                "matter_of_fact",
+                "warm",
+                "enthusiastic",
+                "playful",
+                "tense",
+                "hostile",
+                "mixed",
+                "unclear"
+              ]
+            },
+            "source": "configured"
+          }
+        },
+        "default_dimensions": {
+          "value": [
+            "tone"
+          ],
+          "source": "configured"
+        }
+      },
+      "excerpt_window": {
+        "window": 3,
+        "source": "room"
+      }
+    }
+  }
+}

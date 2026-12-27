@@ -1,0 +1,22 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "method": "classify",
+    "params": {
+      "targets": []
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "error": {
+      "code": 1001,
+      "message": "Select at least one target.",
+      "data": {
+        "code": "invalid_input",
+        "part": "classify"
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "record_events · request",
+  "description": "Accept a room and a non-empty array. Check each event separately in submission order.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "record_events"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "events": {
+          "type": "array",
+          "items": {},
+          "minItems": 1,
+          "description": "Validate each item independently against #/$defs/event after accepting the envelope. A bad item must reach the per-item validator."
+        }
+      },
+      "required": [
+        "room_id",
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "$ref": "../types/records.schema.json#/$defs/EventInput"
+    }
+  }
+}

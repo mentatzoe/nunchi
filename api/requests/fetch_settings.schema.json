@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fetch_settings · request",
+  "description": "Resolve settings for the room, participant, both or neither.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "fetch_settings"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "$ref": "../types/settings.schema.json#/$defs/Scope"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 54,
+    "method": "set_excerpt_window",
+    "params": {
+      "room_id": "Trivia",
+      "clear": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 54,
+    "result": {
+      "window": {
+        "rule": "duration",
+        "duration_ms": 60000,
+        "limit": 20
+      },
+      "source": "global"
+    }
+  }
+}

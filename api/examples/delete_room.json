@@ -1,0 +1,16 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "method": "delete_room",
+    "params": {
+      "room_id": "Trivia",
+      "delete_history": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 23,
+    "result": null
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "method": "search_events",
+    "params": {
+      "room_id": "Trivia",
+      "author_id": "Alice",
+      "limit": 1,
+      "cursor": "opaque-page-2"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "result": {
+      "events": [
+        {
+          "room_id": "Trivia",
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  }
+}

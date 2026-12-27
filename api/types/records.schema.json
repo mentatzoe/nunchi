@@ -1,0 +1,752 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · Records and selection",
+  "description": "Shared definitions. Select a named type under $defs.",
+  "$defs": {
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:(?:[0-5][0-9]|60)(?:\\.[0-9]{1,6})?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+      "description": "RFC 3339 instant with an explicit offset and at most six fractional digits. Compare instants, preserving microseconds."
+    },
+    "RoomRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "room"
+        },
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "room_id"
+      ],
+      "additionalProperties": false
+    },
+    "ParticipantRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "participant"
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "participant_id"
+      ],
+      "additionalProperties": false
+    },
+    "EventRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "event"
+        },
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "room_id",
+        "event_id"
+      ],
+      "additionalProperties": false
+    },
+    "Reference": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RoomRef"
+        },
+        {
+          "$ref": "#/$defs/ParticipantRef"
+        },
+        {
+          "$ref": "#/$defs/EventRef"
+        }
+      ]
+    },
+    "Link": {
+      "type": "object",
+      "properties": {
+        "relation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Includes replies_to, reacts_to, quotes, edits and deletes. Preserve unfamiliar relations."
+        },
+        "target": {
+          "$ref": "#/$defs/EventRef"
+        }
+      },
+      "required": [
+        "relation",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "Room": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "norms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parent_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metadata": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "room_id"
+      ],
+      "additionalProperties": false
+    },
+    "Membership": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "metadata": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "room_id"
+      ],
+      "additionalProperties": false
+    },
+    "Participant": {
+      "type": "object",
+      "properties": {
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "person",
+            "agent",
+            "bot"
+          ]
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "channel": {
+                "type": "string",
+                "minLength": 1
+              },
+              "account_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "channel",
+              "account_id"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "memberships": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Membership"
+          }
+        }
+      },
+      "required": [
+        "participant_id",
+        "memberships"
+      ],
+      "additionalProperties": false
+    },
+    "EventInput": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional on replay. If supplied it must match the enclosing room."
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Examples include message, reaction, join, departure, notice, status, edit and deletion. Preserve unfamiliar types."
+        },
+        "timestamp": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the content appeared, for example body, preview or availability."
+        },
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Link"
+          }
+        }
+      },
+      "required": [
+        "event_id",
+        "type",
+        "timestamp"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "edit"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "links",
+              "content"
+            ],
+            "properties": {
+              "links": {
+                "contains": {
+                  "properties": {
+                    "relation": {
+                      "const": "edits"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "deletion"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "links"
+            ],
+            "properties": {
+              "links": {
+                "contains": {
+                  "properties": {
+                    "relation": {
+                      "const": "deletes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Examples include message, reaction, join, departure, notice, status, edit and deletion. Preserve unfamiliar types."
+        },
+        "timestamp": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the content appeared, for example body, preview or availability."
+        },
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Link"
+          }
+        }
+      },
+      "required": [
+        "room_id",
+        "event_id",
+        "type",
+        "timestamp"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "edit"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "links",
+              "content"
+            ],
+            "properties": {
+              "links": {
+                "contains": {
+                  "properties": {
+                    "relation": {
+                      "const": "edits"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "deletion"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "links"
+            ],
+            "properties": {
+              "links": {
+                "contains": {
+                  "properties": {
+                    "relation": {
+                      "const": "deletes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RecordingStatus": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "recorded",
+                "already_present"
+              ]
+            },
+            "event": {
+              "$ref": "#/$defs/EventRef"
+            }
+          },
+          "required": [
+            "status",
+            "event"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "id_conflict"
+            },
+            "event": {
+              "$ref": "#/$defs/EventRef"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "status",
+            "event",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "failed"
+            },
+            "error": {
+              "$ref": "../types/rpc.schema.json#/$defs/PartError"
+            },
+            "event": {
+              "$ref": "#/$defs/EventRef"
+            }
+          },
+          "required": [
+            "status",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "LookupError": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/Reference"
+        },
+        "error": {
+          "$ref": "../types/rpc.schema.json#/$defs/PartError"
+        }
+      },
+      "required": [
+        "reference",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "ClearPaths": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Paths relative to the record or scope. Each segment is one literal field name. Clearing removes a value. Never clear an ID."
+    },
+    "TimeAnchor": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "room_id",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "Window": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Count of events, including the anchor for backwards selection."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "duration"
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule",
+            "duration_ms"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "through"
+            },
+            "endpoint": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/EventRef"
+                },
+                {
+                  "$ref": "#/$defs/TimeAnchor"
+                }
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule",
+            "endpoint"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "all"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "since_last_spoke"
+            },
+            "participant_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule",
+            "participant_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DefaultWindow": {
+      "type": "object",
+      "properties": {
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "source": {
+          "enum": [
+            "room",
+            "global",
+            "built_in"
+          ]
+        }
+      },
+      "required": [
+        "window",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "Excerpt": {
+      "type": "object",
+      "properties": {
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        },
+        "history_start": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/EventRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "First recorded event in this room. Null for empty history or an unavailable start indicated by a read error."
+        },
+        "outside": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventRef"
+          },
+          "uniqueItems": true,
+          "description": "Known linked events outside the excerpt."
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "uniqueItems": true
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LookupError"
+          }
+        },
+        "shortened": {
+          "type": "boolean",
+          "description": "True if the selected context was shortened to fit assessment limits."
+        }
+      },
+      "required": [
+        "window",
+        "events",
+        "history_start",
+        "outside",
+        "missing",
+        "errors",
+        "shortened"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · request line",
+  "description": "Supported calls and cancellation notifications, alone or in a non-empty batch. Other notifications are ignored.",
+  "oneOf": [
+    {
+      "oneOf": [
+        {
+          "$ref": "requests/configure.schema.json"
+        },
+        {
+          "$ref": "requests/tool_definitions.schema.json"
+        },
+        {
+          "$ref": "requests/set_room.schema.json"
+        },
+        {
+          "$ref": "requests/delete_room.schema.json"
+        },
+        {
+          "$ref": "requests/set_participant.schema.json"
+        },
+        {
+          "$ref": "requests/delete_participant.schema.json"
+        },
+        {
+          "$ref": "requests/record_events.schema.json"
+        },
+        {
+          "$ref": "requests/record_edit.schema.json"
+        },
+        {
+          "$ref": "requests/record_deletion.schema.json"
+        },
+        {
+          "$ref": "requests/fetch.schema.json"
+        },
+        {
+          "$ref": "requests/list_rooms.schema.json"
+        },
+        {
+          "$ref": "requests/list_participants.schema.json"
+        },
+        {
+          "$ref": "requests/search_events.schema.json"
+        },
+        {
+          "$ref": "requests/fetch_related_events.schema.json"
+        },
+        {
+          "$ref": "requests/fetch_excerpt.schema.json"
+        },
+        {
+          "$ref": "requests/set_excerpt_window.schema.json"
+        },
+        {
+          "$ref": "requests/recognise.schema.json"
+        },
+        {
+          "$ref": "requests/request_reading.schema.json"
+        },
+        {
+          "$ref": "requests/classify.schema.json"
+        },
+        {
+          "$ref": "requests/set_judge_settings.schema.json"
+        },
+        {
+          "$ref": "requests/fetch_settings.schema.json"
+        },
+        {
+          "$ref": "types/rpc.schema.json#/$defs/Cancel"
+        }
+      ]
+    },
+    {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "requests/configure.schema.json"
+          },
+          {
+            "$ref": "requests/tool_definitions.schema.json"
+          },
+          {
+            "$ref": "requests/set_room.schema.json"
+          },
+          {
+            "$ref": "requests/delete_room.schema.json"
+          },
+          {
+            "$ref": "requests/set_participant.schema.json"
+          },
+          {
+            "$ref": "requests/delete_participant.schema.json"
+          },
+          {
+            "$ref": "requests/record_events.schema.json"
+          },
+          {
+            "$ref": "requests/record_edit.schema.json"
+          },
+          {
+            "$ref": "requests/record_deletion.schema.json"
+          },
+          {
+            "$ref": "requests/fetch.schema.json"
+          },
+          {
+            "$ref": "requests/list_rooms.schema.json"
+          },
+          {
+            "$ref": "requests/list_participants.schema.json"
+          },
+          {
+            "$ref": "requests/search_events.schema.json"
+          },
+          {
+            "$ref": "requests/fetch_related_events.schema.json"
+          },
+          {
+            "$ref": "requests/fetch_excerpt.schema.json"
+          },
+          {
+            "$ref": "requests/set_excerpt_window.schema.json"
+          },
+          {
+            "$ref": "requests/recognise.schema.json"
+          },
+          {
+            "$ref": "requests/request_reading.schema.json"
+          },
+          {
+            "$ref": "requests/classify.schema.json"
+          },
+          {
+            "$ref": "requests/set_judge_settings.schema.json"
+          },
+          {
+            "$ref": "requests/fetch_settings.schema.json"
+          },
+          {
+            "$ref": "types/rpc.schema.json#/$defs/Cancel"
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  ]
+}

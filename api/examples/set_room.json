@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "set_room",
+    "params": {
+      "room_id": "Trivia",
+      "type": "group",
+      "purpose": "Plan the weekly trivia night.",
+      "metadata": {
+        "language": "en"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+      "room_id": "Trivia",
+      "type": "group",
+      "purpose": "Plan the weekly trivia night.",
+      "metadata": {
+        "language": "en"
+      }
+    }
+  }
+}

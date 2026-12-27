@@ -1,0 +1,30 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 50,
+    "method": "fetch_related_events",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "deletion"
+      },
+      "direction": "outgoing"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 50,
+    "result": {
+      "events": [],
+      "missing": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "errors": []
+    }
+  }
+}

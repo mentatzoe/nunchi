@@ -1,0 +1,19 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 34,
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": []
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 34,
+    "error": {
+      "code": -32602,
+      "message": "Expected a non-empty events array."
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "method": "classify",
+    "params": {
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "dimensions": [
+        "unconfigured"
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "error": {
+      "code": 1001,
+      "message": "Unknown classification dimension.",
+      "data": {
+        "code": "invalid_input",
+        "part": "classify"
+      }
+    }
+  }
+}

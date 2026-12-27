@@ -1,0 +1,67 @@
+{
+  "request": [
+    {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "method": "fetch",
+      "params": {
+        "reference": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 11,
+      "method": "list_rooms",
+      "params": {}
+    }
+  ],
+  "response": [
+    {
+      "jsonrpc": "2.0",
+      "id": 11,
+      "result": [
+        {
+          "room_id": "Trivia",
+          "type": "group",
+          "purpose": "Plan the weekly trivia night.",
+          "metadata": {
+            "language": "en"
+          }
+        }
+      ]
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "result": {
+        "reference": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "record": {
+          "room_id": "Trivia",
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        },
+        "related": [
+          {
+            "kind": "room",
+            "room_id": "Trivia"
+          },
+          {
+            "kind": "participant",
+            "participant_id": "Alice"
+          }
+        ]
+      }
+    }
+  ]
+}

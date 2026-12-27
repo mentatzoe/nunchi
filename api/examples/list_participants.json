@@ -1,0 +1,46 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "method": "list_participants",
+    "params": {
+      "room_id": "Trivia"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "result": [
+      {
+        "participant": {
+          "participant_id": "Alice",
+          "kind": "person",
+          "names": [
+            "Alice"
+          ]
+        },
+        "membership": {
+          "room_id": "Trivia",
+          "roles": [
+            "member"
+          ]
+        }
+      },
+      {
+        "participant": {
+          "participant_id": "Codex",
+          "kind": "agent",
+          "names": [
+            "Codex"
+          ]
+        },
+        "membership": {
+          "room_id": "Trivia",
+          "roles": [
+            "member"
+          ]
+        }
+      }
+    ]
+  }
+}

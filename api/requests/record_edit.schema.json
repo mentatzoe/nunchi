@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "record_edit · request",
+  "description": "Append an edit with its own ID and revised content. Supply the editor when known.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "record_edit"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "original": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "original",
+        "event_id",
+        "timestamp",
+        "content"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

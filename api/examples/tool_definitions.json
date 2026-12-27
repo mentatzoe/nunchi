@@ -1,0 +1,32 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "method": "tool_definitions",
+    "params": {
+      "operations": [
+        "list_rooms"
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "result": [
+      {
+        "name": "list_rooms",
+        "description": "List all rooms or the direct children of one room.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "parent_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}

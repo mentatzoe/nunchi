@@ -1,0 +1,30 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "error": {
+      "code": 1008,
+      "message": "Request cancelled.",
+      "data": {
+        "code": "cancelled",
+        "part": "request_reading"
+      }
+    }
+  }
+}

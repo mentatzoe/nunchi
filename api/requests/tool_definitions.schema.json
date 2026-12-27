@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tool_definitions · request",
+  "description": "Explicit names replace the default retrieval, settings inspection and assessment methods.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "tool_definitions"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/rpc.schema.json#/$defs/Method"
+          },
+          "uniqueItems": true,
+          "default": [
+            "fetch",
+            "list_rooms",
+            "list_participants",
+            "search_events",
+            "fetch_related_events",
+            "fetch_excerpt",
+            "fetch_settings",
+            "recognise",
+            "request_reading",
+            "classify"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

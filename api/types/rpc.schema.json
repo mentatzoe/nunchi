@@ -1,0 +1,404 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · Protocol and errors",
+  "description": "Shared definitions. Select a named type under $defs.",
+  "$defs": {
+    "Method": {
+      "enum": [
+        "configure",
+        "tool_definitions",
+        "set_room",
+        "delete_room",
+        "set_participant",
+        "delete_participant",
+        "record_events",
+        "record_edit",
+        "record_deletion",
+        "fetch",
+        "list_rooms",
+        "list_participants",
+        "search_events",
+        "fetch_related_events",
+        "fetch_excerpt",
+        "set_excerpt_window",
+        "recognise",
+        "request_reading",
+        "classify",
+        "set_judge_settings",
+        "fetch_settings"
+      ]
+    },
+    "Id": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "Cancel": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "$/cancelRequest"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "ErrorData": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_input",
+            "not_found",
+            "limit_exceeded",
+            "storage_unavailable",
+            "provider_failed",
+            "invalid_result",
+            "timed_out",
+            "cancelled"
+          ]
+        },
+        "part": {
+          "enum": [
+            "configure",
+            "tool_definitions",
+            "set_room",
+            "delete_room",
+            "set_participant",
+            "delete_participant",
+            "record_events",
+            "record_edit",
+            "record_deletion",
+            "fetch",
+            "list_rooms",
+            "list_participants",
+            "search_events",
+            "fetch_related_events",
+            "fetch_excerpt",
+            "set_excerpt_window",
+            "recognise",
+            "request_reading",
+            "classify",
+            "set_judge_settings",
+            "fetch_settings"
+          ]
+        },
+        "phase": {
+          "enum": [
+            "queue",
+            "execution"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "part"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "timed_out"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "phase"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "phase"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ApplicationError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            1001,
+            1002,
+            1003,
+            1004,
+            1005,
+            1006,
+            1007,
+            1008
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "$ref": "#/$defs/ErrorData"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "data"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "code": {
+              "const": 1001
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "invalid_input"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1002
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "not_found"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1003
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "limit_exceeded"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1004
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "storage_unavailable"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1005
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "provider_failed"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1006
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "invalid_result"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1007
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "timed_out"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1008
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "cancelled"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PartError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_input",
+            "not_found",
+            "limit_exceeded",
+            "storage_unavailable",
+            "provider_failed",
+            "invalid_result",
+            "timed_out",
+            "cancelled"
+          ]
+        },
+        "part": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "enum": [
+            "queue",
+            "execution"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "part",
+        "message"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "timed_out"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "phase"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "phase"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ProtocolError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            -32700,
+            -32600,
+            -32601,
+            -32602,
+            -32603
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {}
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "ProtocolFailure": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "oneOf": [
+            {
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "$ref": "#/$defs/ProtocolError"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

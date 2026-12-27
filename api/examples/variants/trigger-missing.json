@@ -1,0 +1,41 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 40,
+    "method": "recognise",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Builds",
+        "event_id": "build"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 40,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Builds",
+        "event_id": "build"
+      },
+      "assessment": {
+        "status": "completed",
+        "value": {
+          "category": "indeterminate",
+          "method": "model",
+          "evidence": [
+            "The bot reports a build result."
+          ],
+          "gaps": [
+            "No trigger identifies a notice or a requested lookup."
+          ],
+          "contradictions": [],
+          "score": null,
+          "confidence": null
+        }
+      }
+    }
+  }
+}

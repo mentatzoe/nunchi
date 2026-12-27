@@ -1,0 +1,60 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "method": "fetch_related_events",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "direction": "incoming"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "result": {
+      "events": [
+        {
+          "room_id": "Trivia",
+          "type": "edit",
+          "links": [
+            {
+              "relation": "edits",
+              "target": {
+                "kind": "event",
+                "room_id": "Trivia",
+                "event_id": "question"
+              }
+            }
+          ],
+          "event_id": "edit",
+          "timestamp": "2026-12-01T18:01:00Z",
+          "author_id": "Alice",
+          "content": "Who’s hosting the first round?"
+        },
+        {
+          "room_id": "Trivia",
+          "type": "deletion",
+          "links": [
+            {
+              "relation": "deletes",
+              "target": {
+                "kind": "event",
+                "room_id": "Trivia",
+                "event_id": "question"
+              }
+            }
+          ],
+          "event_id": "deletion",
+          "timestamp": "2026-12-01T18:02:00Z",
+          "author_id": "Alice"
+        }
+      ],
+      "missing": [],
+      "errors": []
+    }
+  }
+}

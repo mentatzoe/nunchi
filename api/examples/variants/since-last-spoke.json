@@ -1,0 +1,49 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 48,
+    "method": "fetch_excerpt",
+    "params": {
+      "anchor": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "window": {
+        "rule": "since_last_spoke",
+        "participant_id": "Codex",
+        "limit": 10
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 48,
+    "result": {
+      "window": {
+        "rule": "since_last_spoke",
+        "participant_id": "Codex",
+        "limit": 10
+      },
+      "events": [
+        {
+          "room_id": "Trivia",
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ],
+      "history_start": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "offer"
+      },
+      "outside": [],
+      "missing": [],
+      "errors": [],
+      "shortened": false
+    }
+  }
+}

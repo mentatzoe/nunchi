@@ -1,0 +1,885 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · Assessment results",
+  "description": "Shared definitions. Select a named type under $defs.",
+  "$defs": {
+    "RecognitionValue": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "conversational",
+            "non_conversational",
+            "indeterminate"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "contradictions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "score": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null means unavailable. Zero is a measured value."
+        },
+        "confidence": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null means unavailable. Zero is a measured value."
+        }
+      },
+      "required": [
+        "category",
+        "method",
+        "evidence",
+        "gaps",
+        "contradictions",
+        "score",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "Recognition": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "assessment": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "completed"
+                },
+                "value": {
+                  "$ref": "#/$defs/RecognitionValue"
+                }
+              },
+              "required": [
+                "status",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "failed"
+                },
+                "error": {
+                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "assessment"
+      ],
+      "additionalProperties": false
+    },
+    "EvidenceRef": {
+      "oneOf": [
+        {
+          "$ref": "../types/records.schema.json#/$defs/Reference"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "membership"
+            },
+            "room_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "participant_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "room_id",
+            "participant_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "KnownAudience": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "participants"
+            },
+            "participant_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kind",
+            "participant_ids"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "room"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Addressee": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "assessment": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "completed"
+                },
+                "value": {
+                  "type": "object",
+                  "properties": {
+                    "audience": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/$defs/KnownAudience"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "unknown"
+                            },
+                            "alternatives": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/$defs/KnownAudience"
+                              },
+                              "uniqueItems": true
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "alternatives"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "minItems": 1
+                    },
+                    "records_used": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/EvidenceRef"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "audience",
+                    "evidence",
+                    "records_used"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "status",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "failed"
+                },
+                "error": {
+                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "unrequested"
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "omitted"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "status",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "assessment"
+      ],
+      "additionalProperties": false
+    },
+    "Classification": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "score": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null means unavailable. Zero is a measured value."
+        },
+        "confidence": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null means unavailable. Zero is a measured value."
+        },
+        "records_used": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "category",
+        "score",
+        "confidence",
+        "records_used"
+      ],
+      "additionalProperties": false
+    },
+    "DirectClassification": {
+      "type": "object",
+      "properties": {
+        "dimension": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "const": "targets"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "assessment": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "completed"
+                },
+                "value": {
+                  "$ref": "#/$defs/Classification"
+                }
+              },
+              "required": [
+                "status",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "failed"
+                },
+                "error": {
+                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "dimension",
+        "scope",
+        "events",
+        "assessment"
+      ],
+      "additionalProperties": false
+    },
+    "ReadingClassification": {
+      "type": "object",
+      "properties": {
+        "dimension": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "enum": [
+            "targets",
+            "excerpt"
+          ]
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "uniqueItems": true
+        },
+        "assessment": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "completed"
+                },
+                "value": {
+                  "$ref": "#/$defs/Classification"
+                }
+              },
+              "required": [
+                "status",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "failed"
+                },
+                "error": {
+                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "unrequested"
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "omitted"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "status",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "dimension",
+        "scope",
+        "events",
+        "assessment"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "excerpt"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "dimension": {
+                "const": "tone"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "assessment": {
+                "properties": {
+                  "status": {
+                    "const": "completed"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "events": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ReplyEvidence": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "author_id"
+          ]
+        },
+        {
+          "required": [
+            "content"
+          ]
+        }
+      ]
+    },
+    "NewerEvents": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "count": {
+              "const": 0
+            }
+          },
+          "required": [
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "latest": {
+              "$ref": "../types/records.schema.json#/$defs/EventRef"
+            }
+          },
+          "required": [
+            "count",
+            "latest"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "$ref": "../types/rpc.schema.json#/$defs/PartError"
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Count only events later than the last target. A failed count has an error and no numeric value."
+    },
+    "Reading": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "participant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "excerpt": {
+          "$ref": "../types/records.schema.json#/$defs/Excerpt"
+        },
+        "records_used": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "uniqueItems": true
+        },
+        "additional_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReplyEvidence"
+          }
+        },
+        "interpreted_events": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "uniqueItems": true
+        },
+        "omissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "$ref": "../types/records.schema.json#/$defs/EventRef"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "event",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "recognition": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Recognition"
+          },
+          "minItems": 1
+        },
+        "addressees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Addressee"
+          },
+          "minItems": 1
+        },
+        "classifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadingClassification"
+          },
+          "minItems": 1
+        },
+        "summary": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "completed"
+                },
+                "value": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "records_used": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/EvidenceRef"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "records_used"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "status",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "failed"
+                },
+                "error": {
+                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "unrequested"
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "omitted"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "status",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "newer_events": {
+          "$ref": "#/$defs/NewerEvents"
+        }
+      },
+      "required": [
+        "room_id",
+        "participant",
+        "targets",
+        "excerpt",
+        "records_used",
+        "additional_evidence",
+        "interpreted_events",
+        "omissions",
+        "recognition",
+        "addressees",
+        "classifications",
+        "summary",
+        "newer_events"
+      ],
+      "additionalProperties": false
+    },
+    "DirectResult": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "participant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "excerpt": {
+          "$ref": "../types/records.schema.json#/$defs/Excerpt"
+        },
+        "records_used": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "uniqueItems": true
+        },
+        "additional_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReplyEvidence"
+          }
+        },
+        "classifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DirectClassification"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "room_id",
+        "targets",
+        "excerpt",
+        "records_used",
+        "additional_evidence",
+        "classifications"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 59,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "window": 3,
+      "parts": []
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 59,
+    "result": {
+      "room_id": "Trivia",
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "excerpt": {
+        "window": 3,
+        "events": [
+          {
+            "room_id": "Trivia",
+            "event_id": "offer",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "Alice",
+            "content": "I can do it if nobody else wants to?"
+          },
+          {
+            "room_id": "Trivia",
+            "event_id": "reply",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "Codex",
+            "content": "Trivia night sounds great!"
+          },
+          {
+            "room_id": "Trivia",
+            "event_id": "question",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:08Z",
+            "author_id": "Alice",
+            "content": "Codex, are you hosting the first round then? What time?"
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "additional_evidence": [],
+      "omissions": [],
+      "interpreted_events": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "question"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "conversational",
+              "method": "model",
+              "evidence": [
+                "The author asks Codex about hosting and timing."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": 0.96,
+              "confidence": 0.92
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "question"
+          },
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "dimension": "tone",
+          "scope": "targets",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "question"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        },
+        {
+          "dimension": "tone",
+          "scope": "excerpt",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "offer"
+            },
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "reply"
+            },
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "question"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "summary": {
+        "status": "unrequested"
+      },
+      "newer_events": {
+        "count": 0
+      }
+    }
+  }
+}

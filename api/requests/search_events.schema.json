@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "search_events · request",
+  "description": "Intersect the filters. Event bounds are exclusive. Continue with the same filters and the returned opaque cursor.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "search_events"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from_time": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp",
+          "description": "Inclusive."
+        },
+        "to_time": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp",
+          "description": "Exclusive."
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "before": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "after": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "since_last_spoke": {
+          "type": "string",
+          "minLength": 1
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "room_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

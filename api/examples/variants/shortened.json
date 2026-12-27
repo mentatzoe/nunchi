@@ -1,0 +1,131 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 55,
+    "method": "classify",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 55,
+    "result": {
+      "room_id": "Trivia",
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "excerpt": {
+        "window": 3,
+        "events": [
+          {
+            "room_id": "Trivia",
+            "event_id": "reply",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "Codex",
+            "content": "Trivia night sounds great!"
+          },
+          {
+            "room_id": "Trivia",
+            "event_id": "question",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:08Z",
+            "author_id": "Alice",
+            "content": "Codex, are you hosting the first round then? What time?"
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": true
+      },
+      "records_used": [
+        {
+          "kind": "room",
+          "room_id": "Trivia"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Codex"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Trivia",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Trivia",
+          "participant_id": "Codex"
+        },
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "reply"
+        },
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "additional_evidence": [],
+      "classifications": [
+        {
+          "dimension": "tone",
+          "scope": "targets",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "question"
+            }
+          ],
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "score": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Trivia",
+                  "event_id": "reply"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "Trivia",
+                  "event_id": "question"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

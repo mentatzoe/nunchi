@@ -1,0 +1,34 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "notice"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 27,
+    "error": {
+      "code": 1001,
+      "message": "All targets must belong to one room.",
+      "data": {
+        "code": "invalid_input",
+        "part": "request_reading"
+      }
+    }
+  }
+}

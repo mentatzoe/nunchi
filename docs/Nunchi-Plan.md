@@ -4,6 +4,12 @@ The first behavioural milestone is verifying whether a single event is communica
 
 Nunchi provides the JSON-RPC API, CLI and tool definitions. Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
 
+## API design
+
+Review the [JSON contracts and examples](../api/README.md#operations) alongside the operation descriptions in [Design]. Settle the [caller-visible choices](../api/README.md#decisions-for-review) before implementing handlers. The agreed schemas define the public format. The Pydantic registry described in [Technical design] must reproduce that contract.
+
+**Verify.** For each method, check the request, result and error shapes against the examples. Verify the boundary between a rejected call, an individual write failure and an unavailable assessment. Check argument and return types independently of the JSON-RPC envelope for the CLI and tools.
+
 ## Delivery milestones
 
 Core API development and preparation of isolated recognition events can proceed in parallel. Room management can start as soon as the core API persists events.
@@ -47,9 +53,9 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 ### Core API and event persistence
 
-**Depends on** repository and environment preparation.
+**Depends on** repository and environment preparation and the [API design](#api-design).
 
-**Build.** Package `nunchi rpc` in Python. Implement line-delimited JSON-RPC 2.0, request IDs, errors and a shared Pydantic operation registry. Create a versioned SQLite store using APSW. Check the loaded SQLite build before shared writes. Commit each event independently.
+**Build.** Package `nunchi rpc` in Python. Implement line-delimited JSON-RPC 2.0, request IDs, errors and a shared Pydantic operation registry. Create a versioned SQLite store using APSW. Compare the schemas generated from the registry with the reviewed [API contracts](../api/README.md). Check the loaded SQLite build before shared writes. Commit each event independently.
 
 **Record.** Implement `configure`, `set_room`, `set_participant` and `record_events`. In Trivia, Alice offers to host if nobody else wants to. Codex replies “Trivia night sounds great!” Alice asks “Codex, are you hosting the first round then? What time?”
 

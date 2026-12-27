@@ -1,0 +1,241 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 47,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        },
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
+      ],
+      "window": 2,
+      "parts": [
+        "summary"
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 47,
+    "result": {
+      "room_id": "Builds",
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        },
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
+      ],
+      "excerpt": {
+        "window": 2,
+        "events": [
+          {
+            "room_id": "Builds",
+            "event_id": "build",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "CI",
+            "content": "Build 276 passed.",
+            "trigger": {
+              "kind": "pipeline_completed"
+            }
+          },
+          {
+            "room_id": "Builds",
+            "event_id": "reaction",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "Alice",
+            "content": "Finally!",
+            "links": [
+              {
+                "relation": "replies_to",
+                "target": {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                }
+              }
+            ]
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        },
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
+      ],
+      "additional_evidence": [],
+      "omissions": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "reason": "Supported pipeline notice at the configured confidence minimum."
+        }
+      ],
+      "interpreted_events": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
+      ],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "non_conversational",
+              "method": "rules",
+              "evidence": [
+                "The pipeline completion triggered this notice."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": 1,
+              "confidence": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "reaction"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "conversational",
+              "method": "model",
+              "evidence": [
+                "Alice reacts to a prior event."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": null,
+              "confidence": null
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "assessment": {
+            "status": "unrequested"
+          }
+        },
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "reaction"
+          },
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "scope": "targets",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "reaction"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        },
+        {
+          "scope": "excerpt",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "build"
+            },
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "reaction"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "summary": {
+        "status": "completed",
+        "value": {
+          "text": "Alice’s “Finally!” may express relief about the build passing.",
+          "records_used": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "build"
+            },
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "reaction"
+            }
+          ]
+        }
+      },
+      "newer_events": {
+        "count": 0
+      }
+    }
+  }
+}
