@@ -4,7 +4,7 @@
 | --- | --- |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [Single events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
 | [After recognition](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Social readings](#social-readings-and-classifications) · [42 original scenes](scenes/README.md) |
-| [Across stages](../docs/Nunchi-Plan.md#implementation-stages) | [Identification](#record-identification) · [Verification checks](#verification-checks) · [Execution](#execution) · [Release](#release) |
+| [Across stages](../docs/Nunchi-Plan.md#implementation-stages) | [Run API checks](../api/README.md#validating-the-contracts) · [Identification](#record-identification) · [Verification checks](#verification-checks) · [Execution](#execution) · [Release](#release) |
 
 ## Recognition cases
 

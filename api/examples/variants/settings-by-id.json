@@ -1,0 +1,39 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "r_42"
+      },
+      "set": {
+        "recognition": {
+          "execution_timeout_ms": 5000,
+          "provider": {
+            "endpoint": "local-chat",
+            "model": "example-model"
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "result": {
+      "scope": {
+        "room_id": "r_42"
+      },
+      "settings": {
+        "recognition": {
+          "execution_timeout_ms": 5000,
+          "provider": {
+            "endpoint": "local-chat",
+            "model": "example-model"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 19,
+    "method": "record_edit",
+    "params": {
+      "original": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_104"
+      },
+      "event_id": "edit",
+      "timestamp": "2026-12-01T18:01:00Z",
+      "author_id": "p_17",
+      "content": "Who’s hosting the first round?"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 19,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "edit"
+      },
+      "status": "recorded"
+    }
+  }
+}

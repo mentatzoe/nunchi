@@ -2,11 +2,11 @@
 
 The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. Six [other design choices](#decisions-for-review) remain in review.
 
-[Operations](#operations) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
-Each method links to its specification. Each example contains a complete request and response. Only the two values inside the example travel over JSON-RPC.
+The first example for each record operation uses Discord’s Games Night server and its #memes channel. Reads can resolve names, accounts and message text. Writes use stable IDs. The Trivia examples show the original ID-based calls. Each link opens a complete request and response.
 
 ### Set-up
 
@@ -19,45 +19,58 @@ Each method links to its specification. Each example contains a complete request
 
 | Operation | JSON Schema | Example |
 | --- | --- | --- |
-| [`set_room`](../docs/Nunchi-Design.md#set_room) | [Request](requests/set_room.schema.json) · [Response](responses/set_room.schema.json) | [JSON](examples/set_room.json) |
-| [`delete_room`](../docs/Nunchi-Design.md#delete_room) | [Request](requests/delete_room.schema.json) · [Response](responses/delete_room.schema.json) | [JSON](examples/delete_room.json) |
-| [`set_participant`](../docs/Nunchi-Design.md#set_participant) | [Request](requests/set_participant.schema.json) · [Response](responses/set_participant.schema.json) | [JSON](examples/set_participant.json) |
-| [`delete_participant`](../docs/Nunchi-Design.md#delete_participant) | [Request](requests/delete_participant.schema.json) · [Response](responses/delete_participant.schema.json) | [JSON](examples/delete_participant.json) |
+| [`set_room`](../docs/Nunchi-Design.md#set_room) | [Request](requests/set_room.schema.json) · [Response](responses/set_room.schema.json) | [Platform and channel](examples/variants/named-room.json) · [Trivia](examples/set_room.json) |
+| [`delete_room`](../docs/Nunchi-Design.md#delete_room) | [Request](requests/delete_room.schema.json) · [Response](responses/delete_room.schema.json) | [Room ID](examples/variants/delete-channel.json) · [Trivia](examples/delete_room.json) |
+| [`set_participant`](../docs/Nunchi-Design.md#set_participant) | [Request](requests/set_participant.schema.json) · [Response](responses/set_participant.schema.json) | [Profile and account](examples/variants/named-participant.json) · [Trivia](examples/set_participant.json) |
+| [`delete_participant`](../docs/Nunchi-Design.md#delete_participant) | [Request](requests/delete_participant.schema.json) · [Response](responses/delete_participant.schema.json) | [Profile ID](examples/variants/delete-profile.json) · [Trivia](examples/delete_participant.json) |
 
 ### Events
 
 | Operation | JSON Schema | Example |
 | --- | --- | --- |
-| [`record_events`](../docs/Nunchi-Design.md#record_events) | [Request](requests/record_events.schema.json) · [Response](responses/record_events.schema.json) | [JSON](examples/record_events.json) |
-| [`record_edit`](../docs/Nunchi-Design.md#record_edit) | [Request](requests/record_edit.schema.json) · [Response](responses/record_edit.schema.json) | [JSON](examples/record_edit.json) |
-| [`record_deletion`](../docs/Nunchi-Design.md#record_deletion) | [Request](requests/record_deletion.schema.json) · [Response](responses/record_deletion.schema.json) | [JSON](examples/record_deletion.json) |
+| [`record_events`](../docs/Nunchi-Design.md#record_events) | [Request](requests/record_events.schema.json) · [Response](responses/record_events.schema.json) | [Record messages](examples/variants/record-for-lookup.json) · [Trivia](examples/record_events.json) |
+| [`record_edit`](../docs/Nunchi-Design.md#record_edit) | [Request](requests/record_edit.schema.json) · [Response](responses/record_edit.schema.json) | [Stored message](examples/variants/edit-by-id.json) · [Trivia](examples/record_edit.json) |
+| [`record_deletion`](../docs/Nunchi-Design.md#record_deletion) | [Request](requests/record_deletion.schema.json) · [Response](responses/record_deletion.schema.json) | [Stored message](examples/variants/deletion-by-id.json) · [Trivia](examples/record_deletion.json) |
 
 ### Retrieval and windows
 
 | Operation | JSON Schema | Example |
 | --- | --- | --- |
-| [`fetch`](../docs/Nunchi-Design.md#fetch) | [Request](requests/fetch.schema.json) · [Response](responses/fetch.schema.json) | [JSON](examples/fetch.json) |
-| [`list_rooms`](../docs/Nunchi-Design.md#list_rooms) | [Request](requests/list_rooms.schema.json) · [Response](responses/list_rooms.schema.json) | [JSON](examples/list_rooms.json) |
-| [`list_participants`](../docs/Nunchi-Design.md#list_participants) | [Request](requests/list_participants.schema.json) · [Response](responses/list_participants.schema.json) | [JSON](examples/list_participants.json) |
-| [`search_events`](../docs/Nunchi-Design.md#search_events) | [Request](requests/search_events.schema.json) · [Response](responses/search_events.schema.json) | [JSON](examples/search_events.json) |
-| [`fetch_related_events`](../docs/Nunchi-Design.md#fetch_related_events) | [Request](requests/fetch_related_events.schema.json) · [Response](responses/fetch_related_events.schema.json) | [JSON](examples/fetch_related_events.json) |
-| [`fetch_excerpt`](../docs/Nunchi-Design.md#fetch_excerpt) | [Request](requests/fetch_excerpt.schema.json) · [Response](responses/fetch_excerpt.schema.json) | [JSON](examples/fetch_excerpt.json) |
-| [`set_excerpt_window`](../docs/Nunchi-Design.md#set_excerpt_window) | [Request](requests/set_excerpt_window.schema.json) · [Response](responses/set_excerpt_window.schema.json) | [JSON](examples/set_excerpt_window.json) |
+| [`fetch`](../docs/Nunchi-Design.md#fetch) | [Request](requests/fetch.schema.json) · [Response](responses/fetch.schema.json) | [Author and text](examples/variants/fetch-matching-event.json) · [Trivia](examples/fetch.json) |
+| [`list_rooms`](../docs/Nunchi-Design.md#list_rooms) | [Request](requests/list_rooms.schema.json) · [Response](responses/list_rooms.schema.json) | [Same name on two servers](examples/variants/rooms-by-platform.json) · [Trivia](examples/list_rooms.json) |
+| [`list_participants`](../docs/Nunchi-Design.md#list_participants) | [Request](requests/list_participants.schema.json) · [Response](responses/list_participants.schema.json) | [Named room](examples/variants/list-by-room.json) · [Trivia](examples/list_participants.json) |
+| [`search_events`](../docs/Nunchi-Design.md#search_events) | [Request](requests/search_events.schema.json) · [Response](responses/search_events.schema.json) | [Author and boundary](examples/variants/search-by-name.json) · [Trivia](examples/search_events.json) |
+| [`fetch_related_events`](../docs/Nunchi-Design.md#fetch_related_events) | [Request](requests/fetch_related_events.schema.json) · [Response](responses/fetch_related_events.schema.json) | [Links to a message](examples/variants/related-by-text.json) · [Trivia](examples/fetch_related_events.json) |
+| [`fetch_excerpt`](../docs/Nunchi-Design.md#fetch_excerpt) | [Request](requests/fetch_excerpt.schema.json) · [Response](responses/fetch_excerpt.schema.json) | [Anchor by author and text](examples/variants/excerpt-by-text.json) · [Trivia](examples/fetch_excerpt.json) |
+| [`set_excerpt_window`](../docs/Nunchi-Design.md#set_excerpt_window) | [Request](requests/set_excerpt_window.schema.json) · [Response](responses/set_excerpt_window.schema.json) | [Room ID](examples/variants/window-by-id.json) · [Trivia](examples/set_excerpt_window.json) |
 
 ### Recognition and social reading
 
 | Operation | JSON Schema | Example |
 | --- | --- | --- |
-| [`recognise`](../docs/Nunchi-Design.md#recognise) | [Request](requests/recognise.schema.json) · [Response](responses/recognise.schema.json) | [JSON](examples/recognise.json) |
-| [`request_reading`](../docs/Nunchi-Design.md#request_reading) | [Request](requests/request_reading.schema.json) · [Response](responses/request_reading.schema.json) | [JSON](examples/request_reading.json) |
-| [`classify`](../docs/Nunchi-Design.md#classify) | [Request](requests/classify.schema.json) · [Response](responses/classify.schema.json) | [JSON](examples/classify.json) |
+| [`recognise`](../docs/Nunchi-Design.md#recognise) | [Request](requests/recognise.schema.json) · [Response](responses/recognise.schema.json) | [Message by author](examples/variants/recognise-by-name.json) · [Trivia](examples/recognise.json) |
+| [`request_reading`](../docs/Nunchi-Design.md#request_reading) | [Request](requests/request_reading.schema.json) · [Response](responses/request_reading.schema.json) | [Room, author and text](examples/variants/reading-by-name.json) · [Trivia](examples/request_reading.json) |
+| [`classify`](../docs/Nunchi-Design.md#classify) | [Request](requests/classify.schema.json) · [Response](responses/classify.schema.json) | [Message by author](examples/variants/classify-by-name.json) · [Trivia](examples/classify.json) |
 
 ### Judge settings
 
 | Operation | JSON Schema | Example |
 | --- | --- | --- |
-| [`set_judge_settings`](../docs/Nunchi-Design.md#set_judge_settings) | [Request](requests/set_judge_settings.schema.json) · [Response](responses/set_judge_settings.schema.json) | [JSON](examples/set_judge_settings.json) |
-| [`fetch_settings`](../docs/Nunchi-Design.md#fetch_settings) | [Request](requests/fetch_settings.schema.json) · [Response](responses/fetch_settings.schema.json) | [JSON](examples/fetch_settings.json) |
+| [`set_judge_settings`](../docs/Nunchi-Design.md#set_judge_settings) | [Request](requests/set_judge_settings.schema.json) · [Response](responses/set_judge_settings.schema.json) | [Room ID](examples/variants/settings-by-id.json) · [Trivia](examples/set_judge_settings.json) |
+| [`fetch_settings`](../docs/Nunchi-Design.md#fetch_settings) | [Request](requests/fetch_settings.schema.json) · [Response](responses/fetch_settings.schema.json) | [Room and participant](examples/variants/settings-by-name.json) · [Trivia](examples/fetch_settings.json) |
+
+## Validating the contracts
+
+Run the [contract suite](checks/test_contracts.py) from the repository root. In a Python virtual environment, install the test dependencies once. Run the second command after changes to the API or its examples.
+
+```sh
+python -m pip install -r api/checks/requirements.txt
+python -m unittest discover -s api/checks -v
+```
+
+The checks load the local schemas and match requests to replies by ID. They cover valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
+
+To rebuild the offline review from this checkout, run `python api/review/render.py`. It writes `Nunchi-API-review.html` under `build/`. The first example link in each operation row above determines which exchange appears expanded. To check an existing copy, run `python api/checks/test_review.py path/to/Nunchi-API-review.html`.
 
 ## Reading the schemas
 
@@ -232,7 +245,7 @@ Cancellation is a notification. Send one final reply to the original request. Pr
 
 [Identification examples](#identifying-records) · [Ambiguous matches and retries](#ambiguity-and-retries)
 
-The primary examples use the short Trivia walkthrough. Record [Alice](examples/set_participant.json) and [Codex](examples/variants/second-participant.json) in the [room](examples/set_room.json), then [record three messages](examples/record_events.json). Compare [the excerpt](examples/fetch_excerpt.json), [recognition](examples/recognise.json), [classification](examples/classify.json) and [the reading](examples/request_reading.json) before the edit and deletion. The variants below are independent scenarios.
+The Trivia walkthrough uses IDs throughout. Record [Alice](examples/set_participant.json) and [Codex](examples/variants/second-participant.json) in the [room](examples/set_room.json), then [record three messages](examples/record_events.json). Compare [the excerpt](examples/fetch_excerpt.json), [recognition](examples/recognise.json), [classification](examples/classify.json) and [the reading](examples/request_reading.json) before the edit and deletion. The variants below are independent scenarios.
 
 | Scenario | Exchanges |
 | --- | --- |

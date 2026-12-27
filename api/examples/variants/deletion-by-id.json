@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "method": "record_deletion",
+    "params": {
+      "original": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_104"
+      },
+      "event_id": "deletion",
+      "timestamp": "2026-12-01T18:02:00Z",
+      "author_id": "p_17"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "deletion"
+      },
+      "status": "recorded"
+    }
+  }
+}
