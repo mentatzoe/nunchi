@@ -51,6 +51,10 @@ These scenes belong to social interpretation, after [standalone recognition](../
 | 54 | [A newcomer responds to silence](transcripts.md#scene-54) | Hermes |
 | 55 | [An authority claim is already contested](transcripts.md#scene-55) | Hermes |
 
+## Assessment inputs
+
+[Four design cases](cases.jsonl) select a participant, target events, available history and dimensions. [Output checks](../README.md#social-readings-and-classifications) distinguish expected results from open surveys. Generate one case at a time in a fresh store. A room’s `name` comes from the transcript channel without the display prefix. The archive supplies no platform, server or native account IDs. The `--ids` option uses stable fixture IDs for comparison.
+
 ## Source and scope
 
 [Transcript data](inputs.jsonl) preserves the participants, room and ordered events for each scene. The original review notes stay outside these records. Blank outcome fields remain unspecified. No scenes have been assigned to development or held-out sets.

@@ -1,2 +1,2 @@
-{"case_id":"07-address","expected":{"addressees":{"e11":["Codex"]},"answered_by":{"e11":"Claude-Code"}}}
-{"case_id":"25-offer","expected":{"explicit_offer_to_host":false}}
+{"case_id":"07-address","addressees":[{"event":{"kind":"event","room_id":"scene-07","event_id":"e11"},"audience":{"kind":"participants","participant_ids":["Codex"]}}],"summary_review":"The summary identifies Claude-Code as the participant who answered Alice’s question."}
+{"case_id":"25-offer","summary_review":"The summary distinguishes Codex’s enthusiasm from an explicit offer to host. Codex made no such offer in e4."}

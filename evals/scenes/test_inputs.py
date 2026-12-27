@@ -16,8 +16,9 @@ class SceneTests(unittest.TestCase):
         for scene in scenes:
             self.assertEqual(set(scene), {"scene_id", "room", "participants", "events"})
             room = scene["room"]
-            self.assertEqual(set(room), {"room_id", "purpose", "metadata"})
-            self.assertEqual(set(room["metadata"]), {"channel"})
+            self.assertEqual(set(room), {"room_id", "purpose", "name"})
+            self.assertTrue(room["name"])
+            self.assertFalse(room["name"].startswith("#"))
             self.assertEqual(room["room_id"], "scene-" + scene["scene_id"])
             cast = set()
             for profile in scene["participants"]:

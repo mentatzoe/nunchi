@@ -1,4 +1,10 @@
-# Conversation recognition study
+# Conversation recognition
+
+[Current cases](../README.md#recognition-cases) · [Event fixtures](events.jsonl) · [Expected categories](expectations.jsonl) · [Export a request sequence](../README.md#exporting-a-case)
+
+Use `events.jsonl` for `recognise`. Each row supplies a room, profiles and one event. The exporter sends the event reference to `recognise` after recording that event. The case ID and expected result remain outside the calls.
+
+## Preliminary study
 
 [Recognition contract cases](../README.md#recognition-cases) · [Study index](#study-cases) · [Evidence variants](cases.md) · [Platform results](platforms.md)
 
@@ -12,7 +18,7 @@ Can the same words be a status notice in one event and a conversational reply in
 
 These are historical reviewer judgements. A reference records the origin of the example, which a reduced view can hide. For example, [P31](cases.md#p31) comes from a pin notice. Only the full view identifies “Did it work?” as preview text. The text-only view cannot be scored against that hidden field.
 
-Use the [design cases](../README.md#recognition-cases) to prepare independent inputs. Assess each variant using only its visible fields. Keep all views of one event together when reserving data.
+The [current cases](../README.md#recognition-cases) use separate inputs. Assess each variant using only its visible fields. Keep all views of one event together when reserving data.
 
 ## Data
 
@@ -24,7 +30,7 @@ Use the [design cases](../README.md#recognition-cases) to prepare independent in
 
 ## Evidence fields
 
-The view fields describe the experiment. Translate `text` to event content, a supplied `field` to source, `producer_event` to trigger kind and an explicit relationship to an event link. Preserve missing information. Avoid treating bot authorship, a reply link or a question mark as decisive. See the [recognition contract](../../docs/Nunchi-Design.md#conversation-recognition).
+Study views use experimental fields. The public event uses `content`, `source`, `trigger.kind` and typed `links`. An imported event also needs an ID, timestamp and type. The text-only views cannot be replayed unchanged. No historical label is transferred to the new fixtures.
 
 ## Study cases
 
