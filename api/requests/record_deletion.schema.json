@@ -41,7 +41,7 @@
         },
         "registered_at": {
           "$ref": "../types/records.schema.json#/$defs/Timestamp",
-          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
+          "description": "Optional registration time. If both times are absent, Nunchi captures registered_at automatically on the first successful write. Replay preserves it and timestamp remains absent."
         },
         "order": {
           "type": "integer"

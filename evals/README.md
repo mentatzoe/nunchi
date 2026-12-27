@@ -180,7 +180,8 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Room references](../api/examples/variants/fetch-room-hierarchy.json) | Return only the parent, direct child rooms and current members. Cross-check against the stored parent, `list_rooms` and `list_participants`. Repeat with [no parent or children](../api/examples/variants/fetch-named-room.json). |
 | [Room deletion](../docs/Nunchi-Design.md#contract-tests) | Require explicit history deletion and preserve child rooms |
 | [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Replay, conflicts and out-of-order imports |
-| [Time and sequence](../api/README.md#event-evidence) | Check source time, caller registration and a sequence-only batch. Compare filtering, “since last spoke” and the original order after replay. |
+| [Time and sequence](../api/README.md#event-evidence) | Check that event time takes precedence over caller registration time. With both absent, verify that new events share the call’s registration time, keep their supplied order and have no `timestamp`. Repeat for a single edit and deletion. |
+| [Replay with new events](../api/examples/variants/replay-without-type.json) | Advance the test clock. Replay the undated events together with a new undated event. Fetch all three. Only the new event gets the later `registered_at`. Verify time filters and “since last spoke” against the resulting order. |
 | [Latest event](../api/examples/request_reading.json) | Check the final target at zero, a [later arrival](../api/examples/variants/later-message.json) and an [unavailable count](../api/examples/variants/room-replaced.json). |
 | [Retrieval](../docs/Nunchi-Design.md#contract-tests) | Stable paging across timestamp ties and new arrivals |
 | [Settings and tools](../docs/Nunchi-Design.md#contract-tests) | Inheritance, clearing and explicit tool selection |

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "record_events · request",
-  "description": "Supply a room ID and a non-empty batch. Each event needs an ID. Preserve available evidence and validate individual items independently.",
+  "description": "Supply a room ID and a non-empty batch. Each event needs an ID. Validate items independently. When neither timestamp nor registered_at is supplied, Nunchi sets registered_at automatically using one instant per call for all new undated events. Replay preserves existing registration times.",
   "type": "object",
   "properties": {
     "jsonrpc": {

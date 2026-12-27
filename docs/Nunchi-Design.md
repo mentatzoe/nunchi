@@ -338,7 +338,7 @@ Event(room, id)
 
 **Type.** Preserve a supplied type and leave it absent otherwise. Recognised types are `message`, `reaction`, `join`, `departure`, `notice`, `status`, `edit` and `deletion`. Only an explicit `message` sets the “last spoke” boundary. Use `author_id` for the actor when known.
 
-**Time.** `timestamp` records when an event happened. If event time is unknown, use the caller’s `registered_at`. If both are absent, the [proposed fallback](../api/README.md#defaults-and-edge-cases) assigns one registration time to new undated events in the batch and reuses it on replay. Use the same time for sorting, filters and duration windows. For an undated transcript, supply `order` and use event counts to select context. Registration cannot establish elapsed conversation time.
+**Time.** Use `timestamp` for the event time, otherwise use the caller’s `registered_at`. If neither is supplied, Nunchi [captures the current time](../api/README.md#event-evidence) once per write call. It sets `registered_at` on each new undated event and leaves `timestamp` absent. Replays keep the original registration time. Use the same time for ordering, filters and duration windows. Supply `order` to preserve the sequence of an undated transcript. Registration time cannot establish gaps between messages.
 
 **Content.** Supply text, a caption or a reaction symbol in `content`. An empty string preserves a known empty value. Omit unknown content.
 

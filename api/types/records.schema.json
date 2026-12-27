@@ -260,7 +260,7 @@
         },
         "registered_at": {
           "$ref": "#/$defs/Timestamp",
-          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
+          "description": "Optional registration time. If both times are absent, Nunchi captures the current time once per record_events call for new undated events. Replay retains the stored time."
         },
         "order": {
           "type": "integer",
@@ -395,7 +395,7 @@
         },
         "registered_at": {
           "$ref": "#/$defs/Timestamp",
-          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
+          "description": "Registration time supplied by the caller or captured automatically by Nunchi. Used for ordering when timestamp is absent. Replaying an event preserves its original registration time."
         },
         "order": {
           "type": "integer",

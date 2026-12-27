@@ -585,7 +585,7 @@
         },
         "registered_at": {
           "$ref": "../types/records.schema.json#/$defs/Timestamp",
-          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
+          "description": "Registration time supplied by the caller or captured by Nunchi. Used for ordering when timestamp is absent."
         },
         "preview": {
           "type": "string"

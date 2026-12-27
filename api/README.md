@@ -92,19 +92,21 @@ Supply the room ID once per batch and an `event_id` per item. Supply only observ
 
 | Call | Result |
 | --- | --- |
-| [Fetch the symbol](examples/variants/fetch-without-type.json) or [read the excerpt](examples/variants/excerpt-without-type.json) | Preserve the link, symbol and order. Both events still lack `type` and `timestamp`. |
+| [Fetch the symbol](examples/variants/fetch-without-type.json) or [read the excerpt](examples/variants/excerpt-without-type.json) | Both events have the same `registered_at`. The supplied `order` puts the question first. Neither event has a `type` or `timestamp`. |
 | [Search by author and text](examples/variants/author-without-type.json) or [filter by reaction type](examples/variants/filter-without-type.json) | The first search finds 👍. The second finds nothing. Only an explicit `message` sets the “since last spoke” boundary. |
 | [Recognise the symbol](examples/variants/recognise-without-type.json) | The judge can use the supplied link without fetching its target. Its judgement leaves the stored fields unchanged. |
-| [Replay the import](examples/variants/replay-without-type.json) | An identical event returns `already_present`. Adding a type on replay changes the evidence and returns `id_conflict`. |
+| [Replay the import](examples/variants/replay-without-type.json) | An identical event returns `already_present` and keeps its original `registered_at`. Adding a type on replay changes the evidence and returns `id_conflict`. |
 | [Record an edit with unknown text](examples/variants/edit-unknown-content.json) | Edits and deletions identify the original even if it has yet to arrive. Missing text and an explicitly empty string remain distinct. |
 
-**Time and order.** Use `timestamp` for the event time and `registered_at` for the time the caller recorded it. Preserve both when supplied. This rule applies to imports, edits and deletions.
+**Time and order.** `timestamp` records when the event happened. `registered_at` records when the caller or Nunchi registered it. Both fields are optional on input. Preserve both when supplied. The same rules apply to events, edits and deletions.
 
 | Available evidence | Time used for room order, time filters and duration windows |
 | --- | --- |
 | Known event time | `timestamp`. A late import takes its historical position. |
 | Only the caller’s registration time | `registered_at`. Leave `timestamp` absent. |
-| Sequence only (proposed) | Use one registration time for new undated events in the batch. Supply their sequence as `order`. Replaying the batch preserves the original registration times. |
+| Neither time supplied | Nunchi captures the current time once per write call. Each new event without either time receives that value as `registered_at`. Leave `timestamp` absent. |
+
+One batch means the events in a single `record_events` call. On replay, retain each stored registration time. If the same call also adds new undated events, only those events receive the new registration time.
 
 Use instants with an explicit offset. A clock display alone cannot establish a date or time zone. At equal instants, compare integer `order` first, missing orders last, then event IDs in binary UTF-8 order. Registration time cannot establish historical gaps or where an undated event fell between dated ones. For a sequence-only import, use event boundaries or counts to retrieve the exchange.
 
@@ -227,14 +229,13 @@ When a read already accepts `room_id`, `participant_id`, `parent_id` or `author_
 
 | Case | Contract | Example |
 | --- | --- | --- |
+| [Missing times](examples/variants/import-without-type.json) | If both times are absent, Nunchi automatically captures `registered_at` once per call for new undated events. | The [question and reaction](examples/variants/excerpt-without-type.json) share a registration time. Their `order` preserves the sequence. [Replay](examples/variants/replay-without-type.json) keeps that time. |
 | [Event content](types/records.schema.json) | `content` is optional text. Preserve unfamiliar types, sources, relations and triggers as supplied. | Omit missing text. Preserve an empty string, a caption or a reaction symbol exactly as supplied. |
 | [Missing profile](examples/variants/missing-profile.json) | A participant ID can identify the viewpoint without a profile. Report the missing reference in `excerpt.missing`. | A reading for the ID `Codex` can proceed. A name or account that matches no profile returns `not_found`. |
 | [Updating metadata](examples/variants/room-clear.json) | Omission preserves a field. Use `clear` with literal field paths to remove values. Use `remove_memberships` to remove room memberships. | `clear: [["metadata", "topic"]]` removes only the topic. Setting the topic to JSON `null` stores that value. |
 | [Searching events](examples/search_events.json) | Match literal, case-sensitive text. Include `from_time` and exclude `to_time`. A positive `limit` caps each page. | An event at 10:00 belongs to the interval starting at 10:00. Follow the [cursor](examples/variants/next-page.json) even when the first request omitted `limit`. |
 | [Failed assessment](examples/variants/recognition-failed.json) | Report each failed judge inside `result`, even if every judge fails. Reserve a top-level `error` for a failed operation. | A provider failure preserves the target and reports `failed`. A missing required target fails the call before assessment. |
 | [Selecting results](examples/variants/recognition-only.json) | Omit `parts` for all three interpretation parts. Supply `parts: []` for recognition and records only. Explicit `dimensions` must contain at least one entry. | With `parts: ["summary"]`, the summary runs for eligible targets. Addressees and classifications report `unrequested`. |
-
-**When neither time is known.** The [undated import](examples/variants/import-without-type.json) illustrates the remaining proposal. Give new undated events one registration time per batch, keep their supplied `order` and reuse the time on replay. The caller can then import a transcript without inventing historical times. Requiring the caller to supply a registration time adds work to every such import. Storing only the sequence would leave those events outside time-based searches.
 
 ## Records and updates
 
