@@ -36,7 +36,8 @@
           "description": "At least one event in one room is required by the domain. Empty or mixed-room selections return invalid_input."
         },
         "participant": {
-          "$ref": "../types/selectors.schema.json#/$defs/Participant"
+          "$ref": "../types/selectors.schema.json#/$defs/Participant",
+          "description": "An ID identifies the viewpoint even without a stored profile. Report a missing profile in excerpt.missing. Names and accounts require a matching profile."
         },
         "window": {
           "$ref": "../types/selectors.schema.json#/$defs/ReadWindow"
@@ -64,7 +65,8 @@
             "addressees",
             "classifications",
             "summary"
-          ]
+          ],
+          "description": "Omit for all interpretation parts. An empty list requests only recognition and records. Unselected parts report unrequested."
         },
         "room": {
           "$ref": "../types/selectors.schema.json#/$defs/Room"

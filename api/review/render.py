@@ -216,7 +216,7 @@ def navigation(groups):
     sections = {
         "Review": [("top", "Compare the calls"), ("capabilities", "Capability contracts"),
                    ("evidence", "Event evidence"), ("identification", "Identifying records"),
-                   ("ambiguity", "Ambiguity and retries"), ("decisions", "Decisions for review")],
+                   ("ambiguity", "Ambiguity and retries"), ("decisions", "Defaults and edge cases")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
         "Reference": [("protocol", "Batch and cancellation"), ("definitions", "Shared schemas")],
     }
@@ -314,8 +314,8 @@ def render():
                 '<section id="ambiguity"><h2>Ambiguity and retries</h2>'
                 + documentation("Ambiguity and retries") + '<h3>Identification by operation</h3>'
                 + documentation("Identification by operation") + '</section>'
-                '<section id="decisions"><h2>Decisions for review</h2>'
-                + documentation("Decisions for review") + '</section>'
+                '<section id="decisions"><h2>Defaults and edge cases</h2>'
+                + documentation("Defaults and edge cases") + '</section>'
             )
     body.append('<section id="protocol"><h2>Batch and cancellation</h2>'
                 '<p class="desc">Match replies by request ID. Cancellation receives no separate reply.</p>'

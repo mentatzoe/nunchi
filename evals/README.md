@@ -163,6 +163,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Several targets](../api/examples/variants/multiple-targets-ambiguous.json) | Report the unresolved target’s index. Do not assess the remaining targets. |
 | [Missing event](../api/examples/variants/missing-event.json) | Require `/params/reference` on a failed fetch and `/params/targets/1` for a [missing second target](../api/examples/variants/multiple-targets-missing.json). No judge runs. |
 | [No match](../api/examples/variants/selector-not-found.json) | Distinguish a missing singular target from a successful [empty search](../api/examples/variants/search-empty.json). |
+| [Missing viewpoint profile](../api/examples/variants/missing-profile.json) | Supply a participant ID without a profile. Check the ID and missing reference. Repeat with an unresolved name and expect `not_found`. |
 | [Separate time ranges](../api/examples/variants/reading-by-range.json) | Vary the search interval without changing the matched event. The reading window stays fixed. |
 | [Stable writes](../api/README.md#identification-by-operation) | Reject selectors in mutations, membership references, stored links and saved windows. |
 
@@ -171,6 +172,9 @@ Report the distribution of open interpretations and disagreements without a pass
 | Specification | Check or comparison |
 | --- | --- |
 | [Persistence](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | Retrieve all three Trivia messages after restart |
+| [Event content](../api/README.md#defaults-and-edge-cases) | Round-trip absent text, empty text, a caption and a reaction symbol. Preserve unfamiliar type, source, trigger and relation strings. |
+| [Metadata updates](../api/examples/variants/room-clear.json) | Omit a field, set it to null in metadata, then clear it. Verify sibling fields and unrelated [memberships](../api/examples/variants/remove-membership.json) survive. |
+| [Search boundaries](../api/examples/search_events.json) | Search adjacent intervals with a message on the boundary. Only the second interval includes it. Change the case of a literal filter. Check continuation with and without a page limit. |
 | [Batch recording](../docs/Nunchi-Design.md#contract-tests) | Preserve valid events around a malformed one |
 | [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room |
 | [Room references](../api/examples/variants/fetch-room-hierarchy.json) | Return only the parent, direct child rooms and current members. Cross-check against the stored parent, `list_rooms` and `list_participants`. Repeat with [no parent or children](../api/examples/variants/fetch-named-room.json). |
@@ -194,6 +198,8 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Library boundary](../docs/Nunchi-Design.md#contract-tests) | No agent turns, message delivery or unexpected processes |
 | [Readings](../docs/Nunchi-Design.md#contract-tests) | Multiple targets, input limits and partial failure |
 | [Providers](../docs/Nunchi-Design.md#contract-tests) | Credentials, endpoint changes and invalid results |
+| [Selecting parts](../api/examples/variants/recognition-only.json) | Compare omitted `parts`, `parts: []` and summary alone. Check `unrequested` separately from `failed` and `omitted`. Reject `dimensions: []`. |
+| [Judge failures](../api/examples/variants/recognition-failed.json) | Force the only judge in recognition to fail, then every judge in a reading. Both return `result` with individual errors. An unresolved target returns a top-level error. |
 | [Partial results](../docs/Nunchi-Design.md#comparing-assessments) | Invalid category vs failed shared request |
 | [Response validation](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Omitted keys, structured output, JSON text and endpoint isolation |
 | [Concurrent readings](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Queue and execution timeouts, cancellation and slot recovery |

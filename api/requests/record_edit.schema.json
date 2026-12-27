@@ -51,7 +51,8 @@
           "minLength": 1
         },
         "content": {
-          "type": "string"
+          "type": "string",
+          "description": "Revised text when known. An empty string records an empty revision. Omit when unknown."
         }
       },
       "required": [

@@ -170,7 +170,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 **Rooms.** If two Discord servers have a channel called “memes”, a room name alone leaves two choices. Include the server name or use the platform’s channel ID. A room can also have a platform and a channel ID without a server.
 
-**Participants.** A name can identify a room member or an author with a stored profile. A channel account can distinguish people with the same name. The author identifies who spoke. The participant identifies whose perspective to assess.
+**Participants.** A name can identify a room member or an author with a stored profile. A channel account can distinguish people with the same name. The author identifies who spoke. The participant identifies whose perspective to assess. A supplied ID suffices even when the profile is missing. Include that reference in `excerpt.missing`. Names and accounts require a matching profile.
 
 **Events.** Identify an event within one room. Use its ID or combine author, type, literal text and time. If Alice repeats a question, narrow the time range or explicitly ask for the latest match. The search range selects the message. The excerpt window controls the context around it.
 
@@ -234,7 +234,7 @@ Given a room, return its participants with their roles and membership metadata i
 
 #### search_events
 
-Search one room by time, author, text or position. Combine all supplied filters. `before` and `after` exclude the named event. A positive `limit` caps the results. If more remain, pass the returned `cursor` with the same filters to continue. Reject a cursor used with a different search.
+Search one room by time, author, text or position. Combine all supplied filters. `before` and `after` exclude the named event. Text matching is literal and case-sensitive. Include `from_time` and exclude `to_time`. A positive `limit` caps one page. Continue with the same filters and limit whenever the result contains a `cursor`, even if the caller omitted `limit`. Reject a cursor used with a different search.
 
 For “since last spoke”, name the participant. On the first page, resolve the last message before the upper bound, or use the end of history as the anchor. Freeze both ends of the range. If Codex speaks again between pages, the next page still starts after the last result on the preceding page.
 
@@ -338,7 +338,9 @@ Event(room, id)
 
 **Type.** Preserve a supplied type and leave it absent otherwise. Recognised types are `message`, `reaction`, `join`, `departure`, `notice`, `status`, `edit` and `deletion`. Only an explicit `message` sets the “last spoke” boundary. Use `author_id` for the actor when known.
 
-**Time.** `timestamp` records when an event happened. The [proposed fallback](../api/README.md#event-evidence) uses the caller’s `registered_at` when event time is unknown. If both are absent, give new undated events in that batch a shared registration time. Use the same time for sorting, filters and duration windows. For an undated transcript, supply `order` and use event counts to select context. Registration cannot establish elapsed conversation time.
+**Time.** `timestamp` records when an event happened. If event time is unknown, use the caller’s `registered_at`. If both are absent, the [proposed fallback](../api/README.md#defaults-and-edge-cases) assigns one registration time to new undated events in the batch and reuses it on replay. Use the same time for sorting, filters and duration windows. For an undated transcript, supply `order` and use event counts to select context. Registration cannot establish elapsed conversation time.
+
+**Content.** Supply text, a caption or a reaction symbol in `content`. An empty string preserves a known empty value. Omit unknown content.
 
 **Source and mentions.** `source` identifies where the supplied words appeared, for example `body`, `preview` or `availability`. `mentions` contains the participant IDs explicitly supplied by the caller. Preserve unresolved IDs. An empty list means no mentions were supplied.
 
@@ -430,7 +432,7 @@ The top-level `records_used` in a reading or standalone classification lists eac
 
 For example, select `offer` and `question` with a two-event window. Recognition sees each target. The summary cannot run because the window excludes `offer`. The excerpt contains `reply` and `question`, but only `offer` and `question` belong in `records_used`.
 
-By default, a reading includes all three interpretation parts.
+Omit `parts` to request all three interpretation parts. Supply `parts: []` for recognition and records alone. Each interpretation part the caller leaves out returns `unrequested`.
 
 - **Addressees** identify one or more participants, the room or an unknown audience for each interpreted event. Give the evidence, including mentions and reply links. If Codex’s reply could be directed at Alice or at the group and the evidence cannot distinguish them, report an unknown audience and explain both possibilities.
 - **Classifications** assess the interpreted targets together. For tone, also assess the full excerpt. Label the two scopes separately, even when they contain identical events.
@@ -454,7 +456,7 @@ To assess just the tone of Alice’s question, call `classify([question], window
 
 ### Target and dimension selection
 
-A **dimension** defines one question and its allowed answers. Tone is included by default. Use `set_judge_settings` to define custom dimensions and set the default list. Explicit dimensions in `request_reading` or `classify` replace that list. Count each target once and return targets in room order.
+A **dimension** defines one question and its allowed answers. Tone is included by default. Use `set_judge_settings` to define custom dimensions and set the default list. An explicit `dimensions` list in `request_reading` or `classify` must be non-empty and replaces that list. Count each target once and return targets in room order.
 
 **Tone.** Ask “How does the wording come across in this conversation?” A reading assesses tone separately for the selected events and the excerpt. Apply the same definition to both.
 
@@ -488,7 +490,7 @@ Interpretation requires the targets, intervening events and relevant metadata. A
 
 ### Edits, deletions and replay
 
-Room and participant updates change only the supplied fields. Clearing a field or removing a membership requires an explicit request. Use [set_room](#set_room) to clear room metadata while keeping the history.
+Room and participant updates change only the supplied fields. Use `clear` with literal field paths to remove individual values. A JSON `null` in metadata is a stored value. Use `remove_memberships` to remove selected memberships. Use [set_room](#set_room) to clear room metadata while keeping the history.
 
 [delete_room](#delete_room) checks for events and deletes the room in one atomic operation. If another caller has already recorded an event, deletion requires an explicit request to remove history.
 
@@ -545,7 +547,7 @@ Use only locally authorised Chat Completions endpoints. Prefer a response schema
 
 ### Errors
 
-Use standard JSON-RPC errors for malformed JSON, invalid requests, unknown methods and invalid parameter shapes. An operation failure carries a numeric `error.code`, a safe message, the stable name in `error.data.code` and the operation in `error.data.part`. A recording or reading that partly succeeds returns `result` with statuses and named errors for individual parts.
+Use standard JSON-RPC errors for malformed JSON, invalid requests, unknown methods and invalid parameter shapes. An operation failure carries a numeric `error.code`, a safe message, the stable name in `error.data.code` and the operation in `error.data.part`. Report individual write and judge failures in `result`. Keep the target and the failed assessment even when the only judge in `recognise` fails or every judge in a reading fails.
 
 **Application codes.** Replay interrupted writes with the same IDs to check which events committed.
 

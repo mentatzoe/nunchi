@@ -1,6 +1,6 @@
 # Nunchi API
 
-The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [decisions for review](#decisions-for-review).
+The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
 [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
@@ -98,13 +98,13 @@ Supply the room ID once per batch and an `event_id` per item. Supply only observ
 | [Replay the import](examples/variants/replay-without-type.json) | An identical event returns `already_present`. Adding a type on replay changes the evidence and returns `id_conflict`. |
 | [Record an edit with unknown text](examples/variants/edit-unknown-content.json) | Edits and deletions identify the original even if it has yet to arrive. Missing text and an explicitly empty string remain distinct. |
 
-**Time and order (proposed).** Use `timestamp` for the event time and `registered_at` for the time the caller recorded it. Preserve both when supplied. This rule applies to imports, edits and deletions.
+**Time and order.** Use `timestamp` for the event time and `registered_at` for the time the caller recorded it. Preserve both when supplied. This rule applies to imports, edits and deletions.
 
 | Available evidence | Time used for room order, time filters and duration windows |
 | --- | --- |
 | Known event time | `timestamp`. A late import takes its historical position. |
 | Only the caller’s registration time | `registered_at`. Leave `timestamp` absent. |
-| Sequence only | Use one registration time for new undated events in the batch. Supply their sequence as `order`. Replaying the batch preserves the original registration times. |
+| Sequence only (proposed) | Use one registration time for new undated events in the batch. Supply their sequence as `order`. Replaying the batch preserves the original registration times. |
 
 Use instants with an explicit offset. A clock display alone cannot establish a date or time zone. At equal instants, compare integer `order` first, missing orders last, then event IDs in binary UTF-8 order. Registration time cannot establish historical gaps or where an undated event fell between dated ones. For a sequence-only import, use event boundaries or counts to retrieve the exchange.
 
@@ -180,7 +180,7 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 
 **Channel identity.** Match all supplied fields literally. If a supplied ID is missing, never reinterpret it as a name. The caller supplies platform fields. Store a channel’s name without the display prefix `#`. A server may be a workspace or equivalent. Omit unavailable fields. A room’s parent describes containment, independently of its platform. Renames keep the same stored ID. For a participant, `account.channel` names the account namespace, qualified by workspace when needed. The room’s `channel_id` identifies the conversation. See [reading by platform IDs](examples/variants/reading-by-account.json).
 
-**People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. An absent profile cannot match a name. The missing-profile proposal applies only once an ID is known.
+**People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. A supplied ID identifies the viewpoint even without a profile. Report the missing participant in `excerpt.missing`. A name or account still needs a matching profile.
 
 **Events.** Match every supplied filter. `text` is a case-sensitive literal substring. Specify `type` to distinguish a message from an edit or notice. Use either `author` or `author_id`. Resolve the person before filtering the messages. Never infer their identity from the words.
 
@@ -223,19 +223,18 @@ A retry is a new request. Pin choices with references if they must not drift. Fo
 
 When a read already accepts `room_id`, `participant_id`, `parent_id` or `author_id`, pass the corresponding selector in `room`, `participant`, `parent` or `author` instead. Supplying both forms in the same argument object is a parameter error. Keep all mutations, saved windows and stored links ID-based. The [tool definition](examples/tool_definitions.json) exposes the same argument choices to hosts.
 
-## Decisions for review
+## Defaults and edge cases
 
-The examples use the recommendations below. These choices remain open until approved.
-
-| Choice | Recommended contract | Implication for callers |
+| Case | Contract | Example |
 | --- | --- | --- |
-| [Time when the event instant is unknown](examples/variants/excerpt-without-type.json) | Preserve caller registration time. If neither time is supplied, assign a shared registration time to new undated events in a batch. | A live caller can omit the time. An undated import sorts by registration and supplied order. Time filters cannot recover historical dates. |
-| [Event content](types/records.schema.json) | Allow optional text in `content`. Preserve unrecognised event types, sources, relations and triggers. | Messages and captions retain their text. If callers need structured content preserved intact, the field must accept structured JSON before release. |
-| [Missing profile](examples/variants/missing-profile.json) | Allow a participant ID without a registered profile, including as the viewpoint. Report the missing reference. | An application can read a conversation before importing its directory. It cannot rely on missing names or roles. Requiring registration would reject the entire call. |
-| [Clearing fields](examples/variants/room-clear.json) | Omission preserves a field. Use explicit field paths to clear it and a separate list to remove memberships. | Clients can store JSON null in metadata and remove one nested key without replacing sibling values. |
-| [Search boundaries](examples/search_events.json) | Match text case-sensitively. Include the start time and exclude the end time. Treat `limit` as a page maximum. Permit paging even when no limit is supplied. | Adjacent intervals share no events. Clients follow the cursor until absent. Requiring an explicit page size would make unbounded requests invalid. |
-| [Failed assessment](examples/variants/recognition-failed.json) | Return a failed judge inside `result` even for standalone recognition or when every judge fails. Reserve a top-level error for a failed operation. | Callers inspect assessment status even after successful dispatch. This preserves the target and evidence that remain available. |
-| [Field selection](examples/variants/recognition-only.json) | Return explicit `unrequested` statuses. Accept `parts: []` for a reading with records and recognition only. Require a non-empty list when specifying dimensions. | Callers can distinguish a deliberate selection from an omission or failure. For a single event without context they can call `recognise` directly. |
+| [Event content](types/records.schema.json) | `content` is optional text. Preserve unfamiliar types, sources, relations and triggers as supplied. | Omit missing text. Preserve an empty string, a caption or a reaction symbol exactly as supplied. |
+| [Missing profile](examples/variants/missing-profile.json) | A participant ID can identify the viewpoint without a profile. Report the missing reference in `excerpt.missing`. | A reading for the ID `Codex` can proceed. A name or account that matches no profile returns `not_found`. |
+| [Updating metadata](examples/variants/room-clear.json) | Omission preserves a field. Use `clear` with literal field paths to remove values. Use `remove_memberships` to remove room memberships. | `clear: [["metadata", "topic"]]` removes only the topic. Setting the topic to JSON `null` stores that value. |
+| [Searching events](examples/search_events.json) | Match literal, case-sensitive text. Include `from_time` and exclude `to_time`. A positive `limit` caps each page. | An event at 10:00 belongs to the interval starting at 10:00. Follow the [cursor](examples/variants/next-page.json) even when the first request omitted `limit`. |
+| [Failed assessment](examples/variants/recognition-failed.json) | Report each failed judge inside `result`, even if every judge fails. Reserve a top-level `error` for a failed operation. | A provider failure preserves the target and reports `failed`. A missing required target fails the call before assessment. |
+| [Selecting results](examples/variants/recognition-only.json) | Omit `parts` for all three interpretation parts. Supply `parts: []` for recognition and records only. Explicit `dimensions` must contain at least one entry. | With `parts: ["summary"]`, the summary runs for eligible targets. Addressees and classifications report `unrequested`. |
+
+**When neither time is known.** The [undated import](examples/variants/import-without-type.json) illustrates the remaining proposal. Give new undated events one registration time per batch, keep their supplied `order` and reuse the time on replay. The caller can then import a transcript without inventing historical times. Requiring the caller to supply a registration time adds work to every such import. Storing only the sequence would leave those events outside time-based searches.
 
 ## Records and updates
 
@@ -247,7 +246,7 @@ The examples use the recommendations below. These choices remain open until appr
 
 ## Search and context
 
-[Search](examples/search_events.json) intersects the filters. Use case-sensitive literal text matching and exclude events named by `before` and `after`. Continue with the same filters, limit and opaque cursor. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query is invalid. A successful empty search returns `{"events": []}`.
+[Search](examples/search_events.json) intersects the filters. Match literal text case-sensitively. Include `from_time` and exclude `to_time`. Both `before` and `after` exclude the named event. A positive `limit` caps one page. Follow the returned cursor with the same filters and limit until no cursor remains, even if `limit` was omitted. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query is invalid. A successful empty search returns `{"events": []}`.
 
 | Window value | Selection |
 | --- | --- |
@@ -275,7 +274,7 @@ An [excerpt](examples/fetch_excerpt.json) reports the first recorded event indep
 | `summary` | The social meaning of the exchange for the named participant, including uncertainty. |
 | `newer_events` | Count events after the last target in room order. Always return the room’s latest event reference on success. At zero it is the final target. Return an error alone if the count is unavailable. |
 
-Omitting `parts` requests all three interpretation parts. Explicit dimensions replace the defaults. Return the configured categories for each dimension. Unknown dimensions, empty target lists and mixed rooms are domain errors. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
+Omitting `parts` requests all three interpretation parts. With `parts: []`, return recognition and records and mark interpretation parts `unrequested`. An explicit non-empty `dimensions` list replaces the defaults. Return the configured categories for each dimension. Unknown dimensions, empty target lists and mixed rooms are domain errors. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
 
 [Configure](examples/configure.json) selects a store or an authorised endpoint and model together. Credentials stay in local host configuration. With `save: false` changes last for this process. [Judge overrides](examples/set_judge_settings.json) persist in the store. Scope `{}` means global. Supply a room, participant or both to narrow it. A clear removes an override. Resolve each field from participant in room, participant, room, global, then configured settings. Resolve the provider pair, each dimension definition and each judge’s options as whole values. A custom dimension supplies its question and categories together. Only tone has an excerpt assessment.
 
@@ -289,6 +288,8 @@ Omitting `parts` requests all three interpretation parts. Explicit dimensions re
 | [Operation](../docs/Nunchi-Design.md#errors) | `error.code` from 1001 to 1009, a safe message, the stable name in `error.data.code` and method in `error.data.part`. |
 | [Import item](examples/variants/partial-write.json) | One status per input position. A failed item has a named error. A replay conflict has status `id_conflict` and leaves the original intact. |
 | [Assessment](examples/variants/partial-reading.json) | `completed` with a value, `failed` with a named error, `omitted` with a reason, or `unrequested`. A timeout includes phase `queue` or `execution`. |
+
+When the operation succeeds, return judge failures inside `result` even if all requested assessments fail. The same rule applies to a single `recognise` call.
 
 An invalid `record_events` envelope fails before any writes. Its array accepts arbitrary items at dispatch, including in the tool schema. Validate each item separately against [EventInput](types/records.schema.json) and continue after failure. Reject an active duplicate request ID with a null response ID and preserve the original call.
 

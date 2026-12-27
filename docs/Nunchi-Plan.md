@@ -6,7 +6,7 @@ Nunchi provides the JSON-RPC API, CLI and tool definitions. Integrations with ca
 
 ## API design
 
-Review the [JSON contracts and examples](../api/README.md#operations) alongside the operation descriptions in [Design]. Settle the [caller-visible choices](../api/README.md#decisions-for-review) before implementing handlers. The agreed schemas define the public format. The Pydantic registry described in [Technical design] must reproduce that contract.
+Use the [JSON contracts and examples](../api/README.md#operations) for the public format. Verify each handler against the operation description in [Design] and the [defaults and edge cases](../api/README.md#defaults-and-edge-cases). The Pydantic registry described in [Technical design] must reproduce that contract.
 
 **Verify.** Run the [contract checks](../api/README.md#validating-the-contracts) when the interface changes and alongside the implementation tests at each stage. For each method, check the request, result and error shapes against the examples. Verify the boundary between a rejected call, an individual write failure and an unavailable assessment. Check argument and return types independently of the JSON-RPC envelope for the CLI and tools. Verify [identification and retries](../api/README.md#ambiguity-and-retries) for each affected operation. Confirm that writes reject selectors and existing ID-based calls remain valid.
 

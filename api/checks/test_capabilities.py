@@ -144,6 +144,63 @@ class Capabilities(ContractCase):
                               participant_id=m["participant"]["participant_id"]) for m in members])
         self.assertEqual(variant("list-by-parent")["response"]["result"], [])
 
+    def test_event_content_is_optional_text(self):
+        for obj in ({"event_id": "e"}, {"event_id": "e", "content": ""},
+                    {"event_id": "e", "content": "👍", "type": "platform-specific",
+                     "source": "custom", "trigger": {"kind": "custom"},
+                     "links": [{"relation": "custom", "target": EVENT}]}):
+            self.check(ITEM, obj)
+            self.check(STORED, dict(obj, room_id="r", timestamp=WHEN))
+        for value in ({"text": "hello"}, ["hello"], 0, False, None):
+            self.check(ITEM, dict(event_id="e", content=value), False)
+            self.params("record_edit", dict(event_id="new", original=EVENT, content=value), False)
+
+    def test_missing_viewpoint_profile_retains_the_id_and_reports_the_gap(self):
+        call = variant("missing-profile")
+        participant = call["request"]["params"]["participant"]
+        result = call["response"]["result"]
+        self.assertEqual(result["participant"], participant)
+        ref = dict(kind="participant", participant_id=participant)
+        self.assertIn(ref, result["excerpt"]["missing"])
+        self.assertNotIn(ref, result["records_used"])
+
+    def test_clear_paths_and_membership_removal_are_explicit(self):
+        for method, key in [("set_room", "room_id"), ("set_participant", "participant_id")]:
+            identity = {key: "id"}
+            self.params(method, identity)
+            self.params(method, dict(identity, metadata={"topic": None}))
+            self.params(method, dict(identity, clear=[["metadata", "topic"]]))
+            for bad in (None, [], [[]], ["metadata.topic"]):
+                self.params(method, dict(identity, clear=bad), False)
+        self.params("set_participant", {"participant_id": "p", "remove_memberships": ["r"]})
+        self.params("set_participant", {"participant_id": "p", "remove_memberships": []}, False)
+
+    def test_search_continuation_preserves_filters_and_limit(self):
+        first = example("search_events")
+        second = variant("next-page")
+        params = first["request"]["params"]
+        page = first["response"]["result"]
+        self.assertEqual(second["request"]["params"], dict(params, cursor=page["cursor"]))
+        self.assertNotIn("cursor", second["response"]["result"])
+        for call in (first, second):
+            self.assertLessEqual(len(call["response"]["result"]["events"]), params["limit"])
+        self.params("search_events", {"room_id": "r", "cursor": "opaque"})
+        self.params("search_events", {"room_id": "r", "limit": 0}, False)
+
+    def test_explicit_selection_and_failed_assessment(self):
+        request = variant("recognition-only")["request"]["params"]
+        self.assertEqual(request["parts"], [])
+        for method in ("request_reading", "classify"):
+            params = {"targets": request["targets"], "participant": request["participant"]}
+            self.params(method, params)
+            self.params(method, dict(params, dimensions=["tone"]))
+            self.params(method, dict(params, dimensions=[]), False)
+        failed = variant("recognition-failed")
+        result = failed["response"]["result"]
+        self.assertEqual(result["event"], failed["request"]["params"]["event"])
+        self.assertEqual(result["assessment"]["status"], "failed")
+        self.assertIn("error", result["assessment"])
+
     def test_zero_count_still_returns_room_latest(self):
         schema = "types/assessments#/$defs/NewerEvents"
         failure = variant("room-replaced")["response"]["result"]["newer_events"]

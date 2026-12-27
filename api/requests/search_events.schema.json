@@ -83,7 +83,8 @@
         },
         "limit": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "description": "Maximum number of events per page. A response can include a cursor even when limit was omitted."
         },
         "cursor": {
           "type": "string",

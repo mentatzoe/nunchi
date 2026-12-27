@@ -612,7 +612,7 @@
       },
       "minItems": 1,
       "uniqueItems": true,
-      "description": "Paths relative to the record or scope. Each segment is one literal field name. Clearing removes a value. Never clear an ID."
+      "description": "Each path is an array of literal field names relative to the record or scope. Clearing removes a value. A JSON null in metadata is a stored value. Never clear an ID."
     },
     "TimeAnchor": {
       "type": "object",
