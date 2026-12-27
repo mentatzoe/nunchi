@@ -1,0 +1,67 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "method": "fetch_related_events",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "event": {
+        "author": {
+          "name": "Alice"
+        },
+        "type": "message",
+        "text": "hosting the first round"
+      },
+      "direction": "incoming"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 28,
+    "result": {
+      "events": [
+        {
+          "room_id": "r_42",
+          "type": "edit",
+          "links": [
+            {
+              "relation": "edits",
+              "target": {
+                "kind": "event",
+                "room_id": "r_42",
+                "event_id": "m_104"
+              }
+            }
+          ],
+          "event_id": "edit",
+          "timestamp": "2026-12-01T18:01:00Z",
+          "author_id": "p_17",
+          "content": "Who’s hosting the first round?"
+        },
+        {
+          "room_id": "r_42",
+          "type": "deletion",
+          "links": [
+            {
+              "relation": "deletes",
+              "target": {
+                "kind": "event",
+                "room_id": "r_42",
+                "event_id": "m_104"
+              }
+            }
+          ],
+          "event_id": "deletion",
+          "timestamp": "2026-12-01T18:02:00Z",
+          "author_id": "p_17"
+        }
+      ],
+      "missing": [],
+      "errors": []
+    }
+  }
+}

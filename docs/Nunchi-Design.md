@@ -161,6 +161,20 @@ Independent requests can finish in any order. A JSON-RPC batch groups calls and 
 - A successful deletion of a room or participant returns no record. A successful search with no matches returns an empty collection. Missing records and failed reads are reported separately.
 - Every failure identifies the affected operation or part, with an [error code](#errors) and message. A reading preserves completed parts and available records.
 
+### Identifying records
+
+A caller can request a reading of Alice’s question without fetching IDs first. For example, specify the room by its platform, server and channel name, select Alice’s message by author and a few words of text, and name Codex as the participant. The [complete request and response](../api/examples/variants/reading-by-name.json) show the IDs the caller can reuse.
+
+**Rooms.** If two Discord servers have a channel called “memes”, a room name alone leaves two choices. Include the server name or use the platform’s channel ID. A room can also have a platform and a channel ID without a server.
+
+**Participants.** A name can identify a room member or an author with a stored profile. A channel account can distinguish people with the same name. The author identifies who spoke. The participant identifies whose perspective to assess.
+
+**Events.** Identify an event within one room. Use its ID or combine author, type, literal text and time. If Alice repeats a question, narrow the time range or explicitly ask for the latest match. The search range selects the message. The excerpt window controls the context around it.
+
+**Resolution.** Resolve the room, people and events in one snapshot. Each required match must identify one record before assessment starts. No match gives `1002 not_found`. Multiple matches give `1009 ambiguous_match` with the field path, candidate references and a flag indicating whether more matches exist. A caller can narrow the criteria or retry with a chosen reference.
+
+[Lookup options by operation](../api/README.md#identification-by-operation) cover retrieval, assessments and effective settings. Writes, saved settings and links use stable IDs.
+
 ### Set-up and record changes
 
 #### configure
@@ -173,7 +187,7 @@ Supply an operation list to obtain the selected method names, descriptions and J
 
 #### set_room
 
-Create or update a room by ID. Accept type, purpose, norms, parent and other metadata. Return the room. Clearing metadata preserves its history.
+Create or update a room by ID. Accept name, platform, server name and ID, channel ID, type, purpose, norms, parent and other metadata. Return the room. Clearing metadata preserves its history.
 
 #### delete_room
 
@@ -205,7 +219,7 @@ Supply the original event reference, a new event ID, the time of deletion and th
 
 #### fetch
 
-Resolve a room, participant or event reference. Return the record and references to related records. For example, `fetch(Event(Trivia, question))` returns Alice’s question with references to Alice, the room and any linked events.
+Identify a room, participant or event by reference or matching fields. Return the record and references to related records. For example, `fetch(Event(Trivia, question))` returns Alice’s question with references to Alice, the room and any linked events.
 
 #### list_rooms
 
@@ -223,11 +237,11 @@ For “since last spoke”, name the participant. On the first page, resolve the
 
 #### fetch_related_events
 
-Given an event reference, follow direct links in either direction, optionally filtered by relation. Return related events and identify missing references.
+Identify one event and follow direct links in either direction, optionally filtered by relation. Return related events and identify missing references.
 
 #### fetch_excerpt
 
-Supply an event reference, or a room and time. Optionally choose the direction and [window](#excerpt-selection). For “since last spoke”, name the participant in the selection rule. Return the ordered events, the start of recorded history, missing links and any read failures.
+Identify one event or supply a room and time. Optionally choose the direction and [window](#excerpt-selection). For “since last spoke”, name the participant in the selection rule. Return the ordered events, the start of recorded history, missing links and any read failures.
 
 #### set_excerpt_window
 
@@ -290,6 +304,8 @@ Callers supply stable string IDs. Parentheses show the key. Room IDs and partici
 
 ```text
 Room(id)
+  name, platform, channel_id
+  server_id, server_name
   parent: Room?
   type, purpose, norms
   metadata
@@ -521,17 +537,19 @@ Use only locally authorised Chat Completions endpoints. Prefer a response schema
 
 Use standard JSON-RPC errors for malformed JSON, invalid requests, unknown methods and invalid parameter shapes. An operation failure carries a numeric `error.code`, a safe message, the stable name in `error.data.code` and the operation in `error.data.part`. A recording or reading that partly succeeds returns `result` with statuses and named errors for individual parts.
 
-**Application codes.** The table maps names to integers. Cancellation uses `1008` (`cancelled`) when it stops an outstanding request. Replay interrupted writes with the same IDs to check which events committed.
+**Application codes.** Replay interrupted writes with the same IDs to check which events committed.
 
 | Code | Cause |
 | --- | --- |
 | 1001 `invalid_input` | Operation arguments violate a domain rule |
-| 1002 `not_found` | Missing required record |
+| 1002 `not_found` | Required record missing or no match |
 | 1003 `limit_exceeded` | Required input cannot fit |
 | 1004 `storage_unavailable` | Failed read or write, or incompatible store schema |
 | 1005 `provider_failed` | Connection or provider request failed |
 | 1006 `invalid_result` | Model response violates the result contract |
 | 1007 `timed_out` | Queue or execution deadline expired |
+| 1008 `cancelled` | Cancellation stopped an outstanding request |
+| 1009 `ambiguous_match` | Multiple records match a single required reference |
 
 ## Architecture
 
@@ -600,6 +618,7 @@ Store endpoint identifiers, model choices and non-secret settings. Keep credenti
 Use fixed judge outputs across all three interfaces. Compare results, statuses and errors for each capability. Resolve returned references through another interface.
 
 - **Library boundary.** Start Nunchi with only standard streams and a test store. Confirm recording starts no assessment. Request a reading and verify no turn is scheduled and no message is delivered. Check for unrequested child processes or listening ports.
+- **Identification.** Compare a reading by ID with the same reading by room, author and text. Repeat with duplicate names and messages. Check the field path, candidates and absence of judge calls. Retry with a returned reference.
 - **Rooms and participants.** Reject containment cycles. Change Codex’s role in one room and verify the other is unchanged.
 - **Room deletion.** Delete an empty room. Call `delete_room` on Trivia without requesting history deletion. Expect `invalid_input` with the room, messages, settings, memberships and child links intact. Repeat with explicit history deletion. Verify that the API can no longer retrieve the room or its history and the detached children retain theirs. Test the same safeguard when a concurrent write records the first event just before the deletion check.
 - **Events.** Record Alice’s original question, an edit and a deletion. Replay the original, then change the trigger, source, mentions, order or an outgoing link individually. Expect `already_present` for a replay and `id_conflict` for each change. Fetch both texts and the deletion. Repeat with the deletion first. The same ID in another room is independent.

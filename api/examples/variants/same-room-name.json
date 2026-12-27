@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "method": "set_room",
+    "params": {
+      "room_id": "r_8",
+      "platform": "discord",
+      "server_name": "Book Club",
+      "name": "memes",
+      "server_id": "s_60",
+      "channel_id": "c_99"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 22,
+    "result": {
+      "room_id": "r_8",
+      "platform": "discord",
+      "server_name": "Book Club",
+      "name": "memes",
+      "server_id": "s_60",
+      "channel_id": "c_99"
+    }
+  }
+}

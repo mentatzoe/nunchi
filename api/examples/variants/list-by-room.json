@@ -1,0 +1,62 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "method": "list_participants",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 25,
+    "result": [
+      {
+        "participant": {
+          "participant_id": "p_17",
+          "kind": "person",
+          "names": [
+            "Alice"
+          ],
+          "accounts": [
+            {
+              "channel": "discord",
+              "account_id": "u_17"
+            }
+          ]
+        },
+        "membership": {
+          "room_id": "r_42",
+          "roles": [
+            "member"
+          ]
+        }
+      },
+      {
+        "participant": {
+          "participant_id": "p_9",
+          "kind": "agent",
+          "names": [
+            "Codex"
+          ],
+          "accounts": [
+            {
+              "channel": "discord",
+              "account_id": "u_9"
+            }
+          ]
+        },
+        "membership": {
+          "room_id": "r_42",
+          "roles": [
+            "member"
+          ]
+        }
+      }
+    ]
+  }
+}

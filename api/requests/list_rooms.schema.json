@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_rooms · request",
-  "description": "Omit parent_id for all rooms. Supply it for direct children only.",
+  "description": "Return all rooms, or resolve one parent and list only its direct children.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -30,9 +30,18 @@
         "parent_id": {
           "type": "string",
           "minLength": 1
+        },
+        "parent": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "parent",
+          "parent_id"
+        ]
+      }
     }
   }
 }

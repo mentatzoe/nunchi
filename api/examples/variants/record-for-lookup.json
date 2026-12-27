@@ -1,0 +1,63 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "record_events",
+    "params": {
+      "room_id": "r_42",
+      "events": [
+        {
+          "event_id": "m_102",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:00Z",
+          "author_id": "p_17",
+          "content": "I can do it if nobody else wants to?"
+        },
+        {
+          "event_id": "m_103",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "author_id": "p_9",
+          "content": "Trivia night sounds great!"
+        },
+        {
+          "event_id": "m_104",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "p_17",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": [
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_102"
+        },
+        "status": "recorded"
+      },
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_103"
+        },
+        "status": "recorded"
+      },
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        },
+        "status": "recorded"
+      }
+    ]
+  }
+}

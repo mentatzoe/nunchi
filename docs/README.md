@@ -1,6 +1,6 @@
 # Nunchi
 
-[API schemas and examples](../api/README.md#operations) · [Recognition cases](../evals/README.md#recognition-cases) · [Verification checks](../evals/README.md#verification-checks) · [Original scenes](../evals/scenes/README.md)
+[API schemas and examples](../api/README.md#operations) · [Identification and retries](../api/README.md#identifying-records) · [Recognition cases](../evals/README.md#recognition-cases) · [Verification checks](../evals/README.md#verification-checks) · [Original scenes](../evals/scenes/README.md)
 
 Nunchi provides social readings of shared conversations. The calling application supplies events and decides how to use the results.
 

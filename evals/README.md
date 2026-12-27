@@ -4,7 +4,7 @@
 | --- | --- |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [Single events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
 | [After recognition](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Social readings](#social-readings-and-classifications) · [42 original scenes](scenes/README.md) |
-| [Across stages](../docs/Nunchi-Plan.md#implementation-stages) | [Verification checks](#verification-checks) · [Execution](#execution) · [Release](#release) |
+| [Across stages](../docs/Nunchi-Plan.md#implementation-stages) | [Identification](#record-identification) · [Verification checks](#verification-checks) · [Execution](#execution) · [Release](#release) |
 
 ## Recognition cases
 
@@ -125,6 +125,17 @@ Only the specified outputs are assessed. Report open readings with their uncerta
 ## Verification checks
 
 [Records and settings](#records-and-settings) · [Execution](#execution) · [Release](#release)
+
+### Record identification
+
+| Contract | Check before assessment |
+| --- | --- |
+| [Ten read operations](../api/README.md#identification-by-operation) | Compare an ID request with a unique selector under the same snapshot and settings. Check the resolved keys and inputs. |
+| [Room, participant and event collisions](../api/README.md#ambiguity-and-retries) | Return the unresolved path and same-kind candidates. Retry with a returned reference. No judge runs on a failed lookup. |
+| [Several targets](../api/examples/variants/multiple-targets-ambiguous.json) | Report the unresolved target’s index. Do not assess the remaining targets. |
+| [No match](../api/examples/variants/selector-not-found.json) | Distinguish a missing singular target from a successful [empty search](../api/examples/variants/search-empty.json). |
+| [Separate time ranges](../api/examples/variants/reading-by-range.json) | Vary the search interval without changing the matched event. The reading window stays fixed. |
+| [Stable writes](../api/README.md#identification-by-operation) | Reject selectors in mutations, membership references, stored links and saved windows. |
 
 ### Records and settings
 

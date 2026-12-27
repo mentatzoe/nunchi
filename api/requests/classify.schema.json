@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "classify · request",
-  "description": "Classify all selected events together, including notices. A participant is optional. Skip recognition.",
+  "description": "Resolve all targets and any participant in one room snapshot. Classify all selected events together, including notices. A participant is optional. Skip recognition.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -31,16 +31,15 @@
         "targets": {
           "type": "array",
           "items": {
-            "$ref": "../types/records.schema.json#/$defs/EventRef"
+            "$ref": "../types/selectors.schema.json#/$defs/Event"
           },
           "description": "At least one event in one room is required by the domain. Empty or mixed-room selections return invalid_input."
         },
         "participant": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "../types/selectors.schema.json#/$defs/Participant"
         },
         "window": {
-          "$ref": "../types/records.schema.json#/$defs/Window"
+          "$ref": "../types/selectors.schema.json#/$defs/ReadWindow"
         },
         "dimensions": {
           "type": "array",
@@ -50,12 +49,37 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
         }
       },
       "required": [
         "targets"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "room"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "targets": {
+                "items": {
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

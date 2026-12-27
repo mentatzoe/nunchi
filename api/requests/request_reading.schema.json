@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "request_reading · request",
-  "description": "Interpret one or more targets for the participant. Default to all three parts and the effective dimensions. Explicit lists replace defaults.",
+  "description": "Resolve the participant and targets in one room snapshot. Interpret one or more targets for the participant. Default to all three parts and the effective dimensions. Explicit lists replace defaults.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -31,16 +31,15 @@
         "targets": {
           "type": "array",
           "items": {
-            "$ref": "../types/records.schema.json#/$defs/EventRef"
+            "$ref": "../types/selectors.schema.json#/$defs/Event"
           },
           "description": "At least one event in one room is required by the domain. Empty or mixed-room selections return invalid_input."
         },
         "participant": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "../types/selectors.schema.json#/$defs/Participant"
         },
         "window": {
-          "$ref": "../types/records.schema.json#/$defs/Window"
+          "$ref": "../types/selectors.schema.json#/$defs/ReadWindow"
         },
         "dimensions": {
           "type": "array",
@@ -66,13 +65,38 @@
             "classifications",
             "summary"
           ]
+        },
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
         }
       },
       "required": [
         "participant",
         "targets"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "room"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "targets": {
+                "items": {
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

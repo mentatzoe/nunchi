@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "list_participants · request",
-  "description": "List members of one room.",
+  "description": "Resolve one room and list its participants. A room with no members returns an empty array.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -31,12 +31,24 @@
         "room_id": {
           "type": "string",
           "minLength": 1
+        },
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
         }
       },
-      "required": [
-        "room_id"
-      ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "room"
+          ]
+        },
+        {
+          "required": [
+            "room_id"
+          ]
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,65 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "method": "request_reading",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "participant": {
+        "name": "Codex"
+      },
+      "targets": [
+        {
+          "author": {
+            "name": "Alice"
+          },
+          "type": "message",
+          "text": "hosting the first round"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "error": {
+      "code": 1009,
+      "message": "Multiple participants match.",
+      "data": {
+        "code": "ambiguous_match",
+        "part": "request_reading",
+        "path": "/params/targets/0/author",
+        "candidates": [
+          {
+            "reference": {
+              "kind": "participant",
+              "participant_id": "p_17"
+            },
+            "name": "Alice",
+            "account": {
+              "channel": "discord",
+              "account_id": "u_17"
+            }
+          },
+          {
+            "reference": {
+              "kind": "participant",
+              "participant_id": "p_31"
+            },
+            "name": "Alice",
+            "account": {
+              "channel": "discord",
+              "account_id": "u_31"
+            }
+          }
+        ],
+        "more": false
+      }
+    }
+  }
+}

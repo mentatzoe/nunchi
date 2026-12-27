@@ -78,7 +78,8 @@
             "provider_failed",
             "invalid_result",
             "timed_out",
-            "cancelled"
+            "cancelled",
+            "ambiguous_match"
           ]
         },
         "part": {
@@ -111,6 +112,17 @@
             "queue",
             "execution"
           ]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/params(?:/(?:[^~/]|~[01])+)+$",
+          "description": "JSON Pointer into the original request. Array indices start at zero."
+        },
+        "candidates": {
+          "$ref": "#/$defs/Candidates"
+        },
+        "more": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -139,6 +151,71 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "ambiguous_match"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path",
+              "candidates",
+              "more"
+            ],
+            "properties": {
+              "part": {
+                "enum": [
+                  "fetch",
+                  "list_rooms",
+                  "list_participants",
+                  "search_events",
+                  "fetch_related_events",
+                  "fetch_excerpt",
+                  "recognise",
+                  "request_reading",
+                  "classify",
+                  "fetch_settings"
+                ]
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "candidates"
+                  ]
+                },
+                {
+                  "required": [
+                    "more"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "path"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "enum": [
+                  "ambiguous_match",
+                  "not_found"
+                ]
+              }
+            }
+          }
         }
       ]
     },
@@ -154,7 +231,8 @@
             1005,
             1006,
             1007,
-            1008
+            1008,
+            1009
           ]
         },
         "message": {
@@ -283,6 +361,20 @@
               }
             }
           }
+        },
+        {
+          "properties": {
+            "code": {
+              "const": 1009
+            },
+            "data": {
+              "properties": {
+                "code": {
+                  "const": "ambiguous_match"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -399,6 +491,129 @@
         "error"
       ],
       "additionalProperties": false
+    },
+    "RoomCandidate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "../types/records.schema.json#/$defs/RoomRef"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Room display name without a channel prefix such as #."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Caller-supplied platform identifier."
+        },
+        "server_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Server, workspace or equivalent display name, where applicable."
+        },
+        "server_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native server or workspace ID, where applicable."
+        },
+        "channel_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native ID of the conversation on this platform."
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "additionalProperties": false
+    },
+    "ParticipantCandidate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "../types/records.schema.json#/$defs/ParticipantRef"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "account": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string",
+              "minLength": 1
+            },
+            "account_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "channel",
+            "account_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "additionalProperties": false
+    },
+    "EventCandidate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp"
+        },
+        "preview": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "Candidates": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoomCandidate"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ParticipantCandidate"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventCandidate"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        }
+      ],
+      "description": "Distinct references of one kind. Include distinguishing details where known. A true more flag signals additional matches."
     }
   }
 }

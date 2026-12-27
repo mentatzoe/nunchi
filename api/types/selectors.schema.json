@@ -1,0 +1,594 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nunchi · Record selectors for reads",
+  "description": "Shared definitions. Select a named type under $defs.",
+  "$defs": {
+    "RoomMatch": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Room display name without a channel prefix such as #."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Caller-supplied platform identifier."
+        },
+        "server_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Server, workspace or equivalent display name, where applicable."
+        },
+        "server_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native server or workspace ID, where applicable."
+        },
+        "channel_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native ID of the conversation on this platform."
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "All supplied fields must match one room. Names and platform IDs do not replace the stored room_id."
+    },
+    "Room": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "$ref": "../types/records.schema.json#/$defs/RoomRef"
+        },
+        {
+          "$ref": "#/$defs/RoomMatch"
+        }
+      ],
+      "description": "An ID string, typed room reference or exact room match."
+    },
+    "ParticipantMatch": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "account": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string",
+              "minLength": 1
+            },
+            "account_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "channel",
+            "account_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Match a stored name or channel account. Both must match the same profile when supplied together."
+    },
+    "Participant": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "$ref": "../types/records.schema.json#/$defs/ParticipantRef"
+        },
+        {
+          "$ref": "#/$defs/ParticipantMatch"
+        }
+      ],
+      "description": "An ID string, typed participant reference or exact profile match."
+    },
+    "EventMatch": {
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author": {
+          "$ref": "#/$defs/Participant"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Case-sensitive literal fragment of the content."
+        },
+        "from_time": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp",
+          "description": "Inclusive."
+        },
+        "to_time": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp",
+          "description": "Exclusive."
+        },
+        "within": {
+          "type": "object",
+          "properties": {
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "duration_ms"
+          ],
+          "additionalProperties": false
+        },
+        "position": {
+          "const": "latest"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "author",
+              "author_id"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "within",
+              "from_time"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "within",
+              "to_time"
+            ]
+          }
+        }
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "author_id"
+          ]
+        },
+        {
+          "required": [
+            "author"
+          ]
+        },
+        {
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "from_time"
+          ]
+        },
+        {
+          "required": [
+            "to_time"
+          ]
+        },
+        {
+          "required": [
+            "within"
+          ]
+        },
+        {
+          "required": [
+            "position"
+          ]
+        }
+      ],
+      "description": "Filter events within one room. Without position, require one match. latest selects the final matching event in room order."
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "room_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "event_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "event_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/EventMatch"
+        }
+      ],
+      "description": "A typed event reference, event ID object or event match. Supply the room on this object or the enclosing call."
+    },
+    "FetchReference": {
+      "oneOf": [
+        {
+          "$ref": "../types/records.schema.json#/$defs/Reference"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "room"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Room display name without a channel prefix such as #."
+            },
+            "platform": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Caller-supplied platform identifier."
+            },
+            "server_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Server, workspace or equivalent display name, where applicable."
+            },
+            "server_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Native server or workspace ID, where applicable."
+            },
+            "channel_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Native ID of the conversation on this platform."
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 2,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "participant"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "account": {
+              "type": "object",
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "account_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "channel",
+                "account_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 2,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "event"
+            },
+            "event_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "event_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "event"
+            },
+            "room_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "author_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "author": {
+              "$ref": "#/$defs/Participant"
+            },
+            "type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Case-sensitive literal fragment of the content."
+            },
+            "from_time": {
+              "$ref": "../types/records.schema.json#/$defs/Timestamp",
+              "description": "Inclusive."
+            },
+            "to_time": {
+              "$ref": "../types/records.schema.json#/$defs/Timestamp",
+              "description": "Exclusive."
+            },
+            "within": {
+              "type": "object",
+              "properties": {
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "duration_ms"
+              ],
+              "additionalProperties": false
+            },
+            "position": {
+              "const": "latest"
+            }
+          },
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "not": {
+                "required": [
+                  "author",
+                  "author_id"
+                ]
+              }
+            },
+            {
+              "not": {
+                "required": [
+                  "within",
+                  "from_time"
+                ]
+              }
+            },
+            {
+              "not": {
+                "required": [
+                  "within",
+                  "to_time"
+                ]
+              }
+            }
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "author_id"
+              ]
+            },
+            {
+              "required": [
+                "author"
+              ]
+            },
+            {
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "from_time"
+              ]
+            },
+            {
+              "required": [
+                "to_time"
+              ]
+            },
+            {
+              "required": [
+                "within"
+              ]
+            },
+            {
+              "required": [
+                "position"
+              ]
+            }
+          ],
+          "required": [
+            "kind"
+          ]
+        }
+      ],
+      "description": "Use kind to select the record type. Original ID references remain valid."
+    },
+    "LocalTime": {
+      "type": "object",
+      "properties": {
+        "timestamp": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "timestamp"
+      ],
+      "additionalProperties": false,
+      "description": "Time in the room identified by this call."
+    },
+    "ReadWindow": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Count of events, including the anchor for backwards selection."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "duration"
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule",
+            "duration_ms"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "through"
+            },
+            "endpoint": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Event"
+                },
+                {
+                  "$ref": "../types/records.schema.json#/$defs/TimeAnchor"
+                },
+                {
+                  "$ref": "#/$defs/LocalTime"
+                }
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule",
+            "endpoint"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "all"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "since_last_spoke"
+            },
+            "participant_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "participant": {
+              "$ref": "#/$defs/Participant"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "participant_id"
+              ]
+            },
+            {
+              "required": [
+                "participant"
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "Resolve names and endpoints for this call only. Saved windows and returned records contain stable IDs."
+    }
+  }
+}

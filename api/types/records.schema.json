@@ -122,6 +122,31 @@
         },
         "metadata": {
           "type": "object"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Room display name without a channel prefix such as #."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Caller-supplied platform identifier."
+        },
+        "server_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Server, workspace or equivalent display name, where applicable."
+        },
+        "server_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native server or workspace ID, where applicable."
+        },
+        "channel_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native ID of the conversation on this platform."
         }
       },
       "required": [

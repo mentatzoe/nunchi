@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "search_events · request",
-  "description": "Intersect the filters. Event bounds are exclusive. Continue with the same filters and the returned opaque cursor.",
+  "description": "Resolve one room, any named participants and exclusive bounds before searching. Return all matches in pages. Repeat the same filters on continuation.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -32,6 +32,25 @@
           "type": "string",
           "minLength": 1
         },
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
+        },
+        "author_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author": {
+          "$ref": "../types/selectors.schema.json#/$defs/Participant"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Case-sensitive literal fragment of the content."
+        },
         "from_time": {
           "$ref": "../types/records.schema.json#/$defs/Timestamp",
           "description": "Inclusive."
@@ -40,22 +59,27 @@
           "$ref": "../types/records.schema.json#/$defs/Timestamp",
           "description": "Exclusive."
         },
-        "author_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "text": {
-          "type": "string"
+        "within": {
+          "type": "object",
+          "properties": {
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "duration_ms"
+          ],
+          "additionalProperties": false
         },
         "before": {
-          "$ref": "../types/records.schema.json#/$defs/EventRef"
+          "$ref": "../types/selectors.schema.json#/$defs/Event"
         },
         "after": {
-          "$ref": "../types/records.schema.json#/$defs/EventRef"
+          "$ref": "../types/selectors.schema.json#/$defs/Event"
         },
         "since_last_spoke": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "../types/selectors.schema.json#/$defs/Participant"
         },
         "limit": {
           "type": "integer",
@@ -66,10 +90,45 @@
           "minLength": 1
         }
       },
-      "required": [
-        "room_id"
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "room_id"
+          ]
+        },
+        {
+          "required": [
+            "room"
+          ]
+        }
       ],
-      "additionalProperties": false
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "author",
+              "author_id"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "within",
+              "from_time"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "within",
+              "to_time"
+            ]
+          }
+        }
+      ]
     }
   }
 }

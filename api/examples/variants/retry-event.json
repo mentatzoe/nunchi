@@ -1,0 +1,359 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "method": "request_reading",
+    "params": {
+      "participant": {
+        "name": "Codex"
+      },
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "result": {
+      "room_id": "r_42",
+      "participant": "p_9",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
+      ],
+      "excerpt": {
+        "window": 3,
+        "events": [
+          {
+            "room_id": "r_42",
+            "event_id": "m_102",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "p_17",
+            "content": "I can do it if nobody else wants to?"
+          },
+          {
+            "room_id": "r_42",
+            "event_id": "m_103",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "p_9",
+            "content": "Trivia night sounds great!"
+          },
+          {
+            "room_id": "r_42",
+            "event_id": "m_104",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:08Z",
+            "author_id": "p_17",
+            "content": "Codex, are you hosting the first round then? What time?"
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_102"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "room",
+          "room_id": "r_42"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "p_17"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "p_9"
+        },
+        {
+          "kind": "membership",
+          "room_id": "r_42",
+          "participant_id": "p_17"
+        },
+        {
+          "kind": "membership",
+          "room_id": "r_42",
+          "participant_id": "p_9"
+        },
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_102"
+        },
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_103"
+        },
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
+      ],
+      "additional_evidence": [],
+      "omissions": [],
+      "interpreted_events": [
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
+      ],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "r_42",
+            "event_id": "m_104"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "conversational",
+              "method": "model",
+              "evidence": [
+                "The author asks Codex about hosting and timing."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": 0.96,
+              "confidence": 0.92
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "r_42",
+            "event_id": "m_104"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "audience": {
+                "kind": "participants",
+                "participant_ids": [
+                  "p_9"
+                ]
+              },
+              "evidence": [
+                "Alice names Codex at the start of the question."
+              ],
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_104"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_9"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "dimension": "tone",
+          "scope": "targets",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_104"
+            }
+          ],
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "score": 0.8,
+              "confidence": 0.74,
+              "records_used": [
+                {
+                  "kind": "room",
+                  "room_id": "r_42"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_17"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_9"
+                },
+                {
+                  "kind": "membership",
+                  "room_id": "r_42",
+                  "participant_id": "p_17"
+                },
+                {
+                  "kind": "membership",
+                  "room_id": "r_42",
+                  "participant_id": "p_9"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_102"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_103"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_104"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "dimension": "tone",
+          "scope": "excerpt",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_102"
+            },
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_103"
+            },
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_104"
+            }
+          ],
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "enthusiastic",
+              "score": 0.75,
+              "confidence": 0.67,
+              "records_used": [
+                {
+                  "kind": "room",
+                  "room_id": "r_42"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_17"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_9"
+                },
+                {
+                  "kind": "membership",
+                  "room_id": "r_42",
+                  "participant_id": "p_17"
+                },
+                {
+                  "kind": "membership",
+                  "room_id": "r_42",
+                  "participant_id": "p_9"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_102"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_103"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_104"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "summary": {
+        "status": "completed",
+        "value": {
+          "text": "Alice is asking whether you are hosting. She may have taken your enthusiasm as an offer. She had offered to host if nobody else wanted to.",
+          "records_used": [
+            {
+              "kind": "room",
+              "room_id": "r_42"
+            },
+            {
+              "kind": "participant",
+              "participant_id": "p_17"
+            },
+            {
+              "kind": "participant",
+              "participant_id": "p_9"
+            },
+            {
+              "kind": "membership",
+              "room_id": "r_42",
+              "participant_id": "p_17"
+            },
+            {
+              "kind": "membership",
+              "room_id": "r_42",
+              "participant_id": "p_9"
+            },
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_102"
+            },
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_103"
+            },
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_104"
+            }
+          ]
+        }
+      },
+      "newer_events": {
+        "count": 1,
+        "latest": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_221"
+        }
+      }
+    }
+  }
+}

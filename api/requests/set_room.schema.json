@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_room · request",
-  "description": "Create or patch a room. Omitted fields stay unchanged. Clear metadata without changing history.",
+  "description": "Create or patch by stable room_id. Names and platform identifiers are optional metadata. Omitted fields remain unchanged.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -54,6 +54,31 @@
         },
         "clear": {
           "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Room display name without a channel prefix such as #."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Caller-supplied platform identifier."
+        },
+        "server_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Server, workspace or equivalent display name, where applicable."
+        },
+        "server_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native server or workspace ID, where applicable."
+        },
+        "channel_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native ID of the conversation on this platform."
         }
       },
       "required": [

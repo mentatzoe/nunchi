@@ -8,7 +8,7 @@ Nunchi provides the JSON-RPC API, CLI and tool definitions. Integrations with ca
 
 Review the [JSON contracts and examples](../api/README.md#operations) alongside the operation descriptions in [Design]. Settle the [caller-visible choices](../api/README.md#decisions-for-review) before implementing handlers. The agreed schemas define the public format. The Pydantic registry described in [Technical design] must reproduce that contract.
 
-**Verify.** For each method, check the request, result and error shapes against the examples. Verify the boundary between a rejected call, an individual write failure and an unavailable assessment. Check argument and return types independently of the JSON-RPC envelope for the CLI and tools.
+**Verify.** For each method, check the request, result and error shapes against the examples. Verify the boundary between a rejected call, an individual write failure and an unavailable assessment. Check argument and return types independently of the JSON-RPC envelope for the CLI and tools. Verify [identification and retries](../api/README.md#ambiguity-and-retries) for each affected operation. Confirm that writes reject selectors and existing ID-based calls remain valid.
 
 ## Delivery milestones
 
@@ -61,7 +61,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Exit criteria.** Implement `fetch` and `fetch_excerpt`. Record the messages as `offer`, `reply` and `question`. After three successful writes, restart. Each reference resolves and the excerpt contains all three messages in order. No model call occurs.
 
-**Evaluate.** Replay an event unchanged, then with different content. Expect `already_present` and `id_conflict`. Put a malformed event between valid ones. Only that item fails. A malformed request envelope writes nothing.
+**Evaluate.** Register the two #memes rooms on different servers. Resolve one by server and channel. Omit the server, check the ambiguity and retry with the chosen reference. Replay an event unchanged, then with different content. Expect `already_present` and `id_conflict`. Put a malformed event between valid ones. Only that item fails. A malformed request envelope writes nothing.
 
 ### Recognition dataset
 
@@ -81,7 +81,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Build.** Implement [`recognise`](Nunchi-Design.md#recognise) for one event, including optional `settings_for`. Close the read transaction before running the judge. For model assessments, start with sequential HTTPX calls to an authorised Chat Completions endpoint. Bind credentials to that endpoint. Validate both schema-enforced responses and JSON text locally.
 
-**Verify the contract.** Hold the event fixed and vary the room history and contents of linked records. The judge must receive identical evidence. Use fixed results to check categories, method, evidence, gaps, contradictions, score and confidence. Distinguish a completed `indeterminate` result from a failed attempt with an error.
+**Verify the contract.** Hold the event fixed and vary the room history and contents of linked records. The judge must receive identical evidence. Repeat by ID, name and text. An ambiguous author or event must prevent the judge from running. Use fixed results to check categories, method, evidence, gaps, contradictions, score and confidence. Distinguish a completed `indeterminate` result from a failed attempt with an error.
 
 **Evaluate behaviour.** Run the [matched cases and controls](../evals/README.md#recognition-cases) with actual assessments. Compare errors by event type and in each direction. Report indeterminate results, failures and missing confidence separately. Compare error rates at similar scores across confidence levels.
 
@@ -109,7 +109,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Exit criteria.** Reject room cycles and keep roles local to each room. Deleting a profile preserves author IDs. Deleting a populated room requires explicit history deletion and preserves its children. Import a deletion before its original and edit. Once all three arrive, both texts and the deletion remain linked and retrievable.
 
-**Evaluate.** Import timestamp ties in reverse order. Page through “since last spoke” while another message and an earlier import arrive. Return the original matches exactly once. A fresh search sees matching new arrivals. Distinguish missing links from originals outside the window.
+**Evaluate.** Import timestamp ties in reverse order. Page through “since last spoke” while another message and an earlier import arrive. Return the original matches exactly once. A fresh search sees matching new arrivals. Distinguish missing links from originals outside the window. Exercise selectors in search bounds, excerpt endpoints and last-speaker windows. Rename an author between pages and verify the cursor retains the original selection.
 
 ### Assessment configuration and classification
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "recognise · request",
-  "description": "Assess one recorded event. The judge sees only that event, without following its links. settings_for selects overrides only.",
+  "description": "Resolve one event and any settings scope. Only the recorded event goes to the recognition judge. Never follow links for recognition.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -28,18 +28,40 @@
     "params": {
       "type": "object",
       "properties": {
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
+        },
         "event": {
-          "$ref": "../types/records.schema.json#/$defs/EventRef"
+          "$ref": "../types/selectors.schema.json#/$defs/Event"
         },
         "settings_for": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "../types/selectors.schema.json#/$defs/Participant"
         }
       },
       "required": [
         "event"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "room"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "event": {
+                "required": [
+                  "room_id"
+                ]
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

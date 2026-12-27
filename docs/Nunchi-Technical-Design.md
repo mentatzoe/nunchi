@@ -67,7 +67,7 @@ A possible summary is “Alice may have taken your enthusiasm as an offer to hos
 
 Use one `asyncio` event loop per process. A reader decodes lines, a dispatcher validates requests and a single writer serialises complete responses. Continue reading while model requests run so independent calls and cancellation can proceed.
 
-Register each operation with its name, request and result types, effects and handler. Generate the JSON schemas, tool descriptions and command help from strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models. Version the wire contract independently of the store.
+Register each operation with its name, request and result types, effects and handler. Check strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models against the [request and response schemas](../api/README.md) for all 21 operations. Derive tool descriptions and command help from the same contracts. Version the wire contract independently of the store.
 
 Room manages records. Settings resolves overrides. Social reading coordinates the judges and assembles results. Only storage workers access SQLite. Only judges call the model endpoint.
 
@@ -105,7 +105,7 @@ Check the SQLite version actually loaded by APSW before opening a store for shar
 
 | Stored data | Keys and constraints |
 | --- | --- |
-| Rooms and participants | Separate tables keyed by the room ID or participant ID supplied by the caller. A room’s parent points to another room. Memberships use the pair of room and participant IDs. Store extensible metadata as JSON. |
+| Rooms and participants | Separate tables keyed by the room ID or participant ID supplied by the caller. Store name, platform, server name and ID, and channel ID as optional room fields. Keep the parent reference separate. Memberships use the pair of room and participant IDs. Store extensible metadata as JSON. |
 | Events | Key by room and event ID. Store the supplied actor or author, source, trigger, mentions and optional order. Index the full room ordering key and add an index for the latest message by author. Keep a monotonic import sequence for paging. |
 | Links | Store one row per supplied link with its source event, position, relation and target key. Index both directions. Enforce a foreign key only on the source so that a target may arrive later. |
 | Settings | Store overrides by scope, judge and field. Use an explicit scope key for global, room, participant and participant-in-room values. Store window overrides separately at global and room scope. |
@@ -166,9 +166,9 @@ The reply carries ID 8. The result identifies `question` as the sole target. It 
 
 Assign each new room an internal generation ID. Use one ordering key within a room. Compare the UTC timestamp, then whether the supplied `order` is missing, then its integer value when present, then the event ID in binary UTF-8 order. Supplied values precede missing ones. Event bounds compare the full key. Time bounds compare the timestamp alone. Accept RFC 3339 instants with explicit offsets and up to microsecond precision.
 
-Apply all search filters together. Match text literally. Exclude the named `before` and `after` events. On page one, resolve both bounds, including “since last spoke”, and capture the highest committed import sequence for the room in that same read.
+On a read, resolve the room, then participants, then individual events within one transaction. Apply [all supplied criteria](../api/README.md#identifying-records) before selecting a latest event. Anchor relative time to request start. Pass resolved IDs to the operation. Apply all search filters together. Match text literally. Exclude the named `before` and `after` events. On page one, resolve both bounds, including “since last spoke”, and capture the highest committed import sequence for the room in that same read.
 
-Return an opaque cursor only if another page exists. Bind it to the store and room generation, normalised filters, resolved bounds, import sequence ceiling and last returned key. Validate these on continuation. Resume strictly after that key without recomputing “last spoke”. Exclude later imports even if their timestamps fall inside the range. A new search includes them.
+Return an opaque cursor only if another page exists. Bind it to the store and room generation, normalised filters, resolved IDs and bounds, import sequence ceiling and last returned key. Validate these on continuation. Resume strictly after that key without resolving names, relative times or “last spoke” again. Exclude later imports even if their timestamps fall inside the range. A new search includes them.
 
 For excerpts, scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest message before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
 
@@ -176,7 +176,7 @@ Find the first recorded event independently of the window. Resolve explicit link
 
 ## Preparing a reading
 
-Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets and unknown dimensions with `invalid_input`. Report missing targets as `not_found`. Deduplicate and sort targets. End the excerpt at the last target.
+Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets and unknown dimensions with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
 
 Include room purpose and norms, the named participant, authors, participants explicitly mentioned and their memberships in this room. Preserve missing profile references. Share the same immutable evidence across interpreting judges. Close the read transaction before assessment. Judges have no database or tool access.
 
@@ -276,7 +276,7 @@ If the process stops after committing an event but before acknowledging it, repl
 
 Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing defined in Design. Parse each line independently. Respond to syntax errors with `-32700` and invalid request objects with `-32600`. Use `-32601` for unknown methods, `-32602` for invalid method parameters and `-32603` for unexpected internal failures. A malformed line must leave the next request readable.
 
-**Application errors.** Use the numeric mappings in Design for domain failures. Keep the stable name in `error.data.code`. A valid `record_events` request with one malformed event returns a result containing a failed item. A malformed envelope fails before any writes.
+**Application errors.** Use the numeric mappings in Design for domain failures. Keep the stable name in `error.data.code`. For `1009`, include the JSON Pointer to the unresolved field in `path`, typed `candidates` and `more` in `error.data`. A valid `record_events` request with one malformed event returns a result containing a failed item. A malformed envelope fails before any writes.
 
 **Batches.** A non-empty JSON-RPC array groups independent calls. Return a single array of their replies. Omit notifications. Send nothing for an all-notification batch. An empty array is an invalid request. Use separate lines when one call must complete before the next can run.
 

@@ -1,0 +1,49 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "method": "recognise",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "event": {
+        "author": {
+          "name": "Alice"
+        },
+        "type": "message",
+        "text": "hosting the first round"
+      },
+      "settings_for": {
+        "name": "Codex"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_104"
+      },
+      "assessment": {
+        "status": "completed",
+        "value": {
+          "category": "conversational",
+          "method": "model",
+          "evidence": [
+            "The author asks Codex about hosting and timing."
+          ],
+          "gaps": [],
+          "contradictions": [],
+          "score": 0.96,
+          "confidence": 0.92
+        }
+      }
+    }
+  }
+}

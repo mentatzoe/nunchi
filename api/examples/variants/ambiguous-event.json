@@ -1,0 +1,63 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "method": "request_reading",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "participant": {
+        "name": "Codex"
+      },
+      "targets": [
+        {
+          "author": {
+            "name": "Alice"
+          },
+          "type": "message",
+          "text": "hosting the first round"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "error": {
+      "code": 1009,
+      "message": "Multiple events match.",
+      "data": {
+        "code": "ambiguous_match",
+        "part": "request_reading",
+        "path": "/params/targets/0",
+        "candidates": [
+          {
+            "reference": {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_104"
+            },
+            "author_id": "p_17",
+            "timestamp": "2026-12-01T18:00:08Z",
+            "preview": "Codex, are you hosting the first round then? What time?"
+          },
+          {
+            "reference": {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_221"
+            },
+            "author_id": "p_17",
+            "timestamp": "2026-12-08T18:00:08Z",
+            "preview": "Codex, are you hosting the first round then? What time?"
+          }
+        ],
+        "more": false
+      }
+    }
+  }
+}

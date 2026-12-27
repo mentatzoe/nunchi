@@ -1,0 +1,40 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "method": "request_reading",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "participant": {
+        "name": "Codex"
+      },
+      "targets": [
+        {
+          "author": {
+            "name": "Alice"
+          },
+          "type": "message",
+          "text": "hosting the final round"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "error": {
+      "code": 1002,
+      "message": "No matching event.",
+      "data": {
+        "code": "not_found",
+        "part": "request_reading",
+        "path": "/params/targets/0"
+      }
+    }
+  }
+}

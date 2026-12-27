@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fetch · request",
-  "description": "Resolve a typed reference in this store.",
+  "description": "Resolve a typed reference or a match with an explicit kind. A separate room scopes participant names and event selectors.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -28,14 +28,67 @@
     "params": {
       "type": "object",
       "properties": {
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
+        },
         "reference": {
-          "$ref": "../types/records.schema.json#/$defs/Reference"
+          "$ref": "../types/selectors.schema.json#/$defs/FetchReference"
         }
       },
       "required": [
         "reference"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "room"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "reference": {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "event"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "room"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reference": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "participant",
+                      "event"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,40 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "method": "search_events",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "author": {
+        "name": "Alice"
+      },
+      "after": {
+        "author": {
+          "name": "Codex"
+        },
+        "text": "sounds great"
+      },
+      "type": "message"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 26,
+    "result": {
+      "events": [
+        {
+          "room_id": "r_42",
+          "event_id": "m_104",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "p_17",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  }
+}

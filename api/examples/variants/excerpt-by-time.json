@@ -1,0 +1,67 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 30,
+    "method": "fetch_excerpt",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "anchor": {
+        "timestamp": "2026-12-01T18:00:08Z"
+      },
+      "window": {
+        "rule": "through",
+        "endpoint": {
+          "author": {
+            "name": "Codex"
+          },
+          "text": "sounds great"
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 30,
+    "result": {
+      "window": {
+        "rule": "through",
+        "endpoint": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_103"
+        }
+      },
+      "events": [
+        {
+          "room_id": "r_42",
+          "event_id": "m_103",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "author_id": "p_9",
+          "content": "Trivia night sounds great!"
+        },
+        {
+          "room_id": "r_42",
+          "event_id": "m_104",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "p_17",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ],
+      "history_start": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_102"
+      },
+      "outside": [],
+      "missing": [],
+      "errors": [],
+      "shortened": false
+    }
+  }
+}

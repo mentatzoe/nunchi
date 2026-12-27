@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fetch_settings · request",
-  "description": "Resolve settings for the room, participant, both or neither.",
+  "description": "Resolve optional room and participant scopes. Empty arguments select global settings.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -25,7 +25,42 @@
   "additionalProperties": false,
   "$defs": {
     "params": {
-      "$ref": "../types/settings.schema.json#/$defs/Scope"
+      "type": "object",
+      "properties": {
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "room": {
+          "$ref": "../types/selectors.schema.json#/$defs/Room"
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "participant": {
+          "$ref": "../types/selectors.schema.json#/$defs/Participant"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "room",
+              "room_id"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "participant",
+              "participant_id"
+            ]
+          }
+        }
+      ]
     }
   }
 }

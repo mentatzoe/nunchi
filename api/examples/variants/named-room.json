@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "set_room",
+    "params": {
+      "room_id": "r_42",
+      "platform": "discord",
+      "server_name": "Games Night",
+      "name": "memes",
+      "server_id": "s_28",
+      "channel_id": "c_95"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "room_id": "r_42",
+      "platform": "discord",
+      "server_name": "Games Night",
+      "name": "memes",
+      "server_id": "s_28",
+      "channel_id": "c_95"
+    }
+  }
+}

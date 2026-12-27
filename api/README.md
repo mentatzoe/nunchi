@@ -1,8 +1,8 @@
 # Nunchi API
 
-**Review draft.** The [design](../docs/Nunchi-Design.md#public-interface) defines the 21 operations and their behaviour. The schemas propose the exact JSON representation. [Decisions for review](#decisions-for-review) identify choices that change what a caller can do or rely on.
+The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. Six [other design choices](#decisions-for-review) remain in review.
 
-[Operations](#operations) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Operations](#operations) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -71,11 +71,93 @@ Use JSON Schema Draft 2020-12. Load each document from its file URI, resolve rel
 | CLI or tool arguments | Resolve `#/$defs/params` within the request file. Include referenced definitions when exporting a tool. |
 | A successful operation’s return value | Resolve `#/$defs/result` within the response file, including for a null deletion result. |
 | One item in an accepted import | Resolve `#/$defs/event` within [record_events](requests/record_events.schema.json). |
-| Shared definitions | [Records and windows](types/records.schema.json) · [Assessments](types/assessments.schema.json) · [Settings](types/settings.schema.json) · [Protocol and errors](types/rpc.schema.json) |
+| Shared definitions | [Selectors](types/selectors.schema.json) · [Records and windows](types/records.schema.json) · [Assessments](types/assessments.schema.json) · [Settings](types/settings.schema.json) · [Protocol and errors](types/rpc.schema.json) |
 
 Each of the 21 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. A batch has no execution order guarantee.
 
 The schemas describe shape. Check identity, ordering, field interactions and stored state using the rules below and the linked operation specifications. For example, the schema accepts two event references from different rooms so the operation can return `invalid_input` for that selection. A valid schema alone cannot establish whether either record exists.
+
+## Identifying records
+
+Use a [stored reference](examples/variants/reading-by-id.json) when available. Otherwise supply enough detail to resolve the record during the operation. A request can mix both forms. A bare ID string always means an ID.
+
+For example, these are the `params` for a [complete reading request and response](examples/variants/reading-by-name.json).
+
+```json
+{
+  "room": {
+    "platform": "discord",
+    "server_name": "Games Night",
+    "name": "memes"
+  },
+  "participant": {
+    "name": "Codex"
+  },
+  "targets": [
+    {
+      "author": {
+        "name": "Alice"
+      },
+      "type": "message",
+      "text": "hosting the first round"
+    }
+  ],
+  "window": 3
+}
+```
+
+The room and author locate Alice’s message. The participant selects Codex’s perspective. The three-event reading window applies after identification. The successful response uses the existing IDs and event references.
+
+| Record | How to identify it | Examples |
+| --- | --- | --- |
+| Room | Use a room ID, a typed room reference or any non-empty combination of `platform`, `server_id`, `server_name`, `channel_id` and `name`. | [Name a room and record its platform IDs](examples/variants/named-room.json) · [Same channel name on a different server](examples/variants/same-room-name.json) · [A room without a server](examples/variants/room-without-server.json) · [Room by server and name](examples/variants/fetch-named-room.json) |
+| Participant | Use an ID, a participant reference, a stored `name`, an `account` pair or both name and account. | [Alice’s display name and account](examples/variants/named-participant.json) · [Codex’s display name and account](examples/variants/named-viewpoint.json) · [Participant by room and name](examples/variants/fetch-named-participant.json) |
+| Event | Use a reference, an `event_id` in one room, or a match on author, type, text or time. | [Record the three messages with stable IDs](examples/variants/record-for-lookup.json) · [Event ID in a named room](examples/variants/fetch-local-event.json) · [Event by author and text](examples/variants/fetch-matching-event.json) |
+
+**Room scope.** Set `room` once or qualify each target with its own `room_id`. Event selectors never search the entire store. All targets, anchors and boundaries must agree on the room. A supplied room that contradicts a target returns [invalid_input](examples/variants/room-disagreement.json).
+
+**Channel identity.** Match all supplied fields literally. If a supplied ID is missing, never reinterpret it as a name. The caller supplies platform fields. Store a channel’s name without the display prefix `#`. A server may be a workspace or equivalent. Omit unavailable fields. A room’s parent describes containment, independently of its platform. Renames keep the same stored ID. For a participant, `account.channel` names the account namespace, qualified by workspace when needed. The room’s `channel_id` identifies the conversation. See [reading by platform IDs](examples/variants/reading-by-account.json).
+
+**People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. An absent profile cannot match a name. The missing-profile proposal applies only once an ID is known.
+
+**Events.** Match every supplied filter. `text` is a case-sensitive literal substring. Specify `type` to distinguish a message from an edit or notice. Use either `author` or `author_id`. Resolve the person before filtering the messages. Never infer their identity from the words.
+
+| Selection | Meaning |
+| --- | --- |
+| [Absolute search range and three-event context](examples/variants/reading-by-range.json) | Include `from_time`, exclude `to_time`. Either bound may be absent. |
+| [Last five minutes and three-event context](examples/variants/reading-within.json) | `within.duration_ms` looks backwards from request start. It excludes the upper bound and cannot be combined with absolute bounds. |
+| [Latest message from Alice](examples/variants/reading-latest.json) | `position: "latest"` selects the last match in room order after filtering. It never chooses among rooms or people. |
+
+### Ambiguity and retries
+
+Resolve the room, people and events in that order using the same snapshot as the read. A single match proceeds immediately. No assessment runs until all required references resolve. On an unresolved selector, `error.data.part` identifies the operation and `error.data.path` points to the first unresolved field in the original request. Array indices start at zero.
+
+| Outcome | Complete response | Example retry |
+| --- | --- | --- |
+| Two Discord servers have #memes | [1009 ambiguous_match](examples/variants/ambiguous-room.json) | [Retry with the room reference](examples/variants/retry-room.json) |
+| Two people named Alice | [1009 ambiguous_match](examples/variants/ambiguous-author.json) | [Retry with the author reference](examples/variants/retry-author.json) |
+| Two possible viewpoints | [1009 ambiguous_match](examples/variants/ambiguous-viewpoint.json) | [Retry with the viewpoint reference](examples/variants/retry-viewpoint.json) |
+| The same question a week apart | [1009 ambiguous_match](examples/variants/ambiguous-event.json) | [Retry with the earlier event reference](examples/variants/retry-event.json) |
+| No event matches | [1002 not_found](examples/variants/selector-not-found.json) | Refine the search. A [collection with no matches](examples/variants/search-empty.json) returns an empty list. |
+
+Each candidate contains a typed `reference` plus available distinguishing details. Replace the field at `path` with a selected reference or narrow the criteria. The caller may also leave the choice unresolved. When `more` is true the list is incomplete. No candidate is preferred. Return each reference at most once.
+
+A retry is a new request. Pin choices with references if they must not drift. For [several targets](examples/variants/multiple-targets-ambiguous.json), resolve every target independently, then deduplicate and order the resolved events. A failed lookup produces no partial reading. An uncertain social judgement about an identified event is a separate outcome.
+
+### Identification by operation
+
+| Read | Selector fields and complete examples |
+| --- | --- |
+| `fetch` | `reference.kind` selects room, participant or event. Supply an optional `room` for a person or event. See the three record examples above. |
+| `list_rooms`, `list_participants` | [Children of a named room](examples/variants/list-by-parent.json) · [Members of a named room](examples/variants/list-by-room.json) |
+| `search_events` | [Search after a selected message](examples/variants/search-by-name.json). Resolve the room, author, last speaker and event bounds. The search itself may return many events. |
+| `fetch_related_events` | [Follow incoming links to a matched event](examples/variants/related-by-text.json) |
+| `fetch_excerpt` | [Anchor and last speaker by name](examples/variants/excerpt-by-speaker.json) · [Time anchor and a named endpoint](examples/variants/excerpt-by-time.json) |
+| `recognise` | [Resolve first, recognise one event](examples/variants/recognise-by-name.json). Only the selected event enters the judge. The other matches and filters never become evidence. |
+| `request_reading`, `classify` | [Reading by room, name and text](examples/variants/reading-by-name.json) · [Classify a message selected by name and text](examples/variants/classify-by-name.json). A temporary window can itself select a participant or endpoint. |
+| `fetch_settings` | [Effective settings by room and participant](examples/variants/settings-by-name.json) |
+
+When a read already accepts `room_id`, `participant_id`, `parent_id` or `author_id`, pass the corresponding selector in `room`, `participant`, `parent` or `author` instead. Supplying both forms in the same argument object is a parameter error. Keep all mutations, saved windows and stored links ID-based. The [tool definition](examples/tool_definitions.json) exposes the same argument choices to hosts.
 
 ## Decisions for review
 
@@ -100,7 +182,7 @@ The examples use the recommendations below. These choices remain open until appr
 
 ## Search and context
 
-[Search](examples/search_events.json) intersects the filters. Use case-sensitive literal text matching and exclude events named by `before` and `after`. Continue with the same filters, limit and opaque cursor. Freeze the time bounds, last-spoke position and visible imports on the first page. A cursor for a different query is invalid. A successful empty search returns `{"events": []}`.
+[Search](examples/search_events.json) intersects the filters. Use case-sensitive literal text matching and exclude events named by `before` and `after`. Continue with the same filters, limit and opaque cursor. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query is invalid. A successful empty search returns `{"events": []}`.
 
 | Window value | Selection |
 | --- | --- |
@@ -138,7 +220,7 @@ Omitting `parts` requests all three interpretation parts. Explicit dimensions re
 | Failure | Caller sees |
 | --- | --- |
 | [Protocol](types/rpc.schema.json) | `-32700` malformed JSON, `-32600` invalid request, `-32601` unknown method, `-32602` invalid parameter shape or `-32603` internal failure. |
-| [Operation](../docs/Nunchi-Design.md#errors) | `error.code` from 1001 to 1008, a safe message, the stable name in `error.data.code` and method in `error.data.part`. |
+| [Operation](../docs/Nunchi-Design.md#errors) | `error.code` from 1001 to 1009, a safe message, the stable name in `error.data.code` and method in `error.data.part`. |
 | [Import item](examples/variants/partial-write.json) | One status per input position. A failed item has a named error. A replay conflict has status `id_conflict` and leaves the original intact. |
 | [Assessment](examples/variants/partial-reading.json) | `completed` with a value, `failed` with a named error, `omitted` with a reason, or `unrequested`. A timeout includes phase `queue` or `execution`. |
 
@@ -147,6 +229,8 @@ An invalid `record_events` envelope fails before any writes. Its array accepts a
 Cancellation is a notification. Send one final reply to the original request. Preserve committed records. Ignore notifications other than cancellation. Return a single array for a non-empty batch of calls, excluding notifications. Send nothing for an all-notification batch.
 
 ## Examples by scenario
+
+[Identification examples](#identifying-records) · [Ambiguous matches and retries](#ambiguity-and-retries)
 
 The primary examples use the short Trivia walkthrough. Record [Alice](examples/set_participant.json) and [Codex](examples/variants/second-participant.json) in the [room](examples/set_room.json), then [record three messages](examples/record_events.json). Compare [the excerpt](examples/fetch_excerpt.json), [recognition](examples/recognise.json), [classification](examples/classify.json) and [the reading](examples/request_reading.json) before the edit and deletion. The variants below are independent scenarios.
 

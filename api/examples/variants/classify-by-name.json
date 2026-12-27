@@ -1,0 +1,179 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "method": "classify",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "server_name": "Games Night",
+        "name": "memes"
+      },
+      "targets": [
+        {
+          "author": {
+            "name": "Alice"
+          },
+          "type": "message",
+          "text": "hosting the first round"
+        }
+      ],
+      "dimensions": [
+        "tone"
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "result": {
+      "room_id": "r_42",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
+      ],
+      "excerpt": {
+        "window": 3,
+        "events": [
+          {
+            "room_id": "r_42",
+            "event_id": "m_102",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "p_17",
+            "content": "I can do it if nobody else wants to?"
+          },
+          {
+            "room_id": "r_42",
+            "event_id": "m_103",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "p_9",
+            "content": "Trivia night sounds great!"
+          },
+          {
+            "room_id": "r_42",
+            "event_id": "m_104",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:08Z",
+            "author_id": "p_17",
+            "content": "Codex, are you hosting the first round then? What time?"
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_102"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "room",
+          "room_id": "r_42"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "p_17"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "p_9"
+        },
+        {
+          "kind": "membership",
+          "room_id": "r_42",
+          "participant_id": "p_17"
+        },
+        {
+          "kind": "membership",
+          "room_id": "r_42",
+          "participant_id": "p_9"
+        },
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_102"
+        },
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_103"
+        },
+        {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
+      ],
+      "additional_evidence": [],
+      "classifications": [
+        {
+          "dimension": "tone",
+          "scope": "targets",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "r_42",
+              "event_id": "m_104"
+            }
+          ],
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "score": 0.8,
+              "confidence": 0.74,
+              "records_used": [
+                {
+                  "kind": "room",
+                  "room_id": "r_42"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_17"
+                },
+                {
+                  "kind": "participant",
+                  "participant_id": "p_9"
+                },
+                {
+                  "kind": "membership",
+                  "room_id": "r_42",
+                  "participant_id": "p_17"
+                },
+                {
+                  "kind": "membership",
+                  "room_id": "r_42",
+                  "participant_id": "p_9"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_102"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_103"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "r_42",
+                  "event_id": "m_104"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

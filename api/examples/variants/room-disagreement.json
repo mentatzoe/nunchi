@@ -1,0 +1,36 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 33,
+    "method": "request_reading",
+    "params": {
+      "room": {
+        "kind": "room",
+        "room_id": "r_42"
+      },
+      "participant": {
+        "name": "Codex"
+      },
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "r_8",
+          "event_id": "m_104"
+        }
+      ],
+      "window": 3
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 33,
+    "error": {
+      "code": 1001,
+      "message": "The target belongs to another room.",
+      "data": {
+        "code": "invalid_input",
+        "part": "request_reading"
+      }
+    }
+  }
+}

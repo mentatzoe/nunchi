@@ -1,0 +1,23 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 34,
+    "method": "set_room",
+    "params": {
+      "room_id": "r_91",
+      "platform": "whatsapp",
+      "channel_id": "c_88",
+      "name": "memes"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 34,
+    "result": {
+      "room_id": "r_91",
+      "platform": "whatsapp",
+      "channel_id": "c_88",
+      "name": "memes"
+    }
+  }
+}
