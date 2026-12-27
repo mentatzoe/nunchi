@@ -1,0 +1,41 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 58,
+    "method": "recognise",
+    "params": {
+      "room": "r_42",
+      "event": {
+        "author_id": "p_9",
+        "text": "👍"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 58,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_11"
+      },
+      "assessment": {
+        "status": "completed",
+        "value": {
+          "category": "conversational",
+          "method": "model",
+          "evidence": [
+            "The thumbs-up refers to another event through a reacts_to link."
+          ],
+          "gaps": [
+            "The event type was not supplied."
+          ],
+          "contradictions": [],
+          "score": null,
+          "confidence": null
+        }
+      }
+    }
+  }
+}

@@ -106,7 +106,7 @@ Check the SQLite version actually loaded by APSW before opening a store for shar
 | Stored data | Keys and constraints |
 | --- | --- |
 | Rooms and participants | Separate tables keyed by the room ID or participant ID supplied by the caller. Store name, platform, server name and ID, and channel ID as optional room fields. Keep the parent reference separate. Memberships use the pair of room and participant IDs. Store extensible metadata as JSON. |
-| Events | Key by room and event ID. Store the supplied actor or author, source, trigger, mentions and optional order. Index the full room ordering key and add an index for the latest message by author. Keep a monotonic import sequence for paging. |
+| Events | Key by room and event ID. Preserve supplied fields, including optional type and times. Track whether registration time was assigned locally. Index room order and explicit messages by author. Keep a monotonic import sequence for paging. |
 | Links | Store one row per supplied link with its source event, position, relation and target key. Index both directions. Enforce a foreign key only on the source so that a target may arrive later. |
 | Settings | Store overrides by scope, judge and field. Use an explicit scope key for global, room, participant and participant-in-room values. Store window overrides separately at global and room scope. |
 
@@ -114,11 +114,11 @@ Check the SQLite version actually loaded by APSW before opening a store for shar
 
 Create the Trivia room with `set_room` and record Alice and Codex with `set_participant`. Give the messages the IDs `offer`, `reply` and `question`. Submit all three event records to `record_events` for Trivia. The operation runs one transaction per event in submission order.
 
-Each transaction starts with `BEGIN IMMEDIATE` to acquire the write lock before reading current state. Check that the room exists. For a new key, insert the event and outgoing links, commit, then report `recorded`. Roll back a failed transaction independently and continue with the next event.
+Capture one registration instant per batch. For each item use `BEGIN IMMEDIATE` to lock before reading. Verify the room. On a new key, use the batch instant for `registered_at` only if both times are absent. Insert the event and links. Commit before reporting `recorded`. Roll back failures individually and continue.
 
-For the same key, compare all supplied event fields, including source, trigger, mentions, order and outgoing links. Compare timestamps as instants, JSON objects by field and text exactly. Preserve list order. Treat omitted lists as empty. Exclude incoming links and the internal import sequence. Return `already_present` for equality or `id_conflict` otherwise. A second writer compares against the first committed version.
+Compare all supplied fields with the first committed version. Reuse a locally assigned `registered_at` on an untimed retry. Compare instants, exact text, objects by field and lists in order. Omitted lists count as empty. Exclude incoming links and import sequence. Equal events return `already_present`. Any difference, including a newly supplied type, returns `id_conflict`.
 
-`record_edit` and `record_deletion` construct ordinary events with their own IDs, actors if supplied and links to the original. They use the same writer as imports. A deletion can arrive first. Its link resolves as soon as the original arrives. An author ID likewise survives a missing or deleted profile. `fetch_related_events` searches both link indexes, filters by relation and reports missing keys separately from failed lookups.
+`record_edit` and `record_deletion` construct ordinary events with their own IDs, optional actors and times and links to the original. They use the same writer as imports. A deletion can arrive first. Its link resolves as soon as the original arrives. An author ID likewise survives a missing or deleted profile. `fetch_related_events` searches both link indexes, filters by relation and reports missing keys separately from failed lookups.
 
 ## Concurrent changes and upgrades
 
@@ -164,13 +164,13 @@ The reply carries ID 8. The result identifies `question` as the sole target. It 
 
 ## Selecting records
 
-Assign each new room an internal generation ID. Use one ordering key within a room. Compare the UTC timestamp, then whether the supplied `order` is missing, then its integer value when present, then the event ID in binary UTF-8 order. Supplied values precede missing ones. Event bounds compare the full key. Time bounds compare the timestamp alone. Accept RFC 3339 instants with explicit offsets and up to microsecond precision.
+Assign each new room a generation ID. Order by `timestamp` or, if absent, `registered_at`. Compare RFC 3339 instants in UTC with explicit offsets and up to microsecond precision. At ties compare supplied integer `order` first, missing last, then event ID in binary UTF-8 order. Event bounds use the full key. Time bounds and durations use the same instant alone.
 
 On a read, resolve the room, then participants, then individual events within one transaction. Apply [all supplied criteria](../api/README.md#identifying-records) before selecting a latest event. Anchor relative time to request start. Pass resolved IDs to the operation. Apply all search filters together. Match text literally. Exclude the named `before` and `after` events. On page one, resolve both bounds, including “since last spoke”, and capture the highest committed import sequence for the room in that same read.
 
 Return an opaque cursor only if another page exists. Bind it to the store and room generation, normalised filters, resolved IDs and bounds, import sequence ceiling and last returned key. Validate these on continuation. Resume strictly after that key without resolving names, relative times or “last spoke” again. Exclude later imports even if their timestamps fall inside the range. A new search includes them.
 
-For excerpts, scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest message before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
+For excerpts, scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest explicit `message` before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
 
 Find the first recorded event independently of the window. Resolve explicit links by room and event ID within the same snapshot. Distinguish an existing event outside the excerpt, a missing event and a failed lookup. Return an empty list for a successful search with no matches.
 
@@ -182,7 +182,7 @@ Include room purpose and norms, the named participant, authors, participants exp
 
 ### Selecting the assessments
 
-Run recognition once per target using the same routine as `recognise`. Use the participant’s effective judge settings without adding their profile to recognition evidence. Omit a target only for an evidence-supported non-conversational finding with confidence at or above the minimum. Compare the minimum with confidence alone. The score measures support for the category. A missing confidence, indeterminate finding or failure leaves the target eligible.
+Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Omit a target only for an evidence-supported non-conversational finding with confidence at or above the minimum. Compare the minimum with confidence alone. The score measures support for the category. A missing confidence, indeterminate finding or failure leaves the target eligible.
 
 Create one job per requested assessment. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested.
 
@@ -212,7 +212,7 @@ Select the method for each question from the evaluation results. Candidates incl
 
 Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. Preserve available records and reference the evidence used. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets.
 
-Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the latest reference. Include edits and deletions. If the room was deleted or replaced, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
+Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the room’s latest reference even at zero. Include edits and deletions. If the room was deleted or replaced, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
 
 **Later event.** The target is Codex’s reply. Alice’s question arrives during assessment. The count is one and the latest reference identifies her question. A forward fetch from the reply retrieves it.
 

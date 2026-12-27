@@ -154,7 +154,10 @@ class Exchanges(ContractCase):
             for key in ("recognition", "addressees"):
                 self.assertEqual([r["event"] for r in result[key]], targets)
             newer = result["newer_events"]
-            self.assertEqual(newer.get("count", 0) > 0, "latest" in newer)
+            self.assertEqual("count" in newer, "latest" in newer)
+            if "count" in newer:
+                self.assertEqual(newer["latest"]["room_id"], targets[-1]["room_id"])
+                self.assertEqual(newer["count"] == 0, newer["latest"] == targets[-1])
             omitted = [row["event"] for row in result["omissions"]]
             self.assertCountEqual(result["interpreted_events"] + omitted, targets)
             for item in result["recognition"]:

@@ -30,7 +30,7 @@ The [current cases](../README.md#recognition-cases) use separate inputs. Assess 
 
 ## Evidence fields
 
-Study views use experimental fields. The public event uses `content`, `source`, `trigger.kind` and typed `links`. An imported event also needs an ID, timestamp and type. The text-only views cannot be replayed unchanged. No historical label is transferred to the new fixtures.
+Study views use experimental fields. The public event uses `content`, `source`, `trigger.kind` and typed `links`. Supply a room and event ID. A text-only case can then supply just `content`. Leave unavailable evidence absent. See the [current cases](../README.md#recognition-cases). No historical label is transferred to the new fixtures.
 
 ## Study cases
 

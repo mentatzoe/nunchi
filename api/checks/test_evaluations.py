@@ -52,7 +52,8 @@ class EvaluationContracts(ContractCase):
         events = indexed("recognition/events.jsonl")
         expected = indexed("recognition/expectations.jsonl")
         open_cases = {"build-unspecified", "question-unspecified", "reaction-unspecified",
-                      "reaction-no-target"}
+                      "reaction-no-target", "reaction-type-only", "reaction-untyped",
+                      "reaction-symbol-only"}
         self.assertSetEqual(events.keys() - expected.keys(), open_cases)
         self.assertFalse(expected.keys() - events.keys())
         self.assertFalse(events.keys() & indexed("scenes/cases.jsonl").keys())
@@ -100,7 +101,12 @@ class EvaluationContracts(ContractCase):
             ("question-body", "question-preview", "source"),
             ("question-body", "question-unspecified", "source"),
             ("status-body", "status-availability", "source"),
-            ("reaction-like", "reaction-unspecified", "trigger"),
+            ("reaction-like", "reaction-unspecified", "content"),
+            ("reaction-unspecified", "reaction-type-only", "links"),
+            ("reaction-no-target", "reaction-type-only", "content"),
+            ("reaction-like", "reaction-untyped", "type"),
+            ("reaction-no-target", "reaction-symbol-only", "type"),
+            ("reaction-untyped", "reaction-symbol-only", "links"),
             ("reaction-like", "reaction-no-target", "links"),
             ("help", "embedded-instruction", "content"),
             ("reply-person", "reply-bot", "author_id"),
@@ -123,9 +129,18 @@ class EvaluationContracts(ContractCase):
             for field in ("type", "content", "trigger"):
                 self.assertEqual(event.get(field), control.get(field))
         reaction = cases["reaction-like"]["events"][0]
-        self.assertEqual(reaction["content"], "")
-        self.check("requests/record_events#/$defs/event",
-                   {k: v for k, v in reaction.items() if k != "type"}, False)
+        self.assertEqual(reaction["type"], "reaction")
+        self.assertEqual(reaction["content"], "👍")
+        self.assertEqual(reaction["links"][0]["relation"], "reacts_to")
+        self.assertEqual(cases["reaction-symbol-only"]["events"][0],
+                         {"event_id": reaction["event_id"], "content": "👍"})
+        self.assertEqual(cases["reaction-type-only"]["events"][0],
+                         {"event_id": reaction["event_id"], "type": "reaction"})
+        for key, case in cases.items():
+            if key.startswith("reaction-"):
+                self.assertNotIn("trigger", case["events"][0])
+        self.assertEqual(cases["question-unspecified"]["events"][0],
+                         {"event_id": "m2", "content": "Did it work?"})
 
     def test_recognition_outcomes_are_distinct(self):
         labels = indexed("recognition/expectations.jsonl")

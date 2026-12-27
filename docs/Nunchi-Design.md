@@ -205,15 +205,15 @@ Remove the profile, memberships and participant settings by ID. Past events reta
 
 #### record_events
 
-Supply a room and one or more [event records](#record-keys-and-fields), new or historical. Return one [recording status](#edits-deletions-and-replay) per event in submission order. Process each event independently. A conflict or failure leaves other successful writes intact.
+Supply a room and one or more [event records](#record-keys-and-fields), new or historical. Each item needs an event ID. Include the type, time and other [evidence](#event-evidence) when known. Return one [recording status](#edits-deletions-and-replay) per event in submission order. Process each event independently. A conflict or failure leaves other successful writes intact.
 
 #### record_edit
 
-Supply the original event reference, a new event ID, the time of the edit, the editor if known and the revised content. Record an edit linked to the original. Return its [recording status](#edits-deletions-and-replay).
+Supply the original reference and a new event ID. Include the editor, time and revised text when known. Record a linked edit and return its [recording status](#edits-deletions-and-replay).
 
 #### record_deletion
 
-Supply the original event reference, a new event ID, the time of deletion and the actor if known. Record a deletion linked to the original. Keep the original content and any edits. Return the deletion event’s [recording status](#edits-deletions-and-replay).
+Supply the original reference and a new event ID. Include the time and actor when known. Record a linked deletion, keep prior content and return its [recording status](#edits-deletions-and-replay).
 
 ### Record retrieval
 
@@ -304,41 +304,44 @@ Callers supply stable string IDs. Parentheses show the key. Room IDs and partici
 
 ```text
 Room(id)
-  name, platform, channel_id
-  server_id, server_name
+  name?, platform?, channel_id?
+  server_id?, server_name?
   parent: Room?
-  type, purpose, norms
-  metadata
+  type?, purpose?, norms?
+  metadata?
 
 Participant(id)
-  kind: person | agent | bot
-  names, channel accounts
-  metadata
+  kind?: person | agent | bot
+  names?, channel accounts?
+  metadata?
 
 Membership(room, participant)
-  roles, metadata
+  roles?, metadata?
 
 Event(room, id)
   author_id?
-  type, timestamp, order?, content?
-  source?, mentions: ParticipantID[]
-  trigger?: {kind, actor_id?}
-  links: (relation, EventKey)[]
+  type?, content?
+  timestamp?, registered_at?, order?
+  source?, mentions?: ParticipantID[]
+  trigger?: {kind?, actor_id?}
+  links?: (relation, EventKey)[]
 ```
 
 - **Rooms** have separate histories and norms. Parent links must be acyclic.
 - **Memberships** describe current roles. Recording a join or departure leaves membership unchanged.
-- **Events** sort by timestamp, then supplied integer `order`, then event ID in ascending lexical order. At a tied time, events with an order precede those without one. For example, use orders 99 and 100 to preserve the original sequence even though the ID “100” sorts before “99”.
+- **Events** sort by event time or, if unknown, registration time. Break ties by integer `order` (missing last), then event ID in binary UTF-8 order. Use orders 99 and 100 to preserve sequence even though “100” sorts before “99”.
 
 ### Event evidence
 
-**Type.** The recognised values are `message`, `reaction`, `join`, `departure`, `notice`, `status`, `edit` and `deletion`. Only `message` sets the “last spoke” boundary. A reaction can still be conversational. Use `author_id` for the actor on an edit or deletion when known.
+**Type.** Preserve a supplied type and leave it absent otherwise. Recognised types are `message`, `reaction`, `join`, `departure`, `notice`, `status`, `edit` and `deletion`. Only an explicit `message` sets the “last spoke” boundary. Use `author_id` for the actor when known.
+
+**Time.** `timestamp` records when an event happened. The [proposed fallback](../api/README.md#event-evidence) uses the caller’s `registered_at` when event time is unknown. If both are absent, give new undated events in that batch a shared registration time. Use the same time for sorting, filters and duration windows. For an undated transcript, supply `order` and use event counts to select context. Registration cannot establish elapsed conversation time.
 
 **Source and mentions.** `source` identifies where the supplied words appeared, for example `body`, `preview` or `availability`. `mentions` contains the participant IDs explicitly supplied by the caller. Preserve unresolved IDs. An empty list means no mentions were supplied.
 
-**Trigger.** The object records what prompted the event. For example, “Build 276 passed” may have `kind` set to `pipeline_completed` or `lookup_requested`. Include `actor_id` for the requester when known. Omit the trigger when unknown.
+**Trigger.** Supply the initiating actor, the cause or both. “Build 276 passed” might follow a `pipeline_completed` event or a `lookup_requested` event. Use `actor_id` for the requester and `kind` for the cause.
 
-**Links.** Use `replies_to`, `reacts_to`, `quotes`, `edits` and `deletes` with a target room and event ID. An edit carries the revised text. A deletion requires no text. Preserve unfamiliar types, sources, triggers and relations without assigning them a known meaning. Omitted lists are empty.
+**Links.** Use `replies_to`, `reacts_to`, `quotes`, `edits` and `deletes` with a target room and event ID. Edits and deletions must identify the original. For a reaction, put the symbol in `content` and link its target when known. Preserve unfamiliar values. Omitted lists are empty.
 
 ## Behavioural specification
 
@@ -375,7 +378,7 @@ The target tone covers Alice’s two messages together. The excerpt tone also in
 
 ### Conversation recognition
 
-Recognition asks whether an event is communication between participants. `recognise(event)` assesses one recorded event in isolation. The recognition judge sees the event, including any trigger and links, without following those links. Pass `settings_for` to apply a particular participant’s settings.
+Recognition asks whether an event is communication between participants. `recognise(event)` assesses one recorded event in isolation. The judge sees supplied evidence, including triggers and links. It receives neither linked records nor registration times assigned by Nunchi. Pass `settings_for` to apply a particular participant’s settings.
 
 “Build 276 passed” could be a scheduled notice or an answer to a lookup. The trigger can distinguish them even when the author and text are identical.
 
@@ -462,9 +465,9 @@ Reject empty target sets, mixed rooms or unknown dimensions with `invalid_input`
 
 Select by count, duration, inclusive endpoint or all recorded history in the chosen direction. Count every event, including reactions and notices. Apply the size limit from the anchor outwards. Two reactions immediately before Alice’s question fill the two earlier slots in a three-event window.
 
-“Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent message before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards.
+“Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent event explicitly typed `message` before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards.
 
-Return events chronologically with authors, timestamps and links. Report where recorded history begins, which references are missing and which reads failed. A link outside the window still identifies the original when it exists.
+Return events chronologically with available authors, times and links. Report where recorded history begins, which references are missing and which reads failed. A link outside the window still identifies the original when it exists.
 
 **Replies outside the window.** A reply link can point to an event beyond the selected excerpt. Distinguish a known original outside the window from a missing original. Use the link alone as the evaluation baseline. Keep the caller’s window intact. Report any additional evidence supplied for interpretation separately. Recognition never follows the link.
 
@@ -482,11 +485,11 @@ Room and participant updates change only the supplied fields. Clearing a field o
 
 [delete_room](#delete_room) checks for events and deletes the room in one atomic operation. If another caller has already recorded an event, deletion requires an explicit request to remove history.
 
-Nunchi preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID and timestamp. The caller can supply changes individually or import them with `record_events`.
+Nunchi preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
 
 If the request itself is invalid, reject it before writing. Otherwise, process events in submission order. Report each result in that order and continue after an individual failure. A successful write stays committed even if a later event fails.
 
-Compare the complete event on replay, including type, author or actor, timestamp, order, content, source, mentions, trigger and outgoing links. Later edits and incoming links leave the original record unchanged.
+Compare all submitted fields on replay. Reuse the original registration time when Nunchi assigned it. Adding a previously absent type changes the event. Later edits and incoming links leave the original unchanged.
 
 | Status | Effect |
 | --- | --- |
@@ -499,7 +502,7 @@ Suppose Alice edits her question to “Who’s hosting the first round?” and t
 
 `fetch(question)` still returns “Codex, are you hosting the first round then? What time?” Searches can match the original text. `fetch_related_events(question)` returns both changes. The caller can reconstruct the wording at each point. The history alone cannot establish who saw it.
 
-If a change arrives first, retain its link and report the missing original. If the caller later supplies the original, insert it at its event time. Leave unknown text absent. Importing history adds only the supplied events.
+If a change arrives first, retain its link and report the missing original. If the caller later supplies the original, apply the same ordering rule. Leave unknown text absent. Importing history adds only the supplied events.
 
 ### Judge settings
 
@@ -599,7 +602,7 @@ sequenceDiagram
 
 The reading ends at Codex’s reply. Alice’s question cannot influence that reading. The result reports one later event and identifies Alice’s question as the latest. A forward fetch from `reply` retrieves it.
 
-Count events after the last target, including edits and deletions. Return the latest event reference. Check the room still exists in that same read. If the original room is gone, return `not_found` and mark the count unavailable. A failed read also leaves the count unavailable. Preserve the completed reading.
+Count events after the last target, including edits and deletions. Return the room’s latest event reference even at zero, when it identifies the final target. Check the room still exists in that same read. If the original room is gone, return `not_found` and mark the count unavailable. A failed read also leaves the count unavailable. Preserve the completed reading.
 
 **When earlier messages arrive late.** Suppose the application records both of Alice’s messages and requests a reading of her question. Codex’s reply arrives during the call and belongs between those messages. The count stays at zero. It measures events after the question, so it cannot tell the application whether earlier context has changed. To include the reply, request a fresh reading of the question with a three-event window.
 
@@ -641,7 +644,7 @@ Build a separate set of single events for `recognise`. Label each as conversatio
 
 **A message or a preview.** Compare “Did it work?” sent to the group with the same words copied into a pin notification. With text alone, both reviewers treated the preview as conversation. Check that the judge recognises the notice when the event identifies the words as a preview.
 
-**A reaction without text.** Supply a like with its target and an empty message body. Check that recognition identifies the reaction as communication. Repeat without the reaction type or target and record whether the judge can still decide.
+**Reactions.** Start with `type` set to `reaction`, the thumbs-up symbol in `content` and a `reacts_to` link. Expect conversation. Use the [five open variants](../evals/README.md#reactions) to observe how each signal affects the result. Keep the target’s contents out of recognition.
 
 **Status or contribution.** Compare “Be right back” in an availability field with the same words sent to the group. Include joins, busy notices, greetings without mentions and exchanges between agents. Contrast an edit that asks a question with an automatic deletion notice.
 

@@ -357,7 +357,12 @@
         }
       },
       "newer_events": {
-        "count": 0
+        "count": 0,
+        "latest": {
+          "kind": "event",
+          "room_id": "r_42",
+          "event_id": "m_104"
+        }
       }
     }
   }

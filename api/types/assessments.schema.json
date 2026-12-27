@@ -601,20 +601,8 @@
           "type": "object",
           "properties": {
             "count": {
-              "const": 0
-            }
-          },
-          "required": [
-            "count"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "count": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 0
             },
             "latest": {
               "$ref": "../types/records.schema.json#/$defs/EventRef"
@@ -639,7 +627,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Count only events later than the last target. A failed count has an error and no numeric value."
+      "description": "Count events after the final target and return the latest event in the room from the same read. At zero the final target is the latest. If unavailable return the error alone."
     },
     "Reading": {
       "type": "object",

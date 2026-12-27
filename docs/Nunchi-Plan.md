@@ -61,7 +61,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Exit criteria.** Implement `fetch` and `fetch_excerpt`. Record the messages as `offer`, `reply` and `question`. After three successful writes, restart. Each reference resolves and the excerpt contains all three messages in order. No model call occurs.
 
-**Evaluate.** Register the two #memes rooms on different servers. Resolve one by server and channel. Omit the server, check the ambiguity and retry with the chosen reference. Replay an event unchanged, then with different content. Expect `already_present` and `id_conflict`. Put a malformed event between valid ones. Only that item fails. A malformed request envelope writes nothing.
+**Evaluate.** Register the two #memes rooms on different servers. Resolve one by server and channel. Omit the server, check the ambiguity and retry with the chosen reference. Replay an event unchanged, then with different content. Expect `already_present` and `id_conflict`. Put a malformed event between valid ones. Only that item fails. Repeat the [undated import](../api/README.md#event-evidence) after restart. Preserve both the original registration time and the supplied sequence. Fetch the symbol with its link, no type and no event timestamp. Adding a type on replay must conflict. A malformed request envelope writes nothing.
 
 ### Recognition dataset
 
@@ -69,7 +69,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Prepare.** Use the [recognition cases](../evals/README.md#recognition-cases) to build a separate set of recorded events. Vary one signal at a time. Label each variant from what it actually discloses. Keep ambiguous cases separate from clear conversation and clear notices. The [preliminary study](../evals/recognition/README.md) guides case selection.
 
-**Evaluate.** Inspect the event passed to the judge. It includes supplied source, trigger and link fields. Exclude linked records, surrounding history, case descriptions, labels and reviewer judgements.
+**Evaluate.** Inspect the event passed to the judge. It includes supplied source, trigger and link fields. Use the [reaction controls](../evals/README.md#reactions) to verify that absent fields stay absent. Exclude locally assigned registration times, linked records, surrounding history, case descriptions, labels and reviewer judgements.
 
 **Exit criteria.** Each input can be replayed independently. Each expected result is supported by the visible fields. Reserve whole groups of related events for final verification before tuning.
 
@@ -83,7 +83,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Verify the contract.** Hold the event fixed and vary the room history and contents of linked records. The judge must receive identical evidence. Repeat by ID, name and text. An ambiguous author or event must prevent the judge from running. Use fixed results to check categories, method, evidence, gaps, contradictions, score and confidence. Distinguish a completed `indeterminate` result from a failed attempt with an error.
 
-**Evaluate behaviour.** Run the [matched cases and controls](../evals/README.md#recognition-cases) with actual assessments. Compare errors by event type and in each direction. Report indeterminate results, failures and missing confidence separately. Compare error rates at similar scores across confidence levels.
+**Evaluate behaviour.** Run the [matched cases and controls](../evals/README.md#recognition-cases) with actual assessments. Compare errors in each direction by supplied type, including a group with no type. Keep open cases out of accuracy figures. Report indeterminate results, failures and missing confidence separately. Compare error rates at similar scores across confidence levels.
 
 **Exit criteria.** Pass the [recognition contract checks](../evals/README.md#recognition-contract-checks) and review the observed judgements against the visible evidence before beginning social interpretation. The design sets numerical limits for omissions in readings. It sets no separate accuracy threshold for standalone recognition.
 
@@ -109,7 +109,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Exit criteria.** Reject room cycles and keep roles local to each room. Deleting a profile preserves author IDs. Deleting a populated room requires explicit history deletion and preserves its children. Import a deletion before its original and edit. Once all three arrive, both texts and the deletion remain linked and retrievable.
 
-**Evaluate.** Import timestamp ties in reverse order. Page through “since last spoke” while another message and an earlier import arrive. Return the original matches exactly once. A fresh search sees matching new arrivals. Distinguish missing links from originals outside the window. Exercise selectors in search bounds, excerpt endpoints and last-speaker windows. Rename an author between pages and verify the cursor retains the original selection.
+**Evaluate.** Import timestamp ties in reverse order. Check that source time takes precedence over registration time. Repeat with caller registration alone and with an undated batch. Check time filters and duration windows at each boundary. An untyped event still occupies a window position. A type filter skips it and it cannot reset “since last spoke”. Page through “since last spoke” while another message and an earlier import arrive. Return the original matches exactly once. A fresh search sees matching new arrivals. Distinguish missing links from originals outside the window. Exercise selectors in search bounds, excerpt endpoints and last-speaker windows. Rename an author between pages and verify the cursor retains the original selection.
 
 ### Assessment configuration and classification
 
@@ -129,7 +129,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Exit criteria.** Select `offer` and `question`. Keep `reply` as context. Return two audience assessments, combined target tone, excerpt tone and one summary. A two-event window cannot fit both targets. Preserve recognition and report `limit_exceeded` for affected parts.
 
-**Evaluate.** Mix a confidently recognised notice with a question. Keep it in the excerpt and exclude it from target tone. With two such notices, return omission reasons and records without interpreting either. Pause a reading during a late import and a new message. Only the new message increases the count. Room deletion or replacement makes the count unavailable.
+**Evaluate.** Mix a confidently recognised notice with a question. Keep it in the excerpt and exclude it from target tone. With two such notices, return omission reasons and records without interpreting either. With no later events, verify zero and the final target reference. Pause a reading during a late import and a new message. Only the new message increases the count. Room deletion or replacement makes the count unavailable.
 
 ## Empirical validation and integration
 

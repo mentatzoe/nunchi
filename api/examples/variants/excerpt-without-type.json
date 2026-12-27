@@ -1,0 +1,59 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 53,
+    "method": "fetch_excerpt",
+    "params": {
+      "anchor": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_11"
+      },
+      "window": 2
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 53,
+    "result": {
+      "window": 2,
+      "events": [
+        {
+          "room_id": "r_42",
+          "registered_at": "2026-12-02T09:00:00Z",
+          "event_id": "m_20",
+          "author_id": "p_17",
+          "order": 1,
+          "content": "Did it work?"
+        },
+        {
+          "room_id": "r_42",
+          "registered_at": "2026-12-02T09:00:00Z",
+          "event_id": "m_11",
+          "author_id": "p_9",
+          "order": 2,
+          "content": "👍",
+          "links": [
+            {
+              "relation": "reacts_to",
+              "target": {
+                "kind": "event",
+                "room_id": "r_42",
+                "event_id": "m_20"
+              }
+            }
+          ]
+        }
+      ],
+      "history_start": {
+        "kind": "event",
+        "room_id": "r_42",
+        "event_id": "m_20"
+      },
+      "outside": [],
+      "missing": [],
+      "errors": [],
+      "shortened": false
+    }
+  }
+}

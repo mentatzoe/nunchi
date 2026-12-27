@@ -252,20 +252,27 @@
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "Examples include message, reaction, join, departure, notice, status, edit and deletion. Preserve unfamiliar types."
+          "description": "Optional caller-supplied event type. Preserve unknown strings and absence. Never infer message from text or reaction from a link."
         },
         "timestamp": {
-          "$ref": "#/$defs/Timestamp"
+          "$ref": "#/$defs/Timestamp",
+          "description": "Event time supplied by the caller. Omit when the instant is unknown."
+        },
+        "registered_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
         },
         "order": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Caller sequence for events at the same time. Lower values come first."
         },
         "author_id": {
           "type": "string",
           "minLength": 1
         },
         "content": {
-          "type": "string"
+          "type": "string",
+          "description": "Supplied text, caption or reaction symbol. Preserve an empty string separately from an absent value."
         },
         "source": {
           "type": "string",
@@ -291,10 +298,9 @@
               "minLength": 1
             }
           },
-          "required": [
-            "kind"
-          ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "What prompted this event. Include only the supplied kind or initiating actor, or both."
         },
         "links": {
           "type": "array",
@@ -304,9 +310,7 @@
         }
       },
       "required": [
-        "event_id",
-        "type",
-        "timestamp"
+        "event_id"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -316,12 +320,14 @@
               "type": {
                 "const": "edit"
               }
-            }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
             "required": [
-              "links",
-              "content"
+              "links"
             ],
             "properties": {
               "links": {
@@ -342,7 +348,10 @@
               "type": {
                 "const": "deletion"
               }
-            }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
             "required": [
@@ -361,7 +370,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "Only event_id is required for an ordinary import. Explicit edits and deletions also identify the original through a link."
     },
     "Event": {
       "type": "object",
@@ -377,20 +387,27 @@
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "Examples include message, reaction, join, departure, notice, status, edit and deletion. Preserve unfamiliar types."
+          "description": "Optional caller-supplied event type. Preserve unknown strings and absence. Never infer message from text or reaction from a link."
         },
         "timestamp": {
-          "$ref": "#/$defs/Timestamp"
+          "$ref": "#/$defs/Timestamp",
+          "description": "Event time supplied by the caller. Omit when the instant is unknown."
+        },
+        "registered_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
         },
         "order": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Caller sequence for events at the same time. Lower values come first."
         },
         "author_id": {
           "type": "string",
           "minLength": 1
         },
         "content": {
-          "type": "string"
+          "type": "string",
+          "description": "Supplied text, caption or reaction symbol. Preserve an empty string separately from an absent value."
         },
         "source": {
           "type": "string",
@@ -416,10 +433,9 @@
               "minLength": 1
             }
           },
-          "required": [
-            "kind"
-          ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "What prompted this event. Include only the supplied kind or initiating actor, or both."
         },
         "links": {
           "type": "array",
@@ -430,9 +446,7 @@
       },
       "required": [
         "room_id",
-        "event_id",
-        "type",
-        "timestamp"
+        "event_id"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -442,12 +456,14 @@
               "type": {
                 "const": "edit"
               }
-            }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
             "required": [
-              "links",
-              "content"
+              "links"
             ],
             "properties": {
               "links": {
@@ -468,7 +484,10 @@
               "type": {
                 "const": "deletion"
               }
-            }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
             "required": [
@@ -487,7 +506,20 @@
             }
           }
         }
-      ]
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "timestamp"
+          ]
+        },
+        {
+          "required": [
+            "registered_at"
+          ]
+        }
+      ],
+      "description": "A stored event has a room, an ID and at least one time. Return the type only when supplied."
     },
     "RecordingStatus": {
       "oneOf": [

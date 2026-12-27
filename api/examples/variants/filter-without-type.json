@@ -1,0 +1,18 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 54,
+    "method": "search_events",
+    "params": {
+      "room_id": "r_42",
+      "type": "reaction"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 54,
+    "result": {
+      "events": []
+    }
+  }
+}

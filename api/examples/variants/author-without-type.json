@@ -1,0 +1,38 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 56,
+    "method": "search_events",
+    "params": {
+      "room_id": "r_42",
+      "author_id": "p_9",
+      "text": "👍"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 56,
+    "result": {
+      "events": [
+        {
+          "room_id": "r_42",
+          "registered_at": "2026-12-02T09:00:00Z",
+          "event_id": "m_11",
+          "author_id": "p_9",
+          "order": 2,
+          "content": "👍",
+          "links": [
+            {
+              "relation": "reacts_to",
+              "target": {
+                "kind": "event",
+                "room_id": "r_42",
+                "event_id": "m_20"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

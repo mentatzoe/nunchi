@@ -234,7 +234,12 @@
         }
       },
       "newer_events": {
-        "count": 0
+        "count": 0,
+        "latest": {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
       }
     }
   }

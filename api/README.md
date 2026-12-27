@@ -1,8 +1,8 @@
 # Nunchi API
 
-The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. Six [other design choices](#decisions-for-review) remain in review.
+The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [decisions for review](#decisions-for-review).
 
-[Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -59,6 +59,48 @@ The first example for each record operation uses Discord’s Games Night server 
 | [`set_judge_settings`](../docs/Nunchi-Design.md#set_judge_settings) | [Request](requests/set_judge_settings.schema.json) · [Response](responses/set_judge_settings.schema.json) | [Room ID](examples/variants/settings-by-id.json) · [Trivia](examples/set_judge_settings.json) |
 | [`fetch_settings`](../docs/Nunchi-Design.md#fetch_settings) | [Request](requests/fetch_settings.schema.json) · [Response](responses/fetch_settings.schema.json) | [Room and participant](examples/variants/settings-by-name.json) · [Trivia](examples/fetch_settings.json) |
 
+## Capability contracts
+
+The caller supplies the evidence available to it. Nunchi preserves the records and assesses the social exchange. A caller can request records, recognition or classification independently. The application decides whether anyone should act.
+
+| Capability | What callers can rely on |
+| --- | --- |
+| Recognise conversation | [Assess one event](examples/recognise.json) using only its supplied evidence. An [indeterminate result](examples/variants/trigger-missing.json) is a completed judgement. A [failed assessment](examples/variants/recognition-failed.json) carries an error. |
+| Provide social readings | A [reading](examples/variants/reading-by-name.json) identifies the room, participant, targets, common excerpt and records used. It reports recognition, likely audience, tone of targets and excerpt by default, and a summary with uncertainty. [Partial results](examples/variants/partial-reading.json) retain available evidence and explain gaps. [Classify](examples/classify.json) also works independently. |
+| Configure judges | [Set](examples/set_judge_settings.json) and [inspect](examples/fetch_settings.json) each judge’s settings globally, by room, by participant or by both. Select [dimensions](examples/variants/custom-dimension.json), prompts, model, options, input size and time limits. Queue and execution timeouts identify the phase. |
+| Manage rooms | [Store a room](examples/variants/named-room.json) by ID. Update supplied details, norms and parent independently. [Clearing metadata](examples/variants/room-clear.json) preserves history. |
+| Manage participants | [Shared names and accounts](examples/variants/named-participant.json) belong to the profile. Roles belong to individual rooms. [Removing one membership](examples/variants/remove-membership.json) leaves the other memberships intact. |
+| Manage events | [Import events](examples/variants/import-without-type.json) once per room and event ID. Preserve available evidence, sequence at tied times and unresolved links. Each [edit](examples/record_edit.json) or [deletion](examples/record_deletion.json) adds a linked event and retains earlier content. |
+| Fetch records | [Fetch](examples/fetch.json) returns related references. List [rooms](examples/list_rooms.json) and [participants](examples/list_participants.json), [follow links](examples/fetch_related_events.json), [page through a fixed search](examples/variants/next-page.json) or select a [window](examples/fetch_excerpt.json). Every event counts. Distinguish [empty results](examples/variants/search-empty.json) from failed lookups. |
+
+**Assessment rules.** Judges read records without changing them. Score measures support for a category. Confidence measures certainty. Report each independently, with `null` for an unavailable estimate. Only a supported non-conversational judgement meeting the minimum confidence can exclude a target from interpretation. Keep it available as context. Missing confidence, an indeterminate result or a failed judge leaves the target eligible. Report each omission and each failed part separately.
+
+**Interfaces and storage.** The API, CLI and [tool definitions](examples/tool_definitions.json) share operation arguments, effects, statuses, errors and references. Applications host tools and manage connections, agent runtimes and message delivery. Instances using the same [store](examples/configure.json) share committed records and settings. Serialise writes, compare competing imports with the first committed event and preserve data across supported upgrades. Document changes in behaviour and interfaces. Send each credential only to its authorised endpoint. Exclude secrets from records, results and logs.
+
+## Event evidence
+
+Supply the room ID once per batch and an `event_id` per item. Supply only observed details. Omit an unknown `type`. A caller can record “Did it work?” without first deciding whether it was a message, a status or a preview.
+
+**Example.** A transcript shows “Did it work?” followed by 👍. It links the symbol to the question but gives neither event a type or a time. The [import](examples/variants/import-without-type.json) uses `content` for the symbol and `reacts_to` for the link. A `trigger` describes what prompted an event, such as a lookup request. Supply its kind, initiating actor or both when known.
+
+| Call | Result |
+| --- | --- |
+| [Fetch the symbol](examples/variants/fetch-without-type.json) or [read the excerpt](examples/variants/excerpt-without-type.json) | Preserve the link, symbol and order. Both events still lack `type` and `timestamp`. |
+| [Search by author and text](examples/variants/author-without-type.json) or [filter by reaction type](examples/variants/filter-without-type.json) | The first search finds 👍. The second finds nothing. Only an explicit `message` sets the “since last spoke” boundary. |
+| [Recognise the symbol](examples/variants/recognise-without-type.json) | The judge can use the supplied link without fetching its target. Its judgement leaves the stored fields unchanged. |
+| [Replay the import](examples/variants/replay-without-type.json) | An identical event returns `already_present`. Adding a type on replay changes the evidence and returns `id_conflict`. |
+| [Record an edit with unknown text](examples/variants/edit-unknown-content.json) | Edits and deletions identify the original even if it has yet to arrive. Missing text and an explicitly empty string remain distinct. |
+
+**Time and order (proposed).** Use `timestamp` for the event time and `registered_at` for the time the caller recorded it. Preserve both when supplied. This rule applies to imports, edits and deletions.
+
+| Available evidence | Time used for room order, time filters and duration windows |
+| --- | --- |
+| Known event time | `timestamp`. A late import takes its historical position. |
+| Only the caller’s registration time | `registered_at`. Leave `timestamp` absent. |
+| Sequence only | Use one registration time for new undated events in the batch. Supply their sequence as `order`. Replaying the batch preserves the original registration times. |
+
+Use instants with an explicit offset. A clock display alone cannot establish a date or time zone. At equal instants, compare integer `order` first, missing orders last, then event IDs in binary UTF-8 order. Registration time cannot establish historical gaps or where an undated event fell between dated ones. For a sequence-only import, use event boundaries or counts to retrieve the exchange.
+
 ## Validating the contracts
 
 Run the [contract suite](checks/test_contracts.py) from the repository root. In a Python virtual environment, install the test dependencies once. Run the second command after changes to the API or its examples.
@@ -68,7 +110,7 @@ python -m pip install -r api/checks/requirements.txt
 python -m unittest discover -s api/checks -v
 ```
 
-The checks load the local schemas and match requests to replies by ID. They cover valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
+The checks load the local schemas and match requests to replies by ID. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
 
 To rebuild the offline review from this checkout, run `python api/review/render.py`. It writes `Nunchi-API-review.html` under `build/`. The first example link in each operation row above determines which exchange appears expanded. To check an existing copy, run `python api/checks/test_review.py path/to/Nunchi-API-review.html`.
 
@@ -178,6 +220,7 @@ The examples use the recommendations below. These choices remain open until appr
 
 | Choice | Recommended contract | Implication for callers |
 | --- | --- | --- |
+| [Time when the event instant is unknown](examples/variants/excerpt-without-type.json) | Preserve caller registration time. If neither time is supplied, assign a shared registration time to new undated events in a batch. | A live caller can omit the time. An undated import sorts by registration and supplied order. Time filters cannot recover historical dates. |
 | [Event content](types/records.schema.json) | Allow optional text in `content`. Preserve unrecognised event types, sources, relations and triggers. | Messages and captions retain their text. If callers need structured content preserved intact, the field must accept structured JSON before release. |
 | [Missing profile](examples/variants/missing-profile.json) | Allow a participant ID without a registered profile, including as the viewpoint. Report the missing reference. | An application can read a conversation before importing its directory. It cannot rely on missing names or roles. Requiring registration would reject the entire call. |
 | [Clearing fields](examples/variants/room-clear.json) | Omission preserves a field. Use explicit field paths to clear it and a separate list to remove memberships. | Clients can store JSON null in metadata and remove one nested key without replacing sibling values. |
@@ -189,7 +232,7 @@ The examples use the recommendations below. These choices remain open until appr
 
 - IDs are non-empty, case-sensitive strings supplied by the caller. Copy a typed reference into [fetch](examples/fetch.json). An event key includes its room. A membership in `records_used` identifies a participant and a room. Retrieve it through the profile or room member list.
 - [Room and participant updates](../docs/Nunchi-Design.md#edits-deletions-and-replay) merge the supplied fields. Metadata merges by field path. A supplied list replaces that field, except that memberships are patched by room. `clear: [["metadata", "topic"]]` removes only the nested topic. Path segments are literal keys. Reject protected keys, conflicting set and clear paths, repeated membership edits or simultaneous edits and removals for the same room with `invalid_input`. A missing kind stays unknown.
-- [Write events](examples/record_events.json) in one named room. An item may repeat its room ID for replay. A mismatch fails that item. Timestamps have explicit offsets and up to six fractional digits. Compare instants, then supplied integer order before missing order, then event ID in binary UTF-8 order. Compare ordered lists as given. Missing event lists mean empty lists.
+- [Write events](examples/record_events.json) in one named room. An item may repeat its room ID for replay. A mismatch fails that item. Timestamps have explicit offsets and up to six fractional digits. Apply the [event ordering rules](#event-evidence). Compare ordered lists as given. Missing event lists mean empty lists.
 - An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. The original text survives either change.
 - The default [tool list](examples/tool_definitions.json) contains `fetch`, `list_rooms`, `list_participants`, `search_events`, `fetch_related_events`, `fetch_excerpt`, `fetch_settings`, `recognise`, `request_reading` and `classify`. An explicit list replaces it. The caller controls registration.
 
@@ -203,7 +246,7 @@ The examples use the recommendations below. These choices remain open until appr
 | `{"rule":"duration","duration_ms":60000}` | Up to one minute from the anchor, including the far boundary. |
 | `{"rule":"through","endpoint":{"room_id":"Trivia","timestamp":"2026-12-01T18:00:00Z"}}` | Through the inclusive time or event boundary in the same room. |
 | `{"rule":"all"}` | All recorded events in the chosen direction. |
-| `{"rule":"since_last_spoke","participant_id":"Codex"}` | Backwards only. Start after Codex’s last message before the anchor, or at history start if absent. |
+| `{"rule":"since_last_spoke","participant_id":"Codex"}` | Backwards only. Start after Codex’s last explicitly typed `message` before the anchor, or at history start if absent. |
 
 An object rule can also set a positive event `limit`. Apply it outwards from the anchor. Backwards includes the anchor. Forwards starts strictly after it. Return chronological events. Readings and direct classifications always look backwards from the last target. Reject an incompatible direction or endpoint with `invalid_input`.
 
@@ -211,7 +254,7 @@ An [excerpt](examples/fetch_excerpt.json) reports the first recorded event indep
 
 ## Assessments and settings
 
-[Recognise](examples/recognise.json) one event in isolation. `settings_for` selects overrides. The judge receives no profile or resolved links. The recognition categories are `conversational`, `non_conversational` and `indeterminate`. Score measures support for the category. Confidence measures certainty. Both range from zero to one. Null means unavailable.
+[Recognise](examples/recognise.json) one event in isolation. `settings_for` selects overrides. Exclude profiles, resolved links and locally assigned registration times from recognition evidence. The recognition categories are `conversational`, `non_conversational` and `indeterminate`. Score measures support for the category. Confidence measures certainty. Both range from zero to one. Null means unavailable.
 
 [Classify](examples/classify.json) assesses all targets together, including notices. A [reading](examples/request_reading.json) recognises each target separately. Deduplicate targets and put them in room order. Omit from interpretation only a supported non-conversational target whose confidence reaches the minimum. Identify each omission and preserve the event as context. `interpreted_events` identifies the eligible targets even when a requested judge subsequently fails. It and `omissions` partition the targets.
 
@@ -220,7 +263,7 @@ An [excerpt](examples/fetch_excerpt.json) reports the first recorded event indep
 | `recognition`, `addressees` | One keyed result per target. Addressees can be participants, the room or an unknown audience with alternatives. |
 | `classifications` | One entry per selected dimension for all eligible targets together. Tone in a reading also gets an excerpt entry. The enclosing participant applies to every classification. |
 | `summary` | The social meaning of the exchange for the named participant, including uncertainty. |
-| `newer_events` | Count events after the last target in room order. Include the latest later event when positive. Return an error alone if the count is unavailable. |
+| `newer_events` | Count events after the last target in room order. Always return the room’s latest event reference on success. At zero it is the final target. Return an error alone if the count is unavailable. |
 
 Omitting `parts` requests all three interpretation parts. Explicit dimensions replace the defaults. Return the configured categories for each dimension. Unknown dimensions, empty target lists and mixed rooms are domain errors. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
 

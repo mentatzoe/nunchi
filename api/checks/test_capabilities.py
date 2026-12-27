@@ -1,0 +1,119 @@
+"""Caller-visible rules from the business capability model, checked without a runtime."""
+
+import re
+
+from contracts import API, ROOT, ContractCase, example, variant
+
+ITEM = "requests/record_events#/$defs/event"
+STORED = "types/records#/$defs/Event"
+EVENT = {"kind": "event", "room_id": "r", "event_id": "e"}
+WHEN = "2026-12-01T18:00:00Z"
+SEEN = "2026-12-02T09:00:00Z"
+
+
+class Capabilities(ContractCase):
+    def test_contract_index_covers_the_model(self):
+        model = (ROOT / "docs/Nunchi-Capability-Model.md").read_text(encoding="utf-8")
+        guide = (API / "README.md").read_text(encoding="utf-8")
+        section = guide.split("## Capability contracts\n")[1].split("\n## ")[0]
+        capabilities = re.findall(r"^### (.+)$", model, re.M)
+        rows = re.findall(r"^\| (.+?) \| (.+) \|$", section, re.M)[2:]
+        self.assertTrue(capabilities)
+        self.assertCountEqual(capabilities, [name for name, _ in rows])
+        for _, detail in rows:
+            self.assertIn("(examples/", detail)
+
+    def test_record_ids_do_not_require_profiles_or_judgements(self):
+        self.params("set_room", {"room_id": "r"})
+        self.params("set_participant", {"participant_id": "p"})
+        self.params("set_participant", {"participant_id": "p", "memberships": [{"room_id": "r"}]})
+        self.params("record_events", {"room_id": "r", "events": [{"event_id": "e"}]})
+        self.params("record_events", {"events": [{"event_id": "e"}]}, False)
+        for supplied in [{}, {"content": "Did it work?"}, {"content": ""}, {"author_id": "p"},
+                         {"trigger": {"actor_id": "p"}}, {"trigger": {"kind": "lookup_requested"}},
+                         {"source": "preview"}, {"type": "custom"}, {"mentions": ["p"]},
+                         {"links": [{"relation": "reacts_to", "target": EVENT}]}]:
+            with self.subTest(supplied=supplied):
+                event = dict(event_id="other", **supplied)
+                self.check(ITEM, event)
+                self.check(STORED, dict(event, room_id="r", registered_at=SEEN))
+        for bad in [{}, {"event_id": ""}, {"event_id": "e", "type": ""},
+                    {"event_id": "e", "type": None}, {"event_id": "e", "trigger": {}},
+                    {"event_id": "e", "content": None}]:
+            self.check(ITEM, bad, False)
+
+    def test_revision_link_is_required_even_when_text_is_unknown(self):
+        for kind, relation in [("edit", "edits"), ("deletion", "deletes")]:
+            args = {"event_id": "new", "original": EVENT}
+            self.params("record_" + kind, args)
+            self.params("record_" + kind, {"event_id": "new"}, False)
+            event = {"event_id": "new", "type": kind}
+            for schema, base in [(ITEM, event), (STORED, dict(event, room_id="r", registered_at=SEEN))]:
+                self.check(schema, base, False)
+                self.check(schema, dict(base, links=[dict(relation="quotes", target=EVENT)]), False)
+                self.check(schema, dict(base, links=[dict(relation=relation, target=EVENT)]))
+
+    def test_time_provenance_on_import_fetch_and_ambiguity(self):
+        for times in [{}, {"timestamp": WHEN}, {"registered_at": SEEN},
+                      {"timestamp": WHEN, "registered_at": SEEN}, {"registered_at": "15:53"}]:
+            with self.subTest(times=times):
+                valid = times.get("registered_at") != "15:53"
+                self.check(ITEM, dict(event_id="e", **times), valid)
+                for method in ("record_edit", "record_deletion"):
+                    self.params(method, dict(event_id="new", original=EVENT, **times), valid)
+                self.check(STORED, dict(room_id="r", event_id="e", **times), valid and bool(times))
+                self.check("types/rpc#/$defs/EventCandidate", dict(reference=EVENT, **times),
+                           valid and bool(times))
+
+    def test_undated_example_is_consistent_across_calls(self):
+        def result(name):
+            return variant(name + "-without-type")["response"]["result"]
+
+        original = variant("import-without-type")["request"]["params"]
+        self.assertEqual(variant("replay-without-type")["request"]["params"], original)
+        self.assertEqual([x["status"] for x in result("replay")], ["already_present"] * 2)
+        events = original["events"]
+        self.assertEqual([e["order"] for e in events], [1, 2])
+        for event in events:
+            self.assertFalse({"type", "timestamp", "registered_at"} & event.keys())
+        stored = [dict(e, room_id=original["room_id"], registered_at=SEEN) for e in events]
+        self.assertEqual(result("excerpt")["events"], stored)
+        self.assertEqual(result("fetch")["record"], stored[-1])
+        self.assertEqual(result("recognise")["event"], result("fetch")["reference"])
+        self.assertEqual(result("author")["events"], stored[-1:])
+        self.assertEqual(result("filter")["events"], [])
+
+    def test_untyped_records_in_all_event_responses(self):
+        for method in ("fetch", "fetch_excerpt", "search_events", "fetch_related_events",
+                       "classify", "request_reading"):
+            with self.subTest(method=method):
+                response = example(method)["response"]
+                result = response["result"]
+                records = ([result["record"]] if method == "fetch"
+                           else result.get("excerpt", result)["events"])
+                self.assertTrue(records)
+                for record in records:
+                    record.pop("type", None)
+                    record.pop("timestamp", None)
+                    record["registered_at"] = SEEN
+                self.check("responses/" + method, response)
+
+    def test_zero_count_still_returns_room_latest(self):
+        schema = "types/assessments#/$defs/NewerEvents"
+        failure = variant("room-replaced")["response"]["result"]["newer_events"]
+        self.check(schema, failure)
+        for count in (0, 1):
+            self.check(schema, dict(count=count, latest=EVENT))
+            self.check(schema, dict(count=count), False)
+            self.check(schema, dict(failure, count=count, latest=EVENT), False)
+        self.check(schema, dict(count=-1, latest=EVENT), False)
+
+    def test_each_judge_accepts_partial_overrides_at_each_scope(self):
+        for scope in ({}, {"participant_id": "p"}, {"room_id": "r"},
+                      {"room_id": "r", "participant_id": "p"}):
+            for judge in ("recognition", "addressees", "summary", "classifications"):
+                limits = {"execution_timeout_ms": 750, "queue_timeout_ms": 100,
+                          "input_limit_bytes": 4096}
+                values = ({"tone": {"targets": limits, "excerpt": {"queue_timeout_ms": 200}}}
+                          if judge == "classifications" else limits)
+                self.params("set_judge_settings", {"scope": scope, "set": {judge: values}})

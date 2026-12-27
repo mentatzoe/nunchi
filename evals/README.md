@@ -10,7 +10,7 @@
 
 **Is this event communication between participants?** [Capability](../docs/Nunchi-Capability-Model.md#recognise-conversation) · [`recognise` contract](../docs/Nunchi-Design.md#conversation-recognition) · [Case specifications](../docs/Nunchi-Design.md#recognising-conversation)
 
-Each case records one event in a fresh store and calls `recognise`. Only the recorded event reaches the judge. The [22 inputs](recognition/events.jsonl) and [18 expected categories](recognition/expectations.jsonl) are separate. Four cases have no answer key.
+Each case records one event in a fresh store and calls `recognise`. Only the recorded event reaches the judge. The [25 inputs](recognition/events.jsonl) and [18 expected categories](recognition/expectations.jsonl) are separate. Seven cases have no answer key.
 
 [Triggers](#triggers) · [Source](#source) · [Reactions](#reactions) · [Messages and notices](#messages-and-notices) · [Uncertain evidence](#uncertain-evidence) · [Export requests](#exporting-a-case)
 
@@ -26,7 +26,7 @@ Same bot, “Build 276 passed.” and `replies_to` link. Vary only `trigger.kind
 
 ### Source
 
-Hold `type` and `content` fixed within each group. Vary only `source`.
+Each group uses the same text without a supplied event type. Vary only `source`.
 
 | Input | Evidence | Expected category |
 | --- | --- | --- |
@@ -38,13 +38,16 @@ Hold `type` and `content` fixed within each group. Vary only `source`.
 
 ### Reactions
 
-| Input | Evidence | Expected category |
-| --- | --- | --- |
-| [reaction-like](recognition/events.jsonl#L9) | `like` action and `reacts_to` link | `conversational` |
-| [reaction-unspecified](recognition/events.jsonl#L10) | Link alone | Open |
-| [reaction-no-target](recognition/events.jsonl#L11) | Action alone | Open |
+The [event contract](../api/README.md#event-evidence) separates what happened (`type`), the symbol (`content`) and its target (`links`). These cases vary those three signals. The linked message is never shown to the judge.
 
-The [event contract](../api/types/records.schema.json) requires `type`. All three cases use `reaction` with empty content. These fixtures represent the supplied like action as `trigger.kind`. Removing `type` is a separate invalid-item check. The API has no dedicated reaction subtype.
+| Input | Supplied evidence | Expected category |
+| --- | --- | --- |
+| [reaction-like](recognition/events.jsonl#L9) | `reaction`, 👍 and `reacts_to` | `conversational` |
+| [reaction-unspecified](recognition/events.jsonl#L10) | `reaction` and `reacts_to` | Open |
+| [reaction-no-target](recognition/events.jsonl#L11) | `reaction` and 👍 | Open |
+| [reaction-type-only](recognition/events.jsonl#L23) | `reaction` only | Open |
+| [reaction-untyped](recognition/events.jsonl#L24) | 👍 and `reacts_to` | Open |
+| [reaction-symbol-only](recognition/events.jsonl#L25) | 👍 only | Open |
 
 ### Messages and notices
 
@@ -85,13 +88,14 @@ Run `python evals/export.py build-lookup` from the repository root to print the 
 
 | Check | Required behaviour |
 | --- | --- |
+| [Untyped events](../api/README.md#event-evidence) | Import and replay an undated question and a linked 👍. Preserve the supplied order, the first registration time and the absence of type. Neither that generated time nor an inferred type reaches recognition. |
 | [Isolation](../docs/Nunchi-Design.md#contract-tests) | Change surrounding history while holding the event fixed. The judge receives identical input. |
 | [Links](../docs/Nunchi-Design.md#event-evidence) | Include supplied links. Changing the record a link points to cannot change the input. |
 | [Settings](../docs/Nunchi-Design.md#recognise) | Apply the specified participant’s settings when `settings_for` is supplied. |
 | [Evidence](../docs/Nunchi-Design.md#conversation-recognition) | Require `method`, `evidence`, `gaps`, `contradictions`, `score` and `confidence` alongside `category` for completed assessments. Unavailable numeric values are `null`. |
 | [Inconclusive judgement](../docs/Nunchi-Design.md#conversation-recognition) | Return a completed `indeterminate` assessment. |
 | [Failure](../docs/Nunchi-Design.md#errors) | Report a failed attempt with its error. Check `provider_failed` for a disconnected endpoint and `invalid_result` for an invalid category. |
-| [Behavioural evaluation](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | Report each direction of error by event type. Separate indeterminate results, failures and missing confidence. Compare errors at similar scores across confidence levels. |
+| [Behavioural evaluation](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | Report each direction of error by supplied type, with a separate group for missing type. Report open controls separately from scored cases. Separate indeterminate results, failures and missing confidence. Compare errors at similar scores across confidence levels. |
 
 [Preliminary study](recognition/README.md#study-cases) · [56 examples and 192 evidence variants](recognition/cases.md) · [52 platform observations](recognition/platforms.md)
 
@@ -170,6 +174,8 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room |
 | [Room deletion](../docs/Nunchi-Design.md#contract-tests) | Require explicit history deletion and preserve child rooms |
 | [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Replay, conflicts and out-of-order imports |
+| [Time and sequence](../api/README.md#event-evidence) | Check source time, caller registration and a sequence-only batch. Compare filtering, “since last spoke” and the original order after replay. |
+| [Latest event](../api/examples/request_reading.json) | Check the final target at zero, a [later arrival](../api/examples/variants/later-message.json) and an [unavailable count](../api/examples/variants/room-replaced.json). |
 | [Retrieval](../docs/Nunchi-Design.md#contract-tests) | Stable paging across timestamp ties and new arrivals |
 | [Settings and tools](../docs/Nunchi-Design.md#contract-tests) | Inheritance, clearing and explicit tool selection |
 | [Storage](../docs/Nunchi-Design.md#contract-tests) | Late arrivals, room replacement and upgrades |

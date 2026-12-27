@@ -574,17 +574,33 @@
           "minLength": 1
         },
         "timestamp": {
-          "$ref": "../types/records.schema.json#/$defs/Timestamp"
+          "$ref": "../types/records.schema.json#/$defs/Timestamp",
+          "description": "Event time supplied by the caller. Omit when the instant is unknown."
+        },
+        "registered_at": {
+          "$ref": "../types/records.schema.json#/$defs/Timestamp",
+          "description": "Registration time. Used for ordering when timestamp is absent. If both are absent on input, the first successful registration supplies this time."
         },
         "preview": {
           "type": "string"
         }
       },
       "required": [
-        "reference",
-        "timestamp"
+        "reference"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "timestamp"
+          ]
+        },
+        {
+          "required": [
+            "registered_at"
+          ]
+        }
+      ]
     },
     "Candidates": {
       "oneOf": [

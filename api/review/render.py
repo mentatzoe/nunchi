@@ -214,7 +214,8 @@ def documentation(title):
 
 def navigation(groups):
     sections = {
-        "Review": [("top", "Compare the calls"), ("identification", "Identifying records"),
+        "Review": [("top", "Compare the calls"), ("capabilities", "Capability contracts"),
+                   ("evidence", "Event evidence"), ("identification", "Identifying records"),
                    ("ambiguity", "Ambiguity and retries"), ("decisions", "Decisions for review")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
         "Reference": [("protocol", "Batch and cancellation"), ("definitions", "Shared schemas")],
@@ -268,7 +269,8 @@ def introduction():
         <a href="#classify"><code>classify</code><span>What is the message’s tone?</span>
         <b>{escape(tone)}</b></a>
       </div>
-      <p class="fine">Illustrative assessments. <a href="#identification">Lookup options</a> ·
+      <p class="fine">Illustrative assessments. <a href="#capabilities">Capabilities</a> ·
+      <a href="#evidence">Event evidence</a> · <a href="#identification">Lookup options</a> ·
       <a href="#ambiguity">Ambiguity and retries</a> ·
       <a href="#examples-variants-reading-by-id">The same reading by ID</a></p>
     </section>"""
@@ -300,6 +302,10 @@ def render():
         body.extend(operation(m, variants[m]) for m in methods)
         if title == reading:
             body.append(
+                '<section id="capabilities"><h2>Capability contracts</h2>'
+                + documentation("Capability contracts") + '</section>'
+                '<section id="evidence"><h2>Event evidence</h2>'
+                + documentation("Event evidence") + '</section>'
                 '<section id="identification"><h2>Identifying records</h2>'
                 '<p><a href="#request_reading">Full reading by name</a> · '
                 '<a href="#examples-variants-reading-by-id">Same reading by ID</a> · '
