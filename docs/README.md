@@ -1,6 +1,6 @@
 # Nunchi
 
-[Browse test cases and scenes](../evals/README.md)
+[Recognition cases](../evals/README.md#recognition-cases) · [Verification checks](../evals/README.md#verification-checks) · [Original scenes](../evals/scenes/README.md)
 
 Nunchi provides social readings of shared conversations. The calling application supplies events and decides how to use the results.
 
@@ -15,4 +15,4 @@ Integrations with caller applications are **out of scope**. These include MCP br
 | [Implementation plan](Nunchi-Plan.md) | Dependencies, tasks and evaluation sequence |
 | [Changelog](Nunchi-Changelog.md) | Capability model revisions |
 
-The agreed documents describe the intended product. Use the repository README for the implementation status. The [conversation scenes](../evals/scenes/) and [recognition study](../evals/recognition/) support evaluation. Treat history before the empty commit as recovery material only.
+The [recognition study](../evals/recognition/README.md) provides background for selecting cases. The [original scenes](../evals/scenes/README.md) are for later social evaluations. Treat history before the empty commit as recovery material only.

@@ -1,30 +1,31 @@
 # Nunchi implementation plan
 
-**Agreed.** The first usable version lets an application record a conversation and request a social reading for one participant. The application decides how to act on it.
+The first behavioural milestone is verifying whether a single event is communication between participants. Once recognition is verified, the library can build on it to provide a social reading for one participant. The application decides how to act on it.
 
 Nunchi provides the JSON-RPC API, CLI and tool definitions. Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
 
 ## Delivery milestones
 
-Core API development and dataset preparation can proceed in parallel. Room management can start as soon as the core API persists events.
+Core API development and preparation of isolated recognition events can proceed in parallel. Room management can start as soon as the core API persists events.
 
 | Milestone | Stages | Outcome |
 | --- | --- | --- |
-| [Foundation](#foundation) | Repository preparation, core API and evaluation infrastructure | Persistent conversation records and reproducible evaluation inputs. |
-| [Functional implementation](#functional-implementation) | Single-target readings, room management, classification and multi-target readings | All seven capabilities are available through JSON-RPC. |
+| [Foundation](#foundation) | Repository preparation, core API and recognition dataset | Persistent conversation records and reproducible evaluation inputs. |
+| [Functional implementation](#functional-implementation) | Standalone recognition, single-target readings, room management, classification and multi-target readings | All seven capabilities are available through JSON-RPC. |
 | [Empirical validation and integration](#empirical-validation-and-integration) | Assessment evaluation, default selection, CLI and tool integration | Documented defaults supported by measurements and consistent behaviour across all interfaces. |
 | [Release qualification](#release-qualification) | Installation, reliability and independent verification | An installable package with verified behaviour and documented platform support. |
 
 ## Implementation stages
 
-Begin interface testing with the first operation and behavioural evaluation with the first single-target reading. Each stage lists the dependencies for its completion.
+Test the interface from the first operation. Evaluate `recognise` independently before preparing social cases or implementing interpretation.
 
 | Stage | Scope | Exit criteria |
 | --- | --- | --- |
 | [Repository and environment preparation](#repository-and-environment-preparation) | Repository reset, clean workspace and approved materials. | The reset commit has an empty tree and the expected parent. The build environment is independent of prior tooling. |
 | [Core API and event persistence](#core-api-and-event-persistence) | Python package, JSON-RPC, operation registry and SQLite storage. | Records survive a restart. Replay, conflicts and invalid requests produce the specified results. |
-| [Evaluation infrastructure and datasets](#evaluation-infrastructure-and-datasets) | Fixture loader, recognition cases and social interpretation scenes. | Replays exclude future events and expected answers. Development and held-out cases are separate. |
-| [Single-target recognition and social interpretation](#single-target-recognition-and-social-interpretation) | Isolated recognition, model integration and a reading with addressees, tone and summary. | The reading includes the required evidence. Independent results survive a failure. Initial behavioural results are recorded. |
+| [Recognition dataset](#recognition-dataset) | Single events and matched variants from the design. | Inputs contain only available event evidence. Related variants stay together when reserving events. |
+| [Standalone conversation recognition](#standalone-conversation-recognition) | `recognise`, including uncertainty and failure. | Contract checks pass. Labelled cases and inconclusive evidence have been evaluated separately. |
+| [Single-target social interpretation](#single-target-social-interpretation) | `request_reading`, omission rules, addressees, tone and summary. | The reading preserves evidence and independent results. Changes to the excerpt leave recognition input unchanged. |
 | [Room management and historical retrieval](#room-management-and-historical-retrieval) | Room hierarchy, membership, event links, search and excerpts. | Room changes preserve the required history. Ordering and pagination remain stable during imports. |
 | [Assessment configuration and classification](#assessment-configuration-and-classification) | Scoped settings, custom dimensions and standalone classification. | Overrides persist and clear correctly. Each dimension works independently in classification and in a reading. |
 | [Multi-target social interpretation](#multi-target-social-interpretation) | Target selection, shared evidence, input limits and concurrent updates. | Each target is recognised separately. Interpretation uses one snapshot and reports omissions and limits. |
@@ -56,25 +57,41 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 **Evaluate.** Replay an event unchanged, then with different content. Expect `already_present` and `id_conflict`. Put a malformed event between valid ones. Only that item fails. A malformed request envelope writes nothing.
 
-### Evaluation infrastructure and datasets
+### Recognition dataset
 
 **Depends on** repository and environment preparation.
 
-**Prepare.** Build a test fixture loader. Label isolated events as conversation, notice or ambiguous. Rebuild the approved [conversation scenes](../evals/scenes/) from transcripts, participant data and event IDs using the current contracts. Keep the short Trivia example separate from scene 25.
+**Prepare.** Use the [recognition cases](../evals/README.md#recognition-cases) to build a separate set of recorded events. Vary one signal at a time. Label each variant from what it actually discloses. Keep ambiguous cases separate from clear conversation and clear notices. The [preliminary study](../evals/recognition/README.md) guides case selection.
 
-**Exit criteria.** Each case identifies its targets, available evidence and question. Mark known answers separately from open surveys. Reserve whole scenes and related event pairs for final verification before tuning.
+**Evaluate.** Inspect the event passed to the judge. It includes supplied source, trigger and link fields. Exclude linked records, surrounding history, case descriptions, labels and reviewer judgements.
 
-**Evaluate.** Replay cases through the fixture loader and inspect the inputs. Exclude future messages, expected answers and old reading packages. Recognition sees one event. Only interpretation sees the excerpt.
+**Exit criteria.** Each input can be replayed independently. Each expected result is supported by the visible fields. Reserve whole groups of related events for final verification before tuning.
 
 ## Functional implementation
 
-### Single-target recognition and social interpretation
+### Standalone conversation recognition
 
-**Depends on** both the core API with persistent storage and the evaluation infrastructure with its datasets.
+**Depends on** the core API with persistent storage and the recognition dataset.
 
-**Build.** Implement `recognise` and `request_reading` for one target. Close the read transaction before running judges. Start with sequential HTTPX calls to an authorised Chat Completions endpoint. Bind credentials to that endpoint. Validate both schema-enforced responses and JSON text locally.
+**Build.** Implement [`recognise`](Nunchi-Design.md#recognise) for one event, including optional `settings_for`. Close the read transaction before running the judge. For model assessments, start with sequential HTTPX calls to an authorised Chat Completions endpoint. Bind credentials to that endpoint. Validate both schema-enforced responses and JSON text locally.
 
-**Exit criteria.** Read `question` for Codex with explicit test settings. Return recognition, addressee, target tone, excerpt tone, summary, evidence, later-event count and latest reference. Force excerpt tone to time out. Other results survive. A reading starts no agent and sends no message.
+**Verify the contract.** Hold the event fixed and vary the room history and contents of linked records. The judge must receive identical evidence. Use fixed results to check categories, method, evidence, gaps, contradictions, score and confidence. Distinguish a completed `indeterminate` result from a failed attempt with an error.
+
+**Evaluate behaviour.** Run the [matched cases and controls](../evals/README.md#recognition-cases) with actual assessments. Compare errors by event type and in each direction. Report indeterminate results, failures and missing confidence separately. Compare error rates at similar scores across confidence levels.
+
+**Exit criteria.** Pass the [recognition contract checks](../evals/README.md#recognition-contract-checks) and review the observed judgements against the visible evidence before beginning social interpretation. The design sets numerical limits for omissions in readings. It sets no separate accuracy threshold for standalone recognition.
+
+### Single-target social interpretation
+
+**Depends on** verified standalone conversation recognition.
+
+**Prepare.** Use the original [scene archive](../evals/scenes/README.md) for social evaluations. Map each proposed check to a specified output of `request_reading` or `classify`. Record participant, targets, available events, dimensions and settings separately from the transcript. Distinguish expected results from open surveys. Reserve whole scenes and related exchanges before tuning. Keep the short Trivia example separate from scene 25.
+
+**Verify inputs.** Replay only the events available at the point of assessment. Exclude review notes, expected outcomes, later messages and old reading packages. The caller decides whether and how to respond.
+
+**Build.** Implement [`request_reading`](Nunchi-Design.md#request_reading) for one target. Reuse standalone recognition. Apply the [omission rule](Nunchi-Design.md#when-to-omit-interpretation) and retain the event in the excerpt. Run the requested interpretation judges for eligible targets.
+
+**Exit criteria.** Read `question` for Codex with explicit test settings. Return recognition, addressee, target tone, excerpt tone, summary, evidence, later-event count and latest reference. Force excerpt tone to time out. Other results survive. Check the [omission boundaries](../evals/README.md#interpretation-eligibility), including missing confidence and failed recognition. A reading starts no agent and sends no message.
 
 **Evaluate.** Compare windows of one, two and three events. Add the reply and then the offer while keeping `question` as the only target. Recognition input stays identical. Check that the judge identifies Codex as the addressee. Record changes in the summary.
 
@@ -90,7 +107,7 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 ### Assessment configuration and classification
 
-**Depends on** single-target recognition and social interpretation.
+**Depends on** single-target social interpretation.
 
 **Build.** Implement `set_judge_settings`, `fetch_settings` and `classify`. Resolve each field across global, room, participant and participant-in-room scopes. Include the source of each value. Support custom questions, categories and explicit dimension selection.
 
@@ -112,15 +129,15 @@ Repeat earlier checks at each stage. Use fixed judge outputs for contract tests 
 
 ### Assessment evaluation and default selection
 
-[Conversation scenes](../evals/README.md#conversation-scenes) · [Recognition cases](../evals/README.md#recognition-cases) · [Verification checks](../evals/README.md#verification-checks) · [Platform results](../evals/README.md#platform-results)
+[Recognition cases](../evals/README.md#recognition-cases) · [Social evaluations](../evals/README.md#social-readings-and-classifications) · [Scene archive](../evals/scenes/README.md) · [Verification checks](../evals/README.md#verification-checks)
 
 **Depends on** multi-target social interpretation and results from the development evaluations.
 
 Run the following comparisons as the relevant operations become available. Use development cases to select methods and defaults. Reserve the held-out cases for release qualification.
 
-#### Conversation recognition
+#### Omission threshold
 
-Pair “Build 276 passed” as an automated notice and as a bot’s reply to a lookup. Change one signal at a time. Include previews, status updates, reactions, greetings without mentions, the participant’s own messages, agent exchanges, edits and deletions.
+Reuse the [recognition cases](../evals/README.md#recognition-cases) with identical event evidence in both operations. Measure how the recognition result affects interpretation.
 
 Compare `recognise` with the omissions in `request_reading`. Sweep thresholds from 1.0 down. Measure missed conversation and notices passed to interpretation. Omit only a supported notice at or above the threshold. Missing confidence, indeterminate results and failures must allow interpretation. An omitted notice must remain available to explain a later “Finally!”
 
@@ -138,7 +155,7 @@ Measure coverage, abstentions, errors, calls avoided and results lost to failure
 
 #### Reading window and reply evidence
 
-Identify the relevant events in each scene. Compare their coverage against excerpt size for different reading windows. Track truncation by model limits separately. When a reply points outside a fixed window, compare the link alone, adding the author, and adding author and text. Measure addressee accuracy on labelled cases, uncertainty, input size and lookup time as history grows. Keep recognition isolated.
+For each social check, identify which events supply evidence for the specified output before varying the window. Compare coverage against excerpt size using those events. Track truncation by model limits separately. When a reply points outside a fixed window, compare the link alone, adding the author, and adding author and text. Measure addressee accuracy on labelled cases, uncertainty, input size and lookup time as history grows. Keep recognition isolated.
 
 #### Execution limits and default selection
 

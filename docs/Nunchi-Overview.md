@@ -18,9 +18,9 @@ Integrations with caller applications are **out of scope**. These include MCP br
 | [Design] | Public contracts, architecture and verification criteria | Agreed |
 | [Technical design] | Python implementation and JSON-RPC call sequences | Agreed |
 | [Implementation plan] | Tasks, dependencies, acceptance criteria and evaluations | Agreed |
-| Build and verification | Evidence that the library works as intended | In progress |
+| Build and verification | Evidence that the library works as intended | Implementation paused |
 
-The [implementation plan] starts by clearing the existing repository in a single commit. The first usable version records the Trivia exchange and returns a social reading of Alice’s question.
+The [implementation plan] verifies [conversation recognition](../evals/README.md#recognition-cases) on isolated events first. Once that is verified, the first social reading uses the Trivia exchange to interpret Alice’s question.
 
 Evaluation will determine which assessment methods and defaults to ship. The [changelog] records revisions to the capability model.
 
