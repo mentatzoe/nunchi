@@ -1,0 +1,105 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 161,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "Trivia"
+      },
+      "set": {
+        "summary": {
+          "provider": {
+            "endpoint": "analysis",
+            "model": "summary-model"
+          }
+        },
+        "classifications": {
+          "tone": {
+            "targets": {
+              "provider": {
+                "endpoint": "choices",
+                "model": "decision-model"
+              }
+            },
+            "excerpt": {
+              "provider": {
+                "endpoint": "choices",
+                "model": "decision-model"
+              }
+            }
+          },
+          "brevity": {
+            "targets": {
+              "provider": {
+                "endpoint": "choices",
+                "model": "decision-model"
+              }
+            }
+          }
+        },
+        "dimensions": {
+          "brevity": {
+            "question": "Is the speaker asking for a shorter explanation?",
+            "categories": [
+              "yes",
+              "no",
+              "unclear"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 161,
+    "result": {
+      "scope": {
+        "room_id": "Trivia"
+      },
+      "settings": {
+        "summary": {
+          "provider": {
+            "endpoint": "analysis",
+            "model": "summary-model"
+          }
+        },
+        "classifications": {
+          "tone": {
+            "targets": {
+              "provider": {
+                "endpoint": "choices",
+                "model": "decision-model"
+              }
+            },
+            "excerpt": {
+              "provider": {
+                "endpoint": "choices",
+                "model": "decision-model"
+              }
+            }
+          },
+          "brevity": {
+            "targets": {
+              "provider": {
+                "endpoint": "choices",
+                "model": "decision-model"
+              }
+            }
+          }
+        },
+        "dimensions": {
+          "brevity": {
+            "question": "Is the speaker asking for a shorter explanation?",
+            "categories": [
+              "yes",
+              "no",
+              "unclear"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

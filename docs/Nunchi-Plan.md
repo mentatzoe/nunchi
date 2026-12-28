@@ -20,6 +20,7 @@ After preparing the environment, start work on configuration and records, the ev
 | [Recognition dataset](#recognition-dataset) | Environment | Independent groups cover conversations and notices in both sets. Inputs and answer keys are separate. |
 | [Judge settings and excerpt windows](#settings-and-inheritance) | Store configuration and record lookup | Overrides can precede registration. Stored and effective values agree across processes. |
 | [Standalone recognition](#standalone-conversation-recognition) | Recorded events, participant settings, evaluation infrastructure and recognition dataset | Evidence isolation and result contracts pass. Review actual development results and gaps before starting social interpretation. |
+| [Model protocols](#model-protocols) | First working recognition request | Replay the same judge through all four generative protocols. Verify each new assessment as it becomes available. |
 | [Rooms, participants and history](#room-management-and-historical-retrieval) | Stored records and lookup, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
 | [Social evaluation coverage](#social-evaluation-coverage) | Verified recognition | Reserve independent scenes and document which outputs have expected results, which are open and which comparisons still lack evidence. |
 | [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
@@ -27,7 +28,7 @@ After preparing the environment, start work on configuration and records, the ev
 | [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
 | [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments and coverage for each comparison | Methods, defaults and release criteria are fixed before held-out evaluation. |
 | [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
-| [Release qualification](#release-qualification) | Selected defaults and verified interfaces | Verify all 21 operations and seven capabilities in the installed package. Pass recovery, isolation and held-out checks on supported platforms. |
+| [Release qualification](#release-qualification) | Selected defaults, verified interfaces and model protocols | Verify all 21 operations and seven capabilities in the installed package. Pass recovery, isolation and held-out checks on supported platforms. |
 
 ## Verification across stages
 
@@ -58,6 +59,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 **Tasks**
 
 - Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID. Implement [named connections](../api/README.md#connections), independent store and provider selection and atomic updates to the user file. Keep credential values outside the API and store.
+- Resolve the protocol from the trusted connection. Keep the judge’s provider pair independent of the protocol. Accept existing definitions without `protocol` as Chat Completions. Reject invalid definitions at start-up or atomically in `configure`.
 - Validate [start-up settings and store paths](../api/README.md#start-up-and-store-paths) before accepting input or opening a store. Capture the starting directory once. Return the absolute path and persist it when explicitly saved. Serialise configuration changes. Bind each accepted request to one configuration.
 - Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently. Retain each final status in submission order so cancellation can report progress.
 - Implement [input recovery](../api/README.md#recovering-from-errors) in the shared validator. Use a stable reason, request-relative pointer and safe correction. Preserve item errors inside accepted imports.
@@ -82,6 +84,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Start with an incomplete default above a complete pair | Identify the missing field on stderr. Record and fetch successfully. A store-only `configure` returns `provider: null`. An incomplete explicit pair returns `-32602` and changes nothing. |
 | [Save a relative path](../api/examples/variants/save-store.json), record an event and restart elsewhere | The returned and persisted paths are absolute. With no override, fetch the same event and verify that no second store was created. |
 | Configure several connections without a default | Bind recognition and summary to different names once judge settings are available. Replacing a URL never inherits a key. A second process sharing the store resolves names against its own configuration. |
+| [Select protocols on one gateway](../api/examples/variants/connection-protocols.json) | Select each connection by name. An ambiguous URL cannot pick one. Replace a definition without its protocol, key or model list. Check that none carries over. Preserve the bindings of calls already in flight. |
 | [Switch stores while an import runs](../evals/README.md#start-up-and-store-paths) | The whole import uses the original store. Writes submitted after a successful reply use the new store. A failed save preserves active and saved settings. |
 | Validate configuration sources and selections | Check every connection definition. Override invalid default URLs and store paths with valid values, then remove the overrides. Test explicit unsafe changes with `save: true`. Never echo or persist rejected values. |
 
@@ -91,13 +94,13 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 | Run | When | What it verifies |
 | --- | --- | --- |
-| Offline checks | Every pull request and push | Run contract checks and tests for delivered operations without provider access. Start with two local Chat Completions endpoints and distinct dummy keys. Test routing, both response formats, malformed replies, timeouts and partial failures. Repeat the applicable checks locally for each new protocol. |
+| Offline checks | Every pull request and push | Run contract checks and tests for delivered operations without provider access. Use local test endpoints and distinct dummy keys. Replay fixed answers and errors for each implemented protocol. Verify routing, validation, timeouts and partial failures. |
 | Development evaluation | Once the relevant operation works | Compare actual methods on the same development cases. Run local methods offline. Launch live model calls manually. |
 | Held-out evaluation | Release qualification | Run the installed candidate on reserved cases with frozen settings and criteria. Keep these results out of tuning. |
 
 **Live model access.** Run live evaluations manually from reviewed `main` commits in GitHub Actions. Keep pull request jobs offline and outside the live environment. In the `live-evals` environment, set [connection variables](../api/README.md#connections) `NUNCHI_CONNECTIONS`, `NUNCHI_ENDPOINT` and `NUNCHI_MODEL`. Bind the selected connection’s `key_env` to the secret `NUNCHI_EVAL_API_KEY` for the model step only. Keep credentials out of logs and reports.
 
-For paid runs, require `max_cost_usd` as a workflow input. Check the selected cases, model, prices and limits before sending data. Reserve the maximum cost of each call before dispatch, including concurrent calls. Stop if the cost cannot be bounded or exceeds the remaining allowance.
+For paid runs, require `max_cost_usd` as a workflow input. Check the selected cases, protocols, models, prices and limits before sending data. Include every judge and any separately billed questions. Reserve the maximum cost of each call before dispatch, including concurrent calls. Stop if the cost cannot be bounded or exceeds the remaining allowance.
 
 **Results.** Record the commit, dataset revision, case IDs, group assignments, method and effective settings. For model calls, include the prompt or question revision, endpoint name, protocol and model ID. Save per-case outcomes, timings, call and token counts, and costs where applicable. Report expected and completed counts, failures, omissions and missing outputs separately. Keep fixed responses out of quality measurements.
 
@@ -134,7 +137,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 
 **Operation.** `recognise`.
 
-**Tasks.** Resolve one event and optional `settings_for` in a snapshot. Close the transaction before assessment. Start with sequential calls through HTTPX to an authorised Chat Completions endpoint. Bind credentials to that endpoint. Validate schema-enforced responses and JSON text locally. Enforce input limits, queue and execution deadlines, and cancellation from the first model call.
+**Tasks.** Resolve one event and optional `settings_for` in a snapshot. Close the transaction before assessment. Start with sequential calls through HTTPX to an authorised Chat Completions endpoint. Run the first development evaluation with the selected Gemma 4 31B recognition baseline on OpenRouter. Keep that selection in the evaluation environment. Bind credentials to that connection. Validate schema-enforced responses and JSON text locally. Enforce input limits, queue and execution deadlines, and cancellation from the first model call.
 
 **Acceptance tests.** Run the [recognition contract checks](../evals/README.md#recognition-contract-checks) with fixed outputs.
 
@@ -147,6 +150,16 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 **Behavioural evaluation.** Verify the live connection with one development case and inspect its validated result and available usage data before running the development set. Compare errors in both directions by supplied type, including absent type. Report open cases, indeterminate results, failures and missing confidence separately. At similar scores, compare errors across confidence levels. Record any groups too small to support a comparison.
 
 **Decision before social interpretation.** Resolve any contract failure. Review the misclassified and uncertain cases against the evidence in each event before proceeding. Standalone recognition has no agreed numerical accuracy target. Measure skipped conversations only once a reading can actually omit interpretation.
+
+### Model protocols
+
+**Goal.** A caller can change how a model is reached while preserving the question, evidence and public result contract. Start with the recognition request above. Work on the remaining protocols can proceed alongside the first behavioural evaluation and the development of readings.
+
+**Tasks.** Implement the [generative protocols](Nunchi-Technical-Design.md#generative-protocols) for Chat Completions, OpenAI Responses, Anthropic Messages and Google Gemini Interactions. Give each its own request encoding, authentication and response parsing. Share evidence selection, validation, deadlines, cancellation and error handling. Add [typed decisions](#decision-models-for-classification) when classification is available.
+
+**Acceptance tests.** Use the same event and fixed answer for all four. Capture the path, headers and body at the local test endpoint with dummy credentials. Verify the selected connection, native options, stateless request and exact evidence. Exercise schema enforcement and JSON text separately. Replace the connection with a different protocol on the same gateway. Omit the key and schema list. Verify that neither carries over.
+
+Repeat with readings and classifications as they become available. Return reasoning before the answer, then a refusal, truncated output and a malformed answer in separate cases. Check that only valid answer content reaches the result. Reject redirects and verify zero retries or switches. Record live compatibility separately for each endpoint and model actually exercised.
 
 ### Room management and historical retrieval
 
@@ -211,7 +224,7 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Tasks.** Support probabilistic decision models for tone, social indicators and other built-in or caller-defined dimensions. Use the same [question and allowed categories](Nunchi-Design.md#classification-without-a-reading) in `classify` and `request_reading`. Ask one question per dimension and scope. In a reading, assess target tone and excerpt tone separately. Keep recognition, addressees and summary independently configurable.
 
-**Selection.** Define how callers select a method per judge and how a trusted connection specifies the protocol. Extend the [settings contract](../api/types/settings.schema.json), examples and [provider rules](Nunchi-Technical-Design.md#running-the-judges) before implementing hosted decisions. Preserve existing Chat Completions configurations. For example, [Jev on OpenRouter](https://openrouter.ai/docs/guides/community/jev) takes typed questions through the Decisions API. The same base URL can serve both protocols.
+**Selection.** Use the existing [per-judge provider pair](../api/examples/variants/classification-providers.json). A connection with `protocol: "openrouter_decisions"` selects [typed questions](Nunchi-Technical-Design.md#typed-decisions) for the chosen dimensions and scopes. [Jev on OpenRouter](https://openrouter.ai/docs/guides/community/jev) is one example. Test the same gateway with separate names for generation and decisions. Verify that selecting Decisions for recognition, addressees or summary fails only that job before dispatch.
 
 **Results.** Map each answer to the [classification contract](../api/types/assessments.schema.json). Validate the category and numeric ranges. Document how each method measures support and certainty. [Jev Choice confidence](https://docs.typesafe.ai/confidence) rescales the winning probability for a fixed set of options. Counting both as independent signals would overstate the evidence. Use `null` for an unavailable measure. Distinguish each judgement’s supporting records from the full set of records sent to judges.
 
@@ -267,7 +280,7 @@ Compare separate model calls, a shared structured response for compatible jobs, 
 
 Compare [decision models](#decision-models-for-classification) with generative judges on the same targets and excerpt. Change one factor at a time. First compare methods for the same dimension, then compare one overall tone category with several independent indicators using the same method. Keep the scene 24 survey out of accuracy estimates.
 
-Measure coverage, abstentions, errors, confidence at comparable scores, calls avoided and results lost to failure. In both provider response formats, corrupt one category, omit one key and fail the entire shared request separately. Only dependent results may fail.
+Measure coverage, abstentions, errors, confidence at comparable scores, calls avoided and results lost to failure. For both generative formats and for typed decisions, corrupt one category, omit one key and fail the entire shared request separately. Only dependent results may fail.
 
 #### Reading window and reply evidence
 

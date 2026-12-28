@@ -553,11 +553,11 @@ An absent user file is valid. Read and parse configuration sources and check all
 
 If the selected default lacks an endpoint or model at start-up, report the missing field on standard error and continue without a default. Never use a lower-priority pair. Only model judges requiring that default return `provider_failed`. In `fetch_settings`, omit `provider` for judges without a resolved pair. If a caller supplies an incomplete pair to `configure`, return `-32602` and leave settings unchanged.
 
-A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection binds a base URL to an optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
+A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection specifies how to reach the model, including the base URL, protocol and optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
 
 Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
-Use locally authorised Chat Completions endpoints. The host lists models supporting schema enforcement on each connection in `schema_models`. Request JSON text for other models. Validate both responses locally. A provider rejection fails the affected assessment with `provider_failed`. A returned answer that violates the contract gives `invalid_result`. Never retry in a different format. The default tool list excludes configuration and writes.
+Use only locally authorised connections. The host can change the protocol while preserving the assessment’s question, evidence and result contract. For generated answers, request schema enforcement only for models listed in the connection’s `schema_models`. Otherwise request JSON text. A decision model can answer a classification question directly from the allowed categories. Validate every answer locally. A provider rejection fails the affected assessment with `provider_failed`. A returned answer that violates the contract gives `invalid_result`. Never retry in a different format or switch connections. The default tool list excludes configuration and writes.
 
 ### Errors
 

@@ -276,7 +276,7 @@ Each process can define several named connections and optionally select a defaul
 | --- | --- | --- |
 | Store | `NUNCHI_STORE` | `store_path` |
 | Default provider | `NUNCHI_ENDPOINT` and `NUNCHI_MODEL` together | `provider.endpoint` and `provider.model` |
-| Named connections | `NUNCHI_CONNECTIONS` as a JSON object | `connections` keyed by name, each with `url` and optional `key_env` |
+| Named connections | `NUNCHI_CONNECTIONS` as a JSON object | Each `connections` entry requires `url`. The host can also set `protocol`, `key_env` and, for generative models, `schema_models`. |
 
 **Precedence.** Resolve the store and default provider independently. Use the process environment, then `.env` in the starting directory, then the user file, then built-in defaults. The first source that supplies either endpoint or model determines the whole pair. Resolve named connections separately. Each process definition replaces the entire file entry of the same name.
 
@@ -298,21 +298,36 @@ key_env = "PERSONAL_CHAT_KEY"
 
 [connections.work]
 url = "https://proxy.example/team/v1"
+protocol = "responses"
 key_env = "WORK_CHAT_KEY"
 schema_models = ["summary-model"]
 ```
 
+**Protocol per connection.** The host chooses how Nunchi sends a judge’s question and reads the answer. The same model ID can be available through several protocols. Choose the protocol explicitly for each connection. Omitting `protocol` keeps Chat Completions. Nunchi never infers a protocol from a URL or model ID. Supply the base URL including any version prefix. Nunchi appends the operation path.
+
+| `protocol` | Provider interface | POST path | Assessments |
+| --- | --- | --- | --- |
+| `chat_completions` | Chat Completions | `/chat/completions` | All model judges |
+| `responses` | OpenAI Responses | `/responses` | All model judges |
+| `anthropic_messages` | Anthropic Messages | `/messages` | All model judges |
+| `gemini_interactions` | Google Gemini Interactions | `/interactions` | All model judges |
+| `openrouter_decisions` | OpenRouter Decisions | `/decisions` | Classification only |
+
+**Choosing judges.** The [gateway example](examples/variants/connection-protocols.json) sets Chat Completions as the default. The [room settings](examples/variants/classification-providers.json) leave recognition on that default, select Responses for summaries and use Decisions for tone and the custom `brevity` dimension when requested. The two connections on the same gateway need distinct names. Each judge still selects only `endpoint` and `model`. An ambiguous URL or a protocol that cannot perform the assessment fails that judge with `provider_failed` before dispatch.
+
 **Provider selectors.** The same URL rules apply to connection definitions and provider selections, including judge overrides. Use a connection name or an HTTP(S) base URL without user information, query or fragment. Connection names cannot look like URLs. Keep credentials in the environment. Reject an [unsafe provider URL](examples/variants/unsafe-provider.json) with `-32602` before changing settings. Never repeat a rejected value in a diagnostic, response or log.
 
-**Response format.** A connection’s optional `schema_models` lists exact model IDs for schema enforcement. Here only `summary-model` on `work` uses it. An unlisted model or an absent or empty list selects JSON text. Use the resolved connection even when the caller selected it by URL. Replacing a connection replaces the list. Validate both formats locally. Never probe, retry or switch format on rejection.
+**Generative answers.** List an exact model ID in `schema_models` only after verifying schema enforcement for that model, endpoint and protocol. In the TOML example only `summary-model` on `work` uses it. An unlisted model or an absent or empty list selects JSON text. Validate every answer locally. Never probe, retry or switch protocols or formats on rejection.
 
-**Judge options.** Pass non-secret inference parameters such as `temperature` in `options`. The [ModelOptions schema](types/settings.schema.json) reserves fields controlling the model, evidence, format, tools, transport and credentials. A [reserved key](examples/variants/reserved-option.json) rejects the entire settings change with `-32602`. Other keys pass as individual JSON body fields to the chosen provider. Nunchi never treats them as HTTP client options. An [option rejected by the provider](examples/variants/provider-rejects-option.json) fails only dependent assessments with `provider_failed`. A successful response containing an invalid answer gives `invalid_result`.
+**Typed decisions.** Omit `schema_models` for Decisions. Each dimension and scope has its own question and allowed categories. Both `classify` and `request_reading` return the same [classification fields](types/assessments.schema.json) for either method. Only readings also assess excerpt tone. A Choice answer supplies the selected category, its probability as `score` and the method’s reported `confidence`. Use `null` for an unavailable measure. With no individual citations, return an empty judgement-level `records_used`. Keep all records delivered to judges in the top-level list.
+
+**Judge options.** Pass non-secret inference parameters such as `temperature` in `options`. Use the selected protocol’s native parameter names. Nunchi places them inside `generation_config` for Gemini Interactions and at the top level of the JSON body otherwise. The [ModelOptions schema](types/settings.schema.json) reserves fields controlling the model, evidence, output format, conversation state, tools, transport and credentials across protocols. A [reserved key](examples/variants/reserved-option.json) rejects the entire settings change with `-32602`. An [option rejected by the provider](examples/variants/provider-rejects-option.json) fails only dependent assessments with `provider_failed`. An invalid answer gives `invalid_result`.
 
 **Credentials.** Resolve `key_env` only in the calling process environment. Omit it for a connection without a key. Select by name or by an exact, unique base URL. Use a name if several connections share a URL. An unavailable binding or missing required key fails the affected judge with `provider_failed`, without sending data elsewhere. A bare URL never acquires another destination’s credential.
 
 **Changing stores.** Each accepted call keeps its configuration until completion, including every event of an import. Serialise configuration changes within the process. Publish a new configuration atomically after validation and any requested save succeed. Wait for a successful `configure` reply before submitting a write that depends on it. A new line alone gives no ordering guarantee. If saving fails, return [`1004 storage_unavailable`](examples/variants/save-failed.json) and retain the old settings in memory and on disk.
 
-**Saving settings.** Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `key_env` drops the old binding. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
+**Saving settings.** Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `protocol` restores Chat Completions. Omitting `key_env` or `schema_models` drops the prior binding or list. Return definitions as supplied, keeping omitted fields absent. An invalid protocol or `schema_models` on Decisions rejects the entire `configure` call with `-32602`. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
 
 ## Start-up and store paths
 

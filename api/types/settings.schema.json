@@ -15,7 +15,7 @@
               "$ref": "#/$defs/BaseURL"
             }
           ],
-          "description": "Select a locally defined name or its exact, unique base URL. Selection never registers a destination or transfers a credential."
+          "description": "Select a locally defined name or its exact, unique base URL. The connection determines the protocol. Selection never registers a destination or transfers a credential."
         },
         "model": {
           "type": "string",
@@ -617,11 +617,23 @@
       "additionalProperties": false
     },
     "Connection": {
-      "description": "Trusted host binding. Replacing a name replaces the whole entry, including its credential binding. Omit key_env for a destination that needs no key.",
+      "description": "Trusted host binding. Replacing a name replaces its URL, protocol, credential binding and schema support together. Omit key_env for a destination that needs no key.",
       "type": "object",
       "properties": {
         "url": {
           "$ref": "#/$defs/BaseURL"
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "chat_completions",
+            "responses",
+            "anthropic_messages",
+            "gemini_interactions",
+            "openrouter_decisions"
+          ],
+          "default": "chat_completions",
+          "description": "Select the request format, authentication scheme and response parser for this connection. Omission means Chat Completions. OpenRouter Decisions serves classification jobs only."
         },
         "key_env": {
           "type": "string",
@@ -629,7 +641,7 @@
           "description": "Name of a variable in this process environment. Never supply its value here."
         },
         "schema_models": {
-          "description": "Exact model IDs for which this connection accepts schema-enforced responses. An absent or empty list selects JSON text for every model. Validate all outputs locally.",
+          "description": "Exact model IDs with verified schema enforcement on this connection and protocol. An absent or empty list selects JSON text for generative models. Omit for typed decisions. Validate all answers locally.",
           "type": "array",
           "items": {
             "type": "string",
@@ -641,7 +653,22 @@
       "required": [
         "url"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "protocol": {
+            "const": "openrouter_decisions"
+          }
+        },
+        "required": [
+          "protocol"
+        ]
+      },
+      "then": {
+        "properties": {
+          "schema_models": false
+        }
+      }
     },
     "Connections": {
       "type": "object",
@@ -667,24 +694,56 @@
       "description": "HTTP(S) base URL with optional path. Exclude user information, query strings and fragments. Keep credentials in the process environment."
     },
     "ModelOptions": {
-      "description": "Non-secret inference parameters for one judge. Each property is a top-level provider request field. Replace the options object as a unit. Nunchi reserves the listed keys and the provider validates model-specific values.",
+      "description": "Non-secret inference parameters for one judge. Replace the object as a unit. Use native field names, inside generation_config for Gemini Interactions and at the top level otherwise. Reserved keys apply across protocols.",
       "type": "object",
       "propertyNames": {
         "minLength": 1,
         "not": {
           "enum": [
             "model",
+            "protocol",
+            "models",
+            "route",
+            "plugins",
+            "transforms",
             "messages",
             "prompt",
             "input",
             "instructions",
+            "system",
+            "system_instruction",
+            "state",
+            "questions",
+            "text",
+            "output_config",
+            "output_format",
+            "generation_config",
+            "response_schema",
+            "response_mime_type",
             "response_format",
+            "store",
+            "background",
+            "conversation",
+            "previous_response_id",
+            "previous_interaction_id",
+            "agent",
+            "agent_config",
+            "session",
+            "session_id",
+            "container",
+            "context_management",
+            "cached_content",
+            "cache_control",
             "stream",
             "stream_options",
             "n",
             "tools",
             "tool_choice",
             "parallel_tool_calls",
+            "tool_config",
+            "mcp_servers",
+            "tool_resources",
+            "web_search_options",
             "functions",
             "function_call",
             "modalities",
@@ -693,8 +752,14 @@
             "provider",
             "url",
             "base_url",
+            "schema_models",
+            "api_version",
+            "anthropic_version",
+            "api_revision",
             "headers",
             "api_key",
+            "x-api-key",
+            "x-goog-api-key",
             "key_env",
             "authorization",
             "extra_headers",

@@ -208,9 +208,9 @@ Select the method for each question from the evaluation results. Candidates incl
 
 **Separate requests.** Use distinct calls for incompatible settings. For example, a summary configured for a different model from tone needs its own call.
 
-**Shared request.** Within one reading, jobs can share a structured response when they use the same authorised endpoint, model, options and evidence, and their instructions and time limits can all be honoured. Give each result its own key and schema. If the model cannot accommodate the combined prompt and response, split the request and retain the original evidence.
+**Shared request.** Within one reading, jobs can share a request when they use the same authorised connection, protocol, model, options and evidence, and their instructions and time limits can all be honoured. Give each result its own key and schema. If the model cannot accommodate the combined prompt and response, split the request and retain the original evidence.
 
-**Local decisions.** Rules and probabilistic models use the same evidence and result contracts. They consume no HTTP request slots. Preserve any explicit caller choice of model or prompt when selecting an execution method. Never substitute a different method after an endpoint failure.
+**Local decisions.** Rules and models running in the process use the same evidence and result contracts without consuming HTTP slots. A decision over HTTP uses a slot like any other model request. Preserve any explicit caller choice of model or prompt when selecting an execution method. Never substitute a different method after an endpoint failure.
 
 ## Returning the result
 
@@ -224,7 +224,7 @@ Before returning, begin a fresh read against the pinned store. Check schema comp
 
 ## Configuration and model endpoints
 
-Use [named connections](../api/README.md#connections) with a base URL and optional `key_env`. Load `nunchi/config.toml` from the user configuration directory. Overlay `NUNCHI_CONNECTIONS` from the process environment by name. Each definition replaces the entire entry. Resolve the key from this process only. No file is required.
+Use [named connections](../api/README.md#connections). Each binds a base URL, protocol, optional `key_env` and any verified schema support. Omission of `protocol` selects `chat_completions`. Load `nunchi/config.toml` from the user configuration directory. Overlay `NUNCHI_CONNECTIONS` from the process environment by name. Each definition replaces the entire entry. Resolve the key from this process only. No file is required.
 
 ### Scope of configuration
 
@@ -234,7 +234,7 @@ Use [named connections](../api/README.md#connections) with a base URL and option
 
 **Store path.** Resolve file values from the containing directory. Use the initial working directory for the environment and `configure`. The default is `nunchi/nunchi.sqlite` under the [local data directory](../api/README.md#start-up-and-store-paths). Reject an empty path or embedded NUL. Return the absolute path and persist it only if explicitly supplied for saving. An open failure surfaces on first use without fallback.
 
-**Changing configuration.** A malformed path, incomplete pair or unsafe provider URL in `configure` returns `-32602`. Reject user information, query strings and fragments in connection and provider URLs. Omit rejected values from errors and logs. Serialise changes. With `save: true`, atomically merge explicit non-secret changes into the user file. A failed save returns `storage_unavailable` and leaves active and saved settings intact. Publish the new configuration only after success. Keep each earlier call on its original configuration. Only judge selections are shared via the store.
+**Changing configuration.** A malformed path, invalid connection, incomplete pair or unsafe provider URL in `configure` returns `-32602`. Reject user information, query strings and fragments in connection and provider URLs. Omit rejected values from errors and logs. Serialise changes. With `save: true`, atomically merge explicit non-secret changes into the user file. A failed save returns `storage_unavailable` and leaves active and saved settings intact. Publish the new configuration only after success. Keep each earlier call on its original configuration. Only judge selections are shared via the store.
 
 ### Effective settings
 
@@ -242,15 +242,39 @@ Use room and participant IDs directly for settings. Resolve names against stored
 
 ## Running the judges
 
-Resolve each job’s provider pair and options separately. Each is one value at its winning scope. Validate the [option keys](../api/README.md#connections) when saving settings. Reject reserved fields with `-32602` before writing. Pass other inference options through. Report explicit provider option rejection with reason `option_rejected`. Skip unused settings. An unsupported excerpt job fails locally with `invalid_input` and `unsupported_scope`. Preserve independent jobs. Missing authorisation fails only dependent jobs with `provider_failed`.
+Nunchi fixes each job’s question, evidence and result contract before encoding the model request. Resolve its provider pair and options separately. Each is one value at its winning scope. Select the connection by name or exact, unique base URL. Its protocol determines how to encode the request and extract the answer. Never guess from the model ID or the host.
 
-**HTTP.** Use a pooled HTTPX client for each authorised endpoint. Support the Chat Completions request format at a configurable base URL, including gateways such as [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) and [OpenRouter](https://openrouter.ai/docs/api/reference/overview). Copy options into the JSON body as top-level inference parameters. Never interpret them as HTTP client settings. A rejected request, including an unsupported parameter, yields `provider_failed`. Keep the original settings.
+**Before dispatch.** Skip unused settings. An unsupported excerpt job fails locally with `invalid_input` and `unsupported_scope`. An ambiguous or unauthorised endpoint, missing required key or protocol incompatible with the job gives `provider_failed`. Send nothing for that job and preserve independent results.
 
-**Response format.** Match the exact model ID against `schema_models` on the resolved local connection. For a match, supply the response schema. Otherwise request JSON text in the prompt and omit `response_format`. Never probe or retry to discover support. Parse and validate both locally. An invalid or missing part returns `invalid_result` for that key. Unparseable output fails every job sharing the response. A transport failure affects the same jobs and returns `provider_failed`. Preserve all independent results.
+**HTTP.** Pool HTTPX connections per trusted binding. Append the protocol path once, preserving the base path and version prefix. Send one non-streaming POST with the exact model ID. Each request stands alone. Keep conversation history in Nunchi and send only the selected evidence. Never link a previous response or interaction, start an agent or invoke tools.
+
+**Options.** Validate [option keys](../api/README.md#connections) before saving. Reject reserved fields across all protocols with `-32602`. Pass native inference parameters unchanged in the JSON body, inside `generation_config` for Gemini Interactions and at the top level otherwise. Never interpret them as HTTP client settings. Report explicit option rejection with reason `option_rejected`. Keep the original settings.
+
+**Failures.** A transport error or rejected request gives `provider_failed`. An invalid or missing answer gives `invalid_result` for that key. A refusal, truncated reply or unreadable envelope gives `invalid_result` for every job sharing the response. Never recover a judgement from reasoning, tool calls or an echoed input. Preserve independent results.
 
 **Recognition.** Use the same routine for `recognise` and the recognition stage of `request_reading`. Each target is assessed in isolation. Include supplied source, trigger and link fields without resolving links. A method can return `indeterminate`. The omission rule applies equally to all methods.
 
-**Credentials.** Bind the credential to the provider and approved base URL, including scheme, host, effective port and path prefix. Obtain this association from trusted host configuration. A changed URL requires its own authorisation. A store override may select only a locally authorised endpoint. Disable redirects and automatic retries. Never forward secrets or conversation evidence to a fallback. Redact logs and errors.
+**Credentials.** Bind the key to the approved protocol and base URL, including scheme, host, effective port and path prefix. Only the host can authorise that combination. A shared store cannot. When `key_env` is absent, omit authentication. Keep keys out of URLs, bodies, logs, reports and errors. Disable redirects and automatic retries. Never forward evidence or credentials to a fallback.
+
+### Generative protocols
+
+For all four protocols, separate trusted instructions from the supplied records. Use the connection’s exact `schema_models` list. For a listed model supply the job’s schema in the native format below. Otherwise omit the schema field and request JSON text in the instructions. Never probe for support or switch formats. Parse one complete answer and validate it locally in either case.
+
+**Chat Completions.** With `chat_completions`, post to `/chat/completions` using bearer authentication. Send instructions and evidence in separate `messages`. Use `response_format` with `json_schema` for enforcement. Read the single assistant choice’s message content. This also supports compatible gateways such as [OpenRouter](https://openrouter.ai/docs/api/reference/overview) and [LiteLLM](https://docs.litellm.ai/docs/simple_proxy).
+
+**OpenAI Responses.** With `responses`, post to `/responses` using bearer authentication. Send `instructions`, `input` and `store: false`. Put the schema in [text.format](https://developers.openai.com/api/docs/guides/migrate-to-responses). Read `output_text` content from the completed assistant message in `output`. Reasoning items can precede it.
+
+**Anthropic Messages.** With `anthropic_messages`, post to `/messages` using [bearer authentication](https://platform.claude.com/docs/en/api/overview). Pin `anthropic-version` in the protocol implementation. Send `system`, user `messages` and a bounded `max_tokens`. Use [output_config.format](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) for the schema. Read the assistant’s text blocks in `content`.
+
+**Google Gemini Interactions.** With `gemini_interactions`, post to `/interactions` with `x-goog-api-key`. Send `system_instruction`, `input` and [store set to false](https://aistudio.google.com/docs/interactions-overview). Use a text [response_format](https://aistudio.google.com/docs/structured-output) with `mime_type` set to `application/json` and the schema. Read text content from the final `model_output` in [steps](https://aistudio.google.com/docs/migrate-to-interactions).
+
+### Typed decisions
+
+For classification, the caller can select a connection with `openrouter_decisions`. [OpenRouter Decisions](https://openrouter.ai/docs/guides/community/jev) takes a bearer-authenticated POST to `/decisions`. Send the selected evidence in `state`. Build one Choice entry in `questions` per dimension and scope. Put the judge’s prompt and question in `instructions` and the allowed categories in `criteria`. Bind each key to its job locally. Omit `schema_models` from this connection.
+
+Teasing and a request for brevity can both be present. Ask two independent questions about the targets. In a reading, target tone and excerpt tone also have distinct keys. Direct classification assesses only the targets. Use the same job limits, cancellation and failure handling as for generated answers.
+
+Match `answers` by key. Check the answer type, category and numeric ranges. Map `choice` to `category`, its probability to `score` and reported confidence to `confidence`. [Jev’s confidence](https://docs.typesafe.ai/confidence) derives from the winning probability for a fixed set of options. Keep the measures separate and use `null` for an unavailable measure. Preserve zero. If no records are cited, the judgement’s `records_used` is empty. The top-level list still accounts for all evidence delivered.
 
 ### Concurrency and cancellation
 
@@ -317,7 +341,9 @@ Compare coverage of relevant messages against excerpt size. For explicit replies
 
 Run identical cases with individual requests, compatible jobs sharing a response, deterministic rules, probabilistic models and hybrid methods. Use fixed results first to verify evidence, result keys and status handling. Then compare actual judgements on labelled events and social scenes.
 
-For a shared response, corrupt one category, omit one key and fail the whole response in separate tests. Verify the affected results in each case. Repeat with schema enforcement and with JSON text. Change only the summary’s endpoint and check that its evidence and credentials go solely to that endpoint.
+For a shared response, corrupt one category, omit one key and fail the whole response in separate tests. Verify the affected results in each case. Repeat with schema enforcement, JSON text and typed decisions. Change only the summary’s endpoint and check that its evidence and credentials go solely to that endpoint.
+
+Replay the same fixed judgement across the four generative protocols. Check the path, authentication, request fields, selected evidence and result for each. Bind two protocols to one gateway and require selection by name. Replace a connection with another protocol and omit the key and schema list. Check that neither carries over. Confirm that using Decisions for a summary sends no request.
 
 Compare the same jobs sequentially and concurrently. Exercise timeouts while queued and while executing. Cancel one reading while another continues. Verify that every slot is released and the surviving request retains its own results.
 

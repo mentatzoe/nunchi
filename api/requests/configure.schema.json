@@ -43,7 +43,8 @@
         },
         "connections": {
           "$ref": "../types/settings.schema.json#/$defs/Connections",
-          "minProperties": 1
+          "minProperties": 1,
+          "description": "Each named entry replaces the entire trusted binding. Omitted protocol selects chat_completions even when replacing a different protocol."
         }
       },
       "additionalProperties": false,
