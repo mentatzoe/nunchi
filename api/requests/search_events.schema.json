@@ -88,7 +88,8 @@
         },
         "cursor": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Continue the same search with its original filters and limit. Omit the cursor to begin a new search."
         }
       },
       "additionalProperties": false,

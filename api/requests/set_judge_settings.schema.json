@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_judge_settings · request",
-  "description": "Apply changes at exactly one scope. An explicit empty scope selects global settings.",
+  "description": "Apply set and clear together at one scope. Use {} for global settings. A rejected patch changes nothing. Only tone supports excerpt settings.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -36,7 +36,12 @@
           "minProperties": 1
         },
         "clear": {
-          "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+          "type": "array",
+          "items": {
+            "$ref": "../types/settings.schema.json#/$defs/SettingsClearPath"
+          },
+          "minItems": 1,
+          "uniqueItems": true
         }
       },
       "required": [

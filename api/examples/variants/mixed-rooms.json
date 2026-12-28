@@ -24,10 +24,12 @@
     "id": 27,
     "error": {
       "code": 1001,
-      "message": "All targets must belong to one room.",
+      "message": "Select targets from one room per reading.",
       "data": {
         "code": "invalid_input",
-        "part": "request_reading"
+        "part": "request_reading",
+        "reason": "room_mismatch",
+        "path": "/params/targets/1"
       }
     }
   }

@@ -1,0 +1,41 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 134,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "Trivia"
+      },
+      "clear": [
+        [
+          "dimensions",
+          "brevity"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 134,
+    "error": {
+      "code": 1001,
+      "message": "Trivia still uses brevity by default. Update default_dimensions in this change or keep the definition.",
+      "data": {
+        "code": "invalid_input",
+        "part": "set_judge_settings",
+        "reason": "undefined_default_dimension",
+        "path": "/params/clear/0",
+        "settings_changed": false,
+        "affected_defaults": [
+          {
+            "scope": {
+              "room_id": "Trivia"
+            },
+            "dimension": "brevity"
+          }
+        ]
+      }
+    }
+  }
+}

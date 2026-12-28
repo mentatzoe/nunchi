@@ -1,0 +1,15 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 137,
+    "method": "delete_participant",
+    "params": {
+      "participant_id": "Codex"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 137,
+    "result": null
+  }
+}

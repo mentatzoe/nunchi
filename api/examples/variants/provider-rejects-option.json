@@ -26,7 +26,8 @@
         "error": {
           "code": "provider_failed",
           "part": "recognition",
-          "message": "The selected provider rejected a model option."
+          "message": "The provider rejected an inference option. Check the recognition options and their source with fetch_settings.",
+          "reason": "option_rejected"
         }
       }
     }

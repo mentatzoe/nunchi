@@ -162,7 +162,7 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 ## Verification checks
 
-[Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Release](#release)
+[Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Recovery](#recovery-across-interfaces) · [Release](#release)
 
 ### Configuration, record writes and lookup
 
@@ -171,6 +171,7 @@ Use a fresh store per case. Send each dependent request after the preceding repl
 | Case | Expected result |
 | --- | --- |
 | [Detach and update](../api/examples/variants/detach-room.json) | Create Community by ID, then [Games](../api/examples/variants/child-room.json). Record an event. Apply the patch twice. Check Games retains its name, language, new title and event. Its parent and platform IDs are absent. Community no longer lists Games. |
+| [Input diagnostics](../api/README.md#recovering-from-errors) | Check reason and pointer for an empty import, invalid provider and overlapping record update. Follow the pointer against the original request. Resubmit corrected input. Check unchanged state on rejection, no leaked values and a successful retry. |
 | [Protected key](../api/examples/variants/protected-room-key.json) | Reject clearing a room, participant or membership key or clearing memberships on the profile. Expect `1001`. Verify all stored values survive. |
 | [Overlapping paths](../api/examples/variants/overlapping-patch.json) | On Games, test identical paths and either ancestor direction. Reject with `1001`. Permit sibling changes. Literal keys containing a dot remain one segment. |
 | [Non-object traversal](../api/examples/variants/clear-through-scalar.json) | Repeat for a list and JSON `null`. Reject with `1001`. Clear a missing key twice successfully. Store a null and fetch it before clearing it. |
@@ -239,6 +240,7 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Batch recording](../docs/Nunchi-Design.md#contract-tests) | Reject a malformed envelope before writing. For a [bad middle item](../api/examples/variants/partial-write.json) check all three statuses and both committed events. |
 | [Replay conflicts](../docs/Nunchi-Design.md#edits-deletions-and-replay) | Replay unchanged, then alter one field at a time. Check `already_present`, then `id_conflict`. Fetch the unchanged original. Repeat its ID in another room. |
 | [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room. [Profile deletion](../api/examples/delete_participant.json) removes memberships and scoped settings without changing recorded authors. |
+| [Deletion without a profile](../api/examples/variants/delete-without-profile.json) | Set participant and participant-in-room overrides on an author ID. Delete twice. Expect null both times, inherited settings, no membership or profile, unchanged history and no changes to other participants. Repeat with a profile and memberships. |
 | [Room references](../api/examples/variants/fetch-room-hierarchy.json) | Return only the parent, direct child rooms and current members. Cross-check against the stored parent, `list_rooms` and `list_participants`. Repeat with [no parent or children](../api/examples/variants/fetch-named-room.json). |
 | [Participant references](../api/examples/variants/fetch-named-participant.json) | Fetch by ID and by name scoped to one room. Compare `related` with all current membership room IDs. [Remove the last membership](../api/examples/variants/remove-membership.json) and [fetch again](../api/examples/variants/fetch-after-leaving.json). The list is empty. The earlier message remains searchable by author in that room. |
 | [Event references](../api/examples/variants/fetch-edit.json) | Compare the [original](../api/examples/fetch.json) before and after edits, replies and deletions. Its own outgoing references stay fixed. Verify the reverse direction with [incoming links](../api/examples/fetch_related_events.json). Test absent author, author without a profile, repeated and unresolved targets, mentions and trigger actors. |
@@ -246,7 +248,7 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Import changes before the original. Check [incoming links](../api/examples/fetch_related_events.json) once it arrives. Repeat both shortcuts and test replay conflicts. |
 | [Time and sequence](../api/README.md#event-evidence) | Check that event time takes precedence over caller registration time. With both absent, verify that new events share the call’s registration time, keep their supplied order and have no `timestamp`. Repeat for a single edit and deletion. |
 | [Replay with new events](../api/examples/variants/replay-without-type.json) | Advance the test clock. Replay the undated events together with a new undated event. Fetch all three. Only the new event gets the later `registered_at`. Verify time filters and “since last spoke” against the resulting order. |
-| [Continuation](../api/examples/variants/next-page.json) | Rename a participant, advance time and import older and newer events between pages. Return each original match exactly once. Reject a changed query. Start afresh to see new matches. |
+| [Continuation](../api/examples/variants/next-page.json) | Rename a participant, advance time and import older and newer events between pages. Return each original match exactly once. Change the author or limit. Check [cursor_mismatch](../api/examples/variants/cursor-mismatch.json) and no implicit restart. Resume the original query. Start afresh to see new matches. |
 | [Excerpt boundaries](../api/README.md#search-and-context) | Verify each rule and cap in its permitted directions. Check the first recorded event, inclusive duration and endpoint, exclusive forward anchor and the fallback when the participant never spoke. |
 | [Missing type](../api/examples/variants/excerpt-without-type.json) | Count untyped events in excerpts. Exclude them from typed matches. Only a prior explicit `message` changes the last-spoke boundary. |
 
@@ -264,11 +266,16 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | Author ID and last speaker | Search by author ID and use that ID in a last-speaker window before adding a profile, after adding it and after deletion. Require the same historical matches and boundary throughout. |
 | [Model options](../api/examples/variants/reserved-option.json) | Reject reserved keys before changing saved settings. Pass ordinary inference values through unchanged. Simulate the [provider rejecting one](../api/examples/variants/provider-rejects-option.json). Check affected assessments, no retry and preservation of independent results. |
 | [Schema support](../api/examples/variants/connections.json) | Capture requests for listed and unlisted models on one connection, then the same model on another connection. Verify selection by name and URL. Replace the connection without its list and verify JSON text. Force rejection and invalid output separately. Check call counts and local response validation. |
+| [Partial clear](../api/examples/variants/partial-provider-clear.json) | Apply the [room overrides](../api/examples/set_judge_settings.json). Try clearing only the model together with a valid timeout change. Check neither changed. Retry the [suggested clear](../api/examples/variants/clear-provider.json) twice. Check the inherited pair and unchanged timeout. Repeat for options, a dimension and a default list. |
+| [Definition removal](../api/examples/variants/dimension-in-use.json) | Save [Trivia’s defaults](../api/examples/variants/custom-dimension.json). Try removing brevity. Check the affected scopes, untouched settings and the [combined correction](../api/examples/variants/remove-dimension.json). Repeat with an inherited definition and verify its source. |
+| Cross-scope defaults | Define brevity globally and select it by default in two rooms. Override its definition in just one. Removing the global definition must identify only the dependent room. Update that room first, then retry. Race the clear against adding a dependent default. Neither commit order can leave a broken default. |
+| [Classification scope](../api/examples/variants/unsupported-scope.json) | Try excerpt settings for brevity. Verify the response identifies the field, offers targets and preserves the stored state. Save target settings explicitly. Check both scopes remain available for tone. |
 | [Scoped settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | Compare `fetch_settings` with actual execution across all four scopes. Clear the participant timeout and restore the room timeout without replacing its model. Check sources after restart. |
 | [Window inheritance](../api/examples/set_excerpt_window.json) | Compare explicit, room, global and built-in windows. Clear from the most specific stored override outwards. Verify the effective value and source. |
 | [Fixed boundaries](../api/examples/variants/unsavable-window.json) | Try to save `through` for both room and global scope, with a known event, missing event and timestamp. Require `-32602` in every case. Verify `fetch_settings` still reports the previous window and source. |
 | [Per-request boundary](../api/examples/variants/excerpt-by-time.json) | On `fetch_excerpt`, `request_reading` and `classify`, override the default with `through` by event and timestamp. Include the boundary and report the resolved window. Repeat without the override and recover the default. A missing event fails the explicit lookup at `/params/window/endpoint`. |
 | [Custom dimensions](../api/examples/variants/custom-dimension.json) | Check defaults and explicit replacement in both calls. Expect `-32602` for `dimensions: []` and `1001 invalid_input` for [unknown dimensions](../api/examples/variants/unknown-dimension.json). |
+| [Independent results](../api/examples/variants/unsupported-scope-reading.json) | Inject an unsupported excerpt job after resolution. Check zero provider requests for that job, its failed status, and every supported result and citation. Repeat with only summary requested. Verify no classification work or failure. |
 | [Direct classification](../api/examples/classify.json) | Include a notice. Assess all distinct targets together, with and without a participant. Expect one result per dimension, no recognition and no excerpt tone. |
 
 ### Reading evidence
@@ -311,6 +318,15 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Protocol](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Malformed input, batches and cancellation during other calls |
 
 [Back to index](#nunchi-evaluation-index)
+
+### Recovery across interfaces
+
+| Case | Expected result |
+| --- | --- |
+| [All 21 operations](../api/README.md#operations) | Add an unexpected parameter to a valid request for each operation. Compare the protocol error and JSON CLI error. Verify the reason, pointer and correction, no side effects and a successful corrected call. Check the exported tool schema catches the same mistake before invocation. |
+| [Partial results](../api/README.md#recovering-from-errors) | Compare JSON and human output for a failed middle item, rejected model option and unavailable final count. Preserve successes, identify failures and verify no extra provider calls. |
+| [Missing values](../api/examples/variants/incomplete-provider.json) | Verify a missing field points to its supplied container. Test omitted params, keys containing / or ~, and the same failure in a batch. Check diagnostics never echo a credential. |
+| [Interrupted import](../api/README.md#import-failures) | Cancel after the first commit. Verify one cancellation reply. Replay the original evidence with the original IDs. The committed event is already present and every event occurs exactly once. |
 
 ### Release
 

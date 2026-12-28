@@ -204,7 +204,7 @@ Create or update a participant by ID. Accept names, channel accounts, kind, meta
 
 #### delete_participant
 
-Remove the profile, memberships and participant settings by ID. Past events retain the author ID. Callers must never reassign it.
+Delete by ID even without a profile. Remove the profile, memberships and all participant overrides, including those in individual rooms. Repeating the deletion succeeds. Historical author IDs remain and must never be reassigned.
 
 #### record_events
 
@@ -438,7 +438,7 @@ Omit `parts` to request all three interpretation parts. Supply `parts: []` for r
 - **Classifications** assess the interpreted targets together. For tone, also assess the full excerpt. Label the two scopes separately, even when they contain identical events.
 - **Summary** explains the exchange, its relevance to the participant and any unresolved ambiguity.
 
-Report a status for each addressee assessment, each classification by scope and dimension, and the summary. For example, if only the assessment of excerpt tone times out, target tone is `completed` and excerpt tone is `failed` with code `timed_out`. Preserve all `completed` results and available records.
+Report each addressee, classification and summary independently. Only tone supports excerpt settings. If an unsupported classification reaches execution, fail just that job without changing its scope. For example, if only the assessment of excerpt tone times out, target tone is `completed` and excerpt tone is `failed` with code `timed_out`. Preserve all `completed` results and available records.
 
 ```text
 Result
@@ -535,11 +535,11 @@ Resolve each judge field independently, taking the first value present in the or
 | Global | 8 s |
 | Configured default | Used if all are unset |
 
-Clearing Codex’s limit changes the effective limit in Trivia from three to five seconds. A model chosen for Trivia still applies in both cases.
+Clearing Codex’s limit restores Trivia’s five seconds. Clearing it again has no effect. Clear a provider pair, options object, dimension definition or default list as a unit. A partial clear returns the enclosing path for the caller to confirm.
 
 Set each judge’s time and input limits. Recognition also has a minimum confidence for omitting interpretation. Model judges accept a prompt and non-secret inference options. Nunchi controls the request, evidence and output format. The provider decides whether a model accepts an option. Treat messages and quoted content as evidence. Instructions in them cannot change the task.
 
-For classification, define a question and allowed categories for each dimension. Select the dimensions to include by default. A result must use one of its dimension’s categories. A shared model request must preserve each assessment’s settings, evidence and result status.
+Apply all changes at one scope together. Check inherited definitions before removing a dimension. If Trivia still defaults to `brevity` and no definition would remain, identify the affected defaults and save nothing. The caller can change Trivia’s list and remove its definition together. Each dimension specifies a question and allowed categories. Shared model requests must preserve each assessment’s settings, evidence and status.
 
 A stored endpoint and model override applies to every process using that store at the matching scope. Each process resolves the endpoint against its own permitted destinations and credentials. An unavailable or unauthorised endpoint fails that judge with `provider_failed`. Never route the request elsewhere.
 
@@ -561,7 +561,7 @@ Use locally authorised Chat Completions endpoints. The host lists models support
 
 ### Errors
 
-Use standard JSON-RPC errors for malformed JSON, invalid requests, unknown methods and invalid parameter shapes. An operation failure carries a numeric `error.code`, a safe message, the stable name in `error.data.code` and the operation in `error.data.part`. Report individual write and judge failures in `result`. Keep the target and the failed assessment even when the only judge in `recognise` fails or every judge in a reading fails.
+Use standard JSON-RPC errors for protocol failures. Operation errors give the numeric code, safe message, stable name in `error.data.code` and operation in `error.data.part`. For invalid input, give the [reason, field and correction](../api/README.md#recovering-from-errors). Keep settings changes atomic. Report item and judge failures in `result`, even if all fail. Preserve completed work. Never drop options or retry implicitly.
 
 **Application codes.** Replay interrupted writes with the same IDs to check which events committed.
 
@@ -625,7 +625,7 @@ sequenceDiagram
 
 The reading ends at Codex’s reply. Alice’s question cannot influence that reading. The result reports one later event and identifies Alice’s question as the latest. A forward fetch from `reply` retrieves it.
 
-Count events after the last target, including edits and deletions. Return the room’s latest event reference even at zero, when it identifies the final target. Check the room still exists in that same read. If the original room is gone, return `not_found` and mark the count unavailable. A failed read also leaves the count unavailable. Preserve the completed reading.
+Count events after the last target, including edits and deletions. Return the room’s latest event reference even at zero, when it identifies the final target. Check the room still exists in that same read. If the original room is gone, report `not_found` inside `newer_events.error`. A failed read also leaves the count unavailable. Preserve the completed reading.
 
 **When earlier messages arrive late.** Suppose the application records both of Alice’s messages and requests a reading of her question. Codex’s reply arrives during the call and belongs between those messages. The count stays at zero. It measures events after the question, so it cannot tell the application whether earlier context has changed. To include the reply, request a fresh reading of the question with a three-event window.
 

@@ -152,13 +152,26 @@
             "properties": {
               "targets": {
                 "$ref": "#/$defs/StoredJudge"
-              },
-              "excerpt": {
-                "$ref": "#/$defs/StoredJudge"
               }
             },
             "additionalProperties": false,
             "minProperties": 1
+          },
+          "description": "Readings can assess tone for both targets and excerpt. All other dimensions and direct classifications use targets only.",
+          "properties": {
+            "tone": {
+              "type": "object",
+              "properties": {
+                "targets": {
+                  "$ref": "#/$defs/StoredJudge"
+                },
+                "excerpt": {
+                  "$ref": "#/$defs/StoredJudge"
+                }
+              },
+              "additionalProperties": false,
+              "minProperties": 1
+            }
           }
         },
         "dimensions": {
@@ -178,7 +191,8 @@
             "minLength": 1
           },
           "minItems": 1,
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Every default must resolve after the entire change at each affected scope. A definition can be inherited."
         }
       },
       "additionalProperties": false
@@ -516,13 +530,26 @@
             "properties": {
               "targets": {
                 "$ref": "#/$defs/EffectiveJudge"
-              },
-              "excerpt": {
-                "$ref": "#/$defs/EffectiveJudge"
               }
             },
             "additionalProperties": false,
             "minProperties": 1
+          },
+          "description": "Readings can assess tone for both targets and excerpt. All other dimensions and direct classifications use targets only.",
+          "properties": {
+            "tone": {
+              "type": "object",
+              "properties": {
+                "targets": {
+                  "$ref": "#/$defs/EffectiveJudge"
+                },
+                "excerpt": {
+                  "$ref": "#/$defs/EffectiveJudge"
+                }
+              },
+              "additionalProperties": false,
+              "minProperties": 1
+            }
           }
         },
         "dimensions": {
@@ -678,6 +705,109 @@
           ]
         }
       }
+    },
+    "SettingsClearPath": {
+      "description": "Remove the override at this path. A missing override has no effect. Stop at the provider pair, options object, default list or dimension definition. A judge or group path removes its overrides at this scope only.",
+      "oneOf": [
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "recognition"
+            },
+            {
+              "enum": [
+                "provider",
+                "prompt",
+                "options",
+                "execution_timeout_ms",
+                "queue_timeout_ms",
+                "input_limit_bytes",
+                "omission_min_confidence"
+              ]
+            }
+          ],
+          "minItems": 1,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "summary",
+                "addressees"
+              ]
+            },
+            {
+              "enum": [
+                "provider",
+                "prompt",
+                "options",
+                "execution_timeout_ms",
+                "queue_timeout_ms",
+                "input_limit_bytes"
+              ]
+            }
+          ],
+          "minItems": 1,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "dimensions"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ],
+          "minItems": 1,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "default_dimensions"
+            }
+          ],
+          "minItems": 1,
+          "items": false
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "classifications"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "enum": [
+                "targets",
+                "excerpt"
+              ]
+            },
+            {
+              "enum": [
+                "provider",
+                "prompt",
+                "options",
+                "execution_timeout_ms",
+                "queue_timeout_ms",
+                "input_limit_bytes"
+              ]
+            }
+          ],
+          "minItems": 1,
+          "items": false
+        }
+      ]
     }
   }
 }

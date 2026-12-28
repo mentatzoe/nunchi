@@ -22,10 +22,12 @@
     "id": 114,
     "error": {
       "code": 1001,
-      "message": "Cannot set a value and clear a path below it.",
+      "message": "Set the topic or clear its owner in this change. The two paths overlap.",
       "data": {
         "code": "invalid_input",
-        "part": "set_room"
+        "part": "set_room",
+        "reason": "overlapping_paths",
+        "path": "/params/clear/0"
       }
     }
   }

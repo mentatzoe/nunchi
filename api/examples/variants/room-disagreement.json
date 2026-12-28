@@ -26,10 +26,12 @@
     "id": 33,
     "error": {
       "code": 1001,
-      "message": "The target belongs to another room.",
+      "message": "Select a target in the requested room.",
       "data": {
         "code": "invalid_input",
-        "part": "request_reading"
+        "part": "request_reading",
+        "reason": "room_mismatch",
+        "path": "/params/targets/0"
       }
     }
   }

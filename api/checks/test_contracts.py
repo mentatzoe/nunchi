@@ -98,7 +98,7 @@ class Exchanges(ContractCase):
                 req, res = pair["request"], pair["response"]
                 valid = path.stem not in {
                     "invalid-params", "unsavable-window", "incomplete-provider", "unsafe-provider",
-                    "reserved-option"
+                    "reserved-option", "partial-provider-clear", "unsupported-scope"
                 }
                 self.check("requests", req, valid)
                 self.check("responses", res)
@@ -141,9 +141,9 @@ class Exchanges(ContractCase):
             for event in result["events"]:
                 self.check("requests/record_events#/$defs/event", event)
         if method in ("classify", "request_reading"):
-            self.check_assessment(method, args, result)
+            self.check_assessment(method, args, result, case)
 
-    def check_assessment(self, method, args, result):
+    def check_assessment(self, method, args, result, case):
         settings = example("fetch_settings")["response"]["result"]["settings"]
         targets = result["targets"]
         if all(t.get("kind") == "event" for t in args["targets"]):
@@ -187,6 +187,9 @@ class Exchanges(ContractCase):
                     self.assertIn(record, result["records_used"])
 
         dims = settings["dimensions"]
+        if case == "unsupported-scope-reading":
+            for name, definition in variant("custom-dimension")["request"]["params"]["set"]["dimensions"].items():
+                dims[name] = {"value": definition, "source": "room"}
         seen = set()
         for row in result["classifications"]:
             key = (row["scope"], row["dimension"])
@@ -280,6 +283,8 @@ class Protocol(ContractCase):
             for code, name in errors.items():
                 with self.subTest(method=method, error=name):
                     data = {"part": method, "code": name}
+                    if code == 1001:
+                        data.update(reason="domain_rule", path="/params")
                     if code == 1002 and method in lookup_paths:
                         data["path"] = lookup_paths[method]
                     if code == 1007:
@@ -293,6 +298,8 @@ class Protocol(ContractCase):
                     self.check(schema, response, False)
             for code in (-32700, -32600, -32601, -32602, -32603):
                 error = dict(code=code, message="Invalid request")
+                if code == -32602:
+                    error["data"] = dict(reason="invalid_parameter", path="/params")
                 request_id = None if code in (-32700, -32600) else "1"
                 self.check(schema, dict(jsonrpc="2.0", id=request_id, error=error))
 

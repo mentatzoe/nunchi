@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "delete_participant · request",
-  "description": "Remove the participant, memberships and scoped overrides. Never reassign this ID.",
+  "description": "Remove all settings and memberships for this ID and its profile if present. Repeating the request succeeds. Never reassign the ID.",
   "type": "object",
   "properties": {
     "jsonrpc": {

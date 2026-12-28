@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "delete_participant · response",
-  "description": "Null on success. Author IDs on historical events survive.",
+  "description": "Return null even when no profile or overrides remain. Keep historical author IDs.",
   "oneOf": [
     {
       "type": "object",

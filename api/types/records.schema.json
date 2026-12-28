@@ -570,7 +570,20 @@
               "const": "failed"
             },
             "error": {
-              "$ref": "../types/rpc.schema.json#/$defs/PartError"
+              "$ref": "../types/rpc.schema.json#/$defs/PartError",
+              "if": {
+                "properties": {
+                  "code": {
+                    "const": "invalid_input"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "reason",
+                  "path"
+                ]
+              }
             },
             "event": {
               "$ref": "#/$defs/EventRef"

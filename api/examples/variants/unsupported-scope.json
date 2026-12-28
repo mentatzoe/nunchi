@@ -1,0 +1,37 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 136,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "Trivia"
+      },
+      "set": {
+        "classifications": {
+          "brevity": {
+            "excerpt": {
+              "input_limit_bytes": 4096
+            }
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 136,
+    "error": {
+      "code": -32602,
+      "message": "Only tone supports the full excerpt. Use targets if you intend to assess the selected messages.",
+      "data": {
+        "reason": "unsupported_scope",
+        "path": "/params/set/classifications/brevity/excerpt",
+        "settings_changed": false,
+        "allowed_scopes": [
+          "targets"
+        ]
+      }
+    }
+  }
+}

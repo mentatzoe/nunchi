@@ -114,15 +114,42 @@
           ]
         },
         "path": {
-          "type": "string",
-          "pattern": "^/params(?:/(?:[^~/]|~[01])+)+$",
-          "description": "JSON Pointer to the first unresolved field in the original request. Required for not_found and ambiguous_match on reads, including lookups by ID. Array indices start at zero."
+          "$ref": "#/$defs/InputPath"
         },
         "candidates": {
           "$ref": "#/$defs/Candidates"
         },
         "more": {
           "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/InputReason"
+        },
+        "settings_changed": {
+          "const": false
+        },
+        "affected_defaults": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "$ref": "../types/settings.schema.json#/$defs/Scope"
+              },
+              "dimension": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "scope",
+              "dimension"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Stored defaults that would lose their definition, by source scope and dimension."
         }
       },
       "required": [
@@ -200,7 +227,8 @@
               "code": {
                 "enum": [
                   "ambiguous_match",
-                  "not_found"
+                  "not_found",
+                  "invalid_input"
                 ]
               }
             }
@@ -221,6 +249,107 @@
             "required": [
               "path"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "not_found",
+                  "ambiguous_match"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^/params(?:/(?:[^~/]|~[01])+)+$",
+                "description": "JSON Pointer to the first unresolved field in the original request. Required for not_found and ambiguous_match on reads, including lookups by ID. Array indices start at zero."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "invalid_input"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "path",
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                },
+                {
+                  "required": [
+                    "affected_defaults"
+                  ]
+                },
+                {
+                  "required": [
+                    "settings_changed"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "undefined_default_dimension"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "part": {
+                "const": "set_judge_settings"
+              }
+            },
+            "required": [
+              "affected_defaults",
+              "settings_changed"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "affected_defaults"
+                  ]
+                }
+              ]
+            }
           }
         }
       ]
@@ -412,6 +541,12 @@
             "queue",
             "execution"
           ]
+        },
+        "reason": {
+          "$ref": "#/$defs/InputReason"
+        },
+        "path": {
+          "$ref": "#/$defs/InputPath"
         }
       },
       "required": [
@@ -441,6 +576,42 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "path"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "option_rejected"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "provider_failed"
+              }
+            }
+          }
         }
       ]
     },
@@ -466,7 +637,33 @@
         "code",
         "message"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  -32602
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/ParameterErrorData"
+              }
+            }
+          }
+        }
+      ]
     },
     "ProtocolFailure": {
       "type": "object",
@@ -649,6 +846,130 @@
         "request_reading",
         "classify",
         "fetch_settings"
+      ]
+    },
+    "InputPath": {
+      "description": "JSON Pointer relative to the individual request. Point at the supplied field, or the closest supplied container for a missing field. Use the empty string only for missing params. Escape ~ as ~0 and / as ~1.",
+      "type": "string",
+      "pattern": "^(?:/params(?:/(?:[^~/]|~[01])*)*)?$"
+    },
+    "InputReason": {
+      "description": "Stable reason for recovery. Use invalid_parameter or domain_rule when no more specific reason applies.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "ParameterErrorData": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/InputReason"
+        },
+        "path": {
+          "$ref": "#/$defs/InputPath"
+        },
+        "settings_changed": {
+          "const": false
+        },
+        "suggested_clear": {
+          "$ref": "../types/settings.schema.json#/$defs/SettingsClearPath"
+        },
+        "allowed_scopes": {
+          "const": [
+            "targets"
+          ]
+        }
+      },
+      "required": [
+        "reason",
+        "path"
+      ],
+      "additionalProperties": false,
+      "description": "Invalid arguments. No changes were applied. A suggested clear path requires a new request.",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "incomplete_provider_override",
+                  "partial_options",
+                  "partial_dimension",
+                  "partial_default_dimensions"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "suggested_clear",
+              "settings_changed"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "suggested_clear"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "unsupported_scope"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "allowed_scopes",
+              "settings_changed"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "allowed_scopes"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "reserved_option",
+                  "unsavable_window",
+                  "incomplete_provider",
+                  "invalid_endpoint"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "settings_changed"
+            ]
+          }
+        }
       ]
     }
   }

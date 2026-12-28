@@ -21,7 +21,12 @@
     "id": 130,
     "error": {
       "code": -32602,
-      "message": "Set the model in the provider pair, outside options."
+      "message": "Set the model in the provider pair, outside options.",
+      "data": {
+        "reason": "reserved_option",
+        "path": "/params/set/recognition/options/model",
+        "settings_changed": false
+      }
     }
   }
 }

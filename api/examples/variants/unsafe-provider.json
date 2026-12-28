@@ -16,7 +16,12 @@
     "id": 119,
     "error": {
       "code": -32602,
-      "message": "Use a connection name or an HTTP(S) base URL without user information, query or fragment."
+      "message": "Use a connection name or an HTTP(S) base URL without user information, query or fragment.",
+      "data": {
+        "reason": "invalid_endpoint",
+        "path": "/params/provider/endpoint",
+        "settings_changed": false
+      }
     }
   }
 }

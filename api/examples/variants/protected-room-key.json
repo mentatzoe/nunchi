@@ -17,10 +17,12 @@
     "id": 113,
     "error": {
       "code": 1001,
-      "message": "Cannot clear the room key.",
+      "message": "Remove the room_id clear path. A room keeps its ID.",
       "data": {
         "code": "invalid_input",
-        "part": "set_room"
+        "part": "set_room",
+        "reason": "protected_key",
+        "path": "/params/clear/0"
       }
     }
   }

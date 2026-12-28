@@ -20,7 +20,12 @@
     "id": 82,
     "error": {
       "code": -32602,
-      "message": "Use through on fetch_excerpt, request_reading or classify. It cannot be saved as a default."
+      "message": "Use through on fetch_excerpt, request_reading or classify. It cannot be saved as a default.",
+      "data": {
+        "reason": "unsavable_window",
+        "path": "/params/window",
+        "settings_changed": false
+      }
     }
   }
 }

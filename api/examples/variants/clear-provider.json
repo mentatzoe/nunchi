@@ -1,0 +1,32 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 133,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "Trivia"
+      },
+      "clear": [
+        [
+          "recognition",
+          "provider"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 133,
+    "result": {
+      "scope": {
+        "room_id": "Trivia"
+      },
+      "settings": {
+        "recognition": {
+          "execution_timeout_ms": 5000
+        }
+      }
+    }
+  }
+}

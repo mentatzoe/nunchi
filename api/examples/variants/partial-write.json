@@ -45,7 +45,9 @@
         "error": {
           "code": "invalid_input",
           "part": "events[1]",
-          "message": "Missing event_id."
+          "message": "Missing event_id.",
+          "reason": "missing_field",
+          "path": "/params/events/1"
         }
       },
       {

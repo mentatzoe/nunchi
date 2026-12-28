@@ -15,7 +15,9 @@
       "message": "Select at least one target.",
       "data": {
         "code": "invalid_input",
-        "part": "classify"
+        "part": "classify",
+        "reason": "empty_targets",
+        "path": "/params/targets"
       }
     }
   }

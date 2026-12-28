@@ -537,11 +537,40 @@
             }
           },
           "then": {
-            "properties": {
-              "dimension": {
-                "const": "tone"
+            "description": "A non-tone excerpt entry can only report an unsupported job encountered at execution. It cannot carry a judgement.",
+            "anyOf": [
+              {
+                "properties": {
+                  "dimension": {
+                    "const": "tone"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "assessment": {
+                    "properties": {
+                      "status": {
+                        "const": "failed"
+                      },
+                      "error": {
+                        "required": [
+                          "reason"
+                        ],
+                        "properties": {
+                          "code": {
+                            "const": "invalid_input"
+                          },
+                          "reason": {
+                            "const": "unsupported_scope"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
-            }
+            ]
           }
         },
         {
@@ -629,7 +658,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Count events after the final target and return the latest event in the room from the same read. At zero the final target is the latest. If unavailable return the error alone."
+      "description": "Count events after the final target and return the latest event from the same read. At zero the final target is the latest. On failure, replace only the count and latest reference with an error inside newer_events."
     },
     "Reading": {
       "type": "object",

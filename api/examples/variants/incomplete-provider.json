@@ -15,7 +15,12 @@
     "id": 91,
     "error": {
       "code": -32602,
-      "message": "A provider requires both endpoint and model."
+      "message": "Supply the model alongside the endpoint. No settings changed.",
+      "data": {
+        "reason": "incomplete_provider",
+        "path": "/params/provider",
+        "settings_changed": false
+      }
     }
   }
 }

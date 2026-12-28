@@ -19,10 +19,12 @@
     "id": 115,
     "error": {
       "code": 1001,
-      "message": "Cannot traverse a scalar metadata value.",
+      "message": "Language is a scalar. Clear the language field itself or leave it unchanged.",
       "data": {
         "code": "invalid_input",
-        "part": "set_room"
+        "part": "set_room",
+        "reason": "non_object_path",
+        "path": "/params/clear/0"
       }
     }
   }

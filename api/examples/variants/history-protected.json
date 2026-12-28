@@ -12,10 +12,12 @@
     "id": 24,
     "error": {
       "code": 1001,
-      "message": "Deleting this room requires explicit history deletion.",
+      "message": "This room has recorded events. Keep the room or explicitly set delete_history to true to remove its history. Nothing was deleted.",
       "data": {
         "code": "invalid_input",
-        "part": "delete_room"
+        "part": "delete_room",
+        "reason": "history_protected",
+        "path": "/params/room_id"
       }
     }
   }

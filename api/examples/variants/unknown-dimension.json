@@ -21,10 +21,12 @@
     "id": 26,
     "error": {
       "code": 1001,
-      "message": "Unknown classification dimension.",
+      "message": "Check the available dimensions with fetch_settings or define this dimension before retrying.",
       "data": {
         "code": "invalid_input",
-        "part": "classify"
+        "part": "classify",
+        "reason": "unknown_dimension",
+        "path": "/params/dimensions/0"
       }
     }
   }

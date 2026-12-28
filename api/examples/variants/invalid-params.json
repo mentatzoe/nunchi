@@ -13,7 +13,11 @@
     "id": 34,
     "error": {
       "code": -32602,
-      "message": "Expected a non-empty events array."
+      "message": "Supply at least one event. No events were recorded.",
+      "data": {
+        "reason": "empty_batch",
+        "path": "/params/events"
+      }
     }
   }
 }

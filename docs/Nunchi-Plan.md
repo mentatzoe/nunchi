@@ -60,6 +60,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 - Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID. Implement [named connections](../api/README.md#connections), independent store and provider selection and atomic updates to the user file. Keep credential values outside the API and store.
 - Validate [start-up settings and store paths](../api/README.md#start-up-and-store-paths) before accepting input or opening a store. Capture the starting directory once. Return the absolute path and persist it when explicitly saved. Serialise configuration changes. Bind each accepted request to one configuration.
 - Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently.
+- Implement [input recovery](../api/README.md#recovering-from-errors) in the shared validator. Use a stable reason, request-relative pointer and safe correction. Preserve item errors inside accepted imports.
 - Apply each [room or participant patch](../api/README.md#updating-rooms-and-participants) atomically. Store event order and links. Resolve selectors against a single snapshot.
 
 **Acceptance tests.** Run the [configuration and record checks](../evals/README.md#configuration-record-writes-and-lookup) using just the five operations above. Import edits and deletions through `record_events`. Use `fetch` for all lookups and retries. Send a malformed line followed by a valid call and verify both replies.
@@ -121,7 +122,8 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 - Resolve each field from participant in room, participant, room, global, then configured default. Report its source. Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing the model.
 - [Inspect settings without a default](../api/examples/variants/settings-without-default.json). Preserve the room’s recognition provider and omit unresolved providers. Repeat with an incomplete start-up pair.
 - Apply the same URL validation to stored judge overrides. Verify an unsafe selector changes nothing and never appears in diagnostics or saved values.
-- Resolve the endpoint and model together, each judge’s options together and each dimension’s question and categories together. Verify a second process reads the same stored settings.
+- Validate the combined patch under the write lock. Check inherited definitions across affected scopes. Compare a [blocked removal](../api/examples/variants/dimension-in-use.json) with the [combined correction](../api/examples/variants/remove-dimension.json). A second process sees only the previous or the corrected settings.
+- Set and clear the provider pair, judge options, default list and dimension definition as whole values. Check the suggested path for partial clears. Clear twice and inspect inherited sources. Prevent custom excerpt settings and verify rejected changes leave unrelated values intact.
 - Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. Reject event and time boundaries in both saved scopes with `-32602`. Verify the effective default and source are unchanged.
 
 ## Functional implementation
@@ -155,7 +157,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 | Exercise | Required result |
 | --- | --- |
 | Compare room `fetch` with both lists | Parent, immediate children and current members agree. Reject cycles. Roles remain local. History comes from `search_events`. |
-| Delete a profile or a room | Removing a profile clears its settings and memberships but preserves author IDs. Reject deletion of a populated room without explicit history deletion, leaving everything intact. On success remove room data and detach children with their histories intact. |
+| Delete a profile or a room | Delete twice by ID with and without a profile. Clear memberships and all participant settings. Preserve author IDs. Reject deletion of a populated room without explicit history deletion, leaving everything intact. On success remove room data and detach children with their histories intact. |
 | Import a deletion before its original and edit | Preserve both texts and the deletion as separate linked events. Use `fetch_related_events` to verify the unresolved link before the original arrives and both incoming links afterwards. Check automatic registration, replay and conflicts through both shortcuts and `record_events`. |
 | Search by author and last speaker | Use IDs before profile creation and after deletion. The history and the last-message boundary remain unchanged. |
 | Import time ties in reverse order | Use `timestamp` when present, otherwise `registered_at`. Use that instant for time filters and duration windows. At ties, sort by `order` with missing values last, then by event ID in binary UTF-8 order. Check both caller and automatic registration times. |
@@ -201,7 +203,7 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Acceptance tests.** Run the [classification checks](../evals/README.md#settings-and-execution). Include a notice and a question. Verify zero recognition calls and one result per dimension over both targets. Each result has its own category, score and confidence. An explicit non-empty list replaces the defaults. In both calls reject `dimensions: []` with `-32602` and unknown dimensions with `1001 invalid_input`.
 
-**Compare with a reading.** With both operations available, use identical arguments and settings. Compare a dimension only when the assessed events and scope match. Only readings add excerpt tone. For the [scene 24 survey](../evals/scenes/cases.jsonl#L4), teasing and a request for brevity can coexist. Verify that adding brevity preserves the evidence and settings for teasing. Record any change in judgement without requiring either answer.
+**Compare with a reading.** With both operations available, use identical arguments and settings. Compare a dimension only when the assessed events and scope match. Only readings add excerpt tone. Inject an [unsupported job](../api/examples/variants/unsupported-scope-reading.json) in the reading tests. Verify it makes no model call, leaves supported judgements intact and cannot affect a summary-only reading. For the [scene 24 survey](../evals/scenes/cases.jsonl#L4), teasing and a request for brevity can coexist. Verify that adding brevity preserves the evidence and settings for teasing. Record any change in judgement without requiring either answer.
 
 ### Multi-target social interpretation
 
@@ -275,7 +277,7 @@ Identify the events needed for each specified output before varying the window. 
 
 **Acceptance tests.**
 
-- Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Check bad import items still reach per-item validation. Compare [CLI output](../api/README.md#cli-output) on a terminal, pipe and redirected file, then force both formats. JSON emits the exact result or error value. Verify `null`, arrays, per-item failures and rejected calls.
+- Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Run the [recovery checks](../evals/README.md#recovery-across-interfaces) with every operation. Check bad import items still reach per-item validation. Compare [CLI output](../api/README.md#cli-output) on a terminal, pipe and redirected file, then force both formats. JSON emits the exact result or error value. Verify `null`, arrays, per-item failures and rejected calls.
 - Check the exact [ten default tools](../api/README.md#records-and-updates) and the [explicit selection](../api/examples/tool_definitions.json). Request `delete_room` alone and verify that it replaces the selection. Exercise that method against an empty test room.
 - Interleave malformed input, independent calls, a conflicting active ID, a batch and cancellation. Preserve the original request on ID conflict. Omit notification replies. Stop cancelled work, retain committed writes and return exactly one final reply to the original request.
 - Repeat the [start-up cases](../evals/README.md#start-up-and-store-paths) for individual commands, including JSON mode. Verify diagnostics stay off standard output. Drain accepted work on end of input. Cancel outstanding work on a broken output pipe. Close database and HTTP resources in both cases.
