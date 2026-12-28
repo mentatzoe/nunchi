@@ -83,7 +83,8 @@
           ]
         },
         "connections": {
-          "$ref": "../types/settings.schema.json#/$defs/Connections"
+          "$ref": "../types/settings.schema.json#/$defs/Connections",
+          "description": "Return the active definitions, preserving explicit protocols and leaving omitted ones implicit. Keys are environment variable names only."
         }
       },
       "required": [

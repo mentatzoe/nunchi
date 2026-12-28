@@ -339,7 +339,7 @@
               "type": "null"
             }
           ],
-          "description": "Null means unavailable. Zero is a measured value."
+          "description": "Support for the selected category. For a Choice decision use the probability assigned to that category. Null means unavailable. Zero is a measured value."
         },
         "confidence": {
           "oneOf": [
@@ -352,7 +352,7 @@
               "type": "null"
             }
           ],
-          "description": "Null means unavailable. Zero is a measured value."
+          "description": "Certainty reported by the method. It may derive from the same distribution as the score. Null means unavailable. Zero is a measured value."
         },
         "records_used": {
           "type": "array",
@@ -360,7 +360,7 @@
             "$ref": "#/$defs/EvidenceRef"
           },
           "uniqueItems": true,
-          "description": "References to the records this judgement relied on. Each must also appear in the top-level records_used."
+          "description": "References to the records this judgement relied on. Each must also appear in the top-level records_used. Use an empty list when the method identifies no individual records."
         }
       },
       "required": [

@@ -38,6 +38,65 @@ class Connections(ContractCase):
         self.assertEqual(cfg["provider"], example("configure")["request"]["params"]["provider"])
         self.assertIn(cfg["provider"]["endpoint"], cfg["connections"])
 
+    def test_protocols_belong_to_connections(self):
+        setup = variant("connection-protocols")
+        params = setup["request"]["params"]
+        connections = params["connections"]
+        self.assertEqual(setup["response"]["result"]["connections"], connections)
+        protocols = {"chat_completions", "responses", "anthropic_messages",
+                     "gemini_interactions", "openrouter_decisions"}
+        self.assertEqual({c["protocol"] for c in connections.values()}, protocols)
+        entry = load(API / "types/settings.schema.json")["$defs"]["Connection"]
+        protocol = entry["properties"]["protocol"]
+        self.assertEqual(set(protocol["enum"]), protocols)
+        self.assertEqual(protocol["default"], "chat_completions")
+        local = variant("connections")["request"]["params"]["connections"]["local-chat"]
+        self.assertNotIn("protocol", local)
+        self.assertEqual(connections["chat"]["url"], connections["choices"]["url"])
+        self.assertNotEqual(connections["chat"]["key_env"], connections["choices"]["key_env"])
+        provider = params["provider"]
+        self.assertEqual(connections[provider["endpoint"]]["protocol"], "chat_completions")
+        self.params("configure", {"provider": dict(provider, protocol="responses")}, False)
+        self.params("set_judge_settings", {"scope": {}, "set": {
+            "summary": {"provider": dict(provider, protocol="responses")}}}, False)
+
+    def test_connection_protocol_and_schema_support_in_both_directions(self):
+        result = variant("connection-protocols")["response"]["result"]
+        url = "https://gateway.example/v1"
+
+        def check(entry, valid):
+            connections = {"gateway": entry}
+            self.params("configure", {"connections": connections, "save": True}, valid)
+            self.check("responses/configure#/$defs/result",
+                       dict(result, provider=None, connections=connections), valid)
+
+        check({"url": url, "schema_models": ["m"]}, True)
+        for value in (None, 1, "", "auto", "Responses", ["responses"]):
+            with self.subTest(protocol=value):
+                check({"url": url, "protocol": value}, False)
+        for entry in result["connections"].values():
+            with self.subTest(protocol=entry["protocol"]):
+                check(entry, True)
+                for models in ([], ["m"]):
+                    check(dict(entry, schema_models=models), entry["protocol"] != "openrouter_decisions")
+
+    def test_room_can_select_decisions_for_each_classification_scope(self):
+        connections = variant("connection-protocols")["response"]["result"]["connections"]
+        pair = variant("classification-providers")
+        settings = pair["request"]["params"]["set"]
+        self.assertEqual(pair["response"]["result"]["settings"], settings)
+        summary = settings["summary"]["provider"]["endpoint"]
+        self.assertEqual(connections[summary]["protocol"], "responses")
+        jobs = settings["classifications"]
+        self.assertEqual(set(jobs["tone"]), {"targets", "excerpt"})
+        self.assertEqual(set(jobs["brevity"]), {"targets"})
+        self.assertIn("brevity", settings["dimensions"])
+        for scopes in jobs.values():
+            for judge in scopes.values():
+                provider = judge["provider"]
+                self.assertEqual(set(provider), {"endpoint", "model"})
+                self.assertEqual(connections[provider["endpoint"]]["protocol"], "openrouter_decisions")
+
     def test_store_paths_in_requests_and_effective_settings(self):
         folder = PurePosixPath("/home/alice/project")
         saved = variant("save-store")
@@ -95,6 +154,16 @@ class Connections(ContractCase):
 
 
 class JudgeConfiguration(ContractCase):
+    def test_classification_without_individual_citations(self):
+        value = {"category": "unclear", "score": 0.5, "confidence": None, "records_used": []}
+        schema = "types/assessments#/$defs/Classification"
+        self.check(schema, value)
+        for field in ("score", "confidence"):
+            for number in (0, 1, None, -0.1, 1.1, "0.5"):
+                with self.subTest(field=field, value=number):
+                    self.check(schema, value | {field: number}, number in (0, 1, None))
+        self.check(schema, dict(value, choice="unclear"), False)
+
     def test_same_participant_key_before_profile_creation(self):
         saved = variant("settings-before-profile")
         scope = saved["request"]["params"]["scope"]
@@ -135,6 +204,10 @@ class JudgeConfiguration(ContractCase):
                             (None, False), ([], False)] + [
                                 ({key: "reserved"}, False) for key in (
                                     "messages", "model", "response_format", "stream", "tools",
+                                    "protocol", "instructions", "text", "store", "background",
+                                    "previous_response_id", "previous_interaction_id", "conversation",
+                                    "system", "output_config", "system_instruction", "generation_config",
+                                    "questions", "state", "agent", "x-api-key", "x-goog-api-key",
                                     "api_key", "headers", "extra_body", "base_url", "timeout")]:
             with self.subTest(options=options):
                 for name in ("Judge", "Recognition"):
