@@ -16,7 +16,7 @@ Integrations with caller applications are **out of scope**. These include MCP br
 | --- | --- | --- |
 | [Capability model] | What the library must do and for whom | Agreed |
 | [Design] | Public contracts, architecture and verification criteria | Agreed |
-| [API contracts](../api/README.md) | JSON schemas and examples for all 21 operations | In review |
+| [API contracts](../api/README.md) | JSON schemas and examples for all 21 operations | Agreed |
 | [Technical design] | Python implementation and JSON-RPC call sequences | Agreed |
 | [Implementation plan] | Tasks, dependencies, acceptance criteria and evaluations | Agreed |
 | Build and verification | Evidence that the library works as intended | Implementation paused |

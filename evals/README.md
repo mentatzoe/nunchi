@@ -1,16 +1,25 @@
 # Nunchi evaluation index
 
+[Offline contract checks](../api/README.md#validating-the-contracts) validate the published inputs and examples. Run the following checks against the library as each [implementation stage](../docs/Nunchi-Plan.md#implementation-stages) becomes available. Use fixed outputs for contract checks and actual judgements for behavioural comparisons.
+
 | Stage | Cases and checks |
 | --- | --- |
-| [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [Single events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
-| [After recognition](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Social readings](#social-readings-and-classifications) · [42 original scenes](scenes/README.md) |
-| [Across stages](../docs/Nunchi-Plan.md#implementation-stages) | [Run API checks](../api/README.md#validating-the-contracts) · [Identification](#record-identification) · [Verification checks](#verification-checks) · [Execution](#execution) · [Release](#release) |
+| [Core API](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | [Identification and retries](#record-identification) · [Writes and history](#records-and-settings) |
+| [Settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
+| [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [25 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
+| [Rooms and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
+| [Single-target readings](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Context](#context-and-assessment-methods) |
+| [Classification](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | [Dimensions](#settings-and-execution) · [Direct classification and readings](#social-readings-and-classifications) |
+| [Multi-target readings](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | [Evidence and limits](#reading-evidence) · [Mixed targets](#interpretation-eligibility) |
+| [Assessment evaluation](../docs/Nunchi-Plan.md#assessment-evaluation-and-default-selection) | [Methods and windows](#context-and-assessment-methods) · [Four selections](#social-readings-and-classifications) · [42 original scenes](scenes/README.md) |
+| [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | [Protocol, parity and failure handling](#execution) |
+| [Release qualification](../docs/Nunchi-Plan.md#release-qualification) | [Installation, recovery, performance and held-out checks](#release) |
 
 ## Recognition cases
 
 **Is this event communication between participants?** [Capability](../docs/Nunchi-Capability-Model.md#recognise-conversation) · [`recognise` contract](../docs/Nunchi-Design.md#conversation-recognition) · [Case specifications](../docs/Nunchi-Design.md#recognising-conversation)
 
-Each case records one event in a fresh store and calls `recognise`. Only the recorded event reaches the judge. The [25 inputs](recognition/events.jsonl) and [18 expected categories](recognition/expectations.jsonl) are separate. Seven cases have no answer key.
+Reserve matched variants together before tuning. Each case records one event in a fresh store and calls `recognise`. Only the recorded event reaches the judge. The [25 inputs](recognition/events.jsonl) and [18 expected categories](recognition/expectations.jsonl) are separate. Seven cases have no answer key.
 
 [Triggers](#triggers) · [Source](#source) · [Reactions](#reactions) · [Messages and notices](#messages-and-notices) · [Uncertain evidence](#uncertain-evidence) · [Export requests](#exporting-a-case)
 
@@ -118,7 +127,7 @@ Compare `result.recognition` with `result.interpreted_events` and `result.omissi
 
 [Original scenes](scenes/README.md) · [Design checks](../docs/Nunchi-Design.md#social-readings-and-classifications) · [Classification contract](../docs/Nunchi-Design.md#classification-without-a-reading)
 
-The [design](../docs/Nunchi-Design.md#social-readings-and-classifications) specifies four selections. Use `python evals/export.py 25-offer` for a named lookup or append `--ids` for stable references. Each pair of `request_reading` and `classify` calls uses identical arguments. The initial window includes all events through the last target. Compare shorter excerpts by changing the same window in both calls.
+Begin after standalone recognition has been verified. Reserve whole scenes before tuning, keeping both scene 25 selections together. The [design](../docs/Nunchi-Design.md#social-readings-and-classifications) specifies four selections. Use `python evals/export.py 25-offer` for a named lookup or append `--ids` for stable references. Each pair of `request_reading` and `classify` calls uses identical arguments. The initial window includes all events through the last target. Compare shorter excerpts by changing the same window in both calls.
 
 | Case and transcript | Targets | Output to assess |
 | --- | --- | --- |
@@ -131,7 +140,7 @@ The [design](../docs/Nunchi-Design.md#social-readings-and-classifications) speci
 - **Summary.** Review `result.summary.value.text` for the stated social distinction on the two labelled cases. Mark it correct, incorrect or missing. Silence about an offer gives no evidence either way. There is no separate response field for the person who answered or an offer to host.
 - **Classification.** Compare `result.classifications` for `scope: "targets"` and the same dimension only when the assessed event lists match. Record category, score and confidence from `assessment.value`. Only a reading includes excerpt tone. Record omissions, unrequested parts, failures and missing values separately.
 
-Report the distribution of open interpretations and disagreements without a pass mark. The library’s assessment ends before any decision about speaking or acting.
+Only `07-address` has an audience key. Keep all variants of that exchange in the same set. Report the distribution of open interpretations and disagreements without a pass mark. The library’s assessment ends before any decision about speaking or acting.
 
 ### Context and assessment methods
 
@@ -152,7 +161,7 @@ Report the distribution of open interpretations and disagreements without a pass
 
 ## Verification checks
 
-[Records and settings](#records-and-settings) · [Execution](#execution) · [Release](#release)
+[Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Release](#release)
 
 ### Record identification
 
@@ -165,29 +174,48 @@ Report the distribution of open interpretations and disagreements without a pass
 | [No match](../api/examples/variants/selector-not-found.json) | Distinguish a missing singular target from a successful [empty search](../api/examples/variants/search-empty.json). |
 | [Missing viewpoint profile](../api/examples/variants/missing-profile.json) | Supply a participant ID without a profile. Check the ID and missing reference. Repeat with an unresolved name and expect `not_found`. |
 | [Separate time ranges](../api/examples/variants/reading-by-range.json) | Vary the search interval without changing the matched event. The reading window stays fixed. |
+| [Repeated text](../api/examples/variants/reading-latest.json) | Apply every filter before selecting the latest event. Never choose among rooms or people this way. Check the [relative interval](../api/examples/variants/reading-within.json) against the request start. |
+| [Room mismatch](../api/examples/variants/room-disagreement.json) | Reject contradictory room and target IDs with `invalid_input` before assessment. |
 | [Stable writes](../api/README.md#identification-by-operation) | Reject selectors in mutations, membership references, stored links and saved windows. |
 
 ### Records and settings
 
 | Specification | Check or comparison |
 | --- | --- |
-| [Persistence](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | Retrieve all three Trivia messages after restart |
+| [Persistence](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | Fetch all three [Trivia events](../api/examples/record_events.json) by reference after restart. Verify their order with `fetch_excerpt` once available. |
 | [Event content](../api/README.md#defaults-and-edge-cases) | Round-trip absent text, empty text, a caption and a reaction symbol. Preserve unfamiliar type, source, trigger and relation strings. |
 | [Metadata updates](../api/examples/variants/room-clear.json) | Omit a field, set it to null in metadata, then clear it. Verify sibling fields and unrelated [memberships](../api/examples/variants/remove-membership.json) survive. |
 | [Search boundaries](../api/examples/search_events.json) | Search adjacent intervals with a message on the boundary. Only the second interval includes it. Change the case of a literal filter. Check continuation with and without a page limit. |
-| [Batch recording](../docs/Nunchi-Design.md#contract-tests) | Preserve valid events around a malformed one |
-| [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room |
+| [Batch recording](../docs/Nunchi-Design.md#contract-tests) | Reject a malformed envelope before writing. For a [bad middle item](../api/examples/variants/partial-write.json) check all three statuses and both committed events. |
+| [Replay conflicts](../docs/Nunchi-Design.md#edits-deletions-and-replay) | Replay unchanged, then alter one field at a time. Check `already_present`, then `id_conflict`. Fetch the unchanged original. Repeat its ID in another room. |
+| [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room. [Profile deletion](../api/examples/delete_participant.json) removes memberships and scoped settings without changing recorded authors. |
 | [Room references](../api/examples/variants/fetch-room-hierarchy.json) | Return only the parent, direct child rooms and current members. Cross-check against the stored parent, `list_rooms` and `list_participants`. Repeat with [no parent or children](../api/examples/variants/fetch-named-room.json). |
 | [Room deletion](../docs/Nunchi-Design.md#contract-tests) | Require explicit history deletion and preserve child rooms |
-| [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Replay, conflicts and out-of-order imports |
+| [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Import changes before the original. Check [incoming links](../api/examples/fetch_related_events.json) once it arrives. Repeat both shortcuts and test replay conflicts. |
 | [Time and sequence](../api/README.md#event-evidence) | Check that event time takes precedence over caller registration time. With both absent, verify that new events share the call’s registration time, keep their supplied order and have no `timestamp`. Repeat for a single edit and deletion. |
 | [Replay with new events](../api/examples/variants/replay-without-type.json) | Advance the test clock. Replay the undated events together with a new undated event. Fetch all three. Only the new event gets the later `registered_at`. Verify time filters and “since last spoke” against the resulting order. |
+| [Continuation](../api/examples/variants/next-page.json) | Rename a participant, advance time and import older and newer events between pages. Return each original match exactly once. Reject a changed query. Start afresh to see new matches. |
+| [Excerpt boundaries](../api/README.md#search-and-context) | Verify each rule and cap in its permitted directions. Check the first recorded event, inclusive duration and endpoint, exclusive forward anchor and the fallback when the participant never spoke. |
+| [Missing type](../api/examples/variants/excerpt-without-type.json) | Count untyped events in excerpts. Exclude them from typed matches. Only a prior explicit `message` changes the last-spoke boundary. |
+
+### Settings and execution
+
+| Specification | Check or comparison |
+| --- | --- |
+| [Process configuration](../docs/Nunchi-Technical-Design.md#scope-of-configuration) | Compare saved and process-only changes. A failed save preserves the active configuration. Verify in-flight calls keep their original store and endpoint. |
+| [Scoped settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | Compare `fetch_settings` with actual execution across all four scopes. Clear the participant timeout and restore the room timeout without replacing its model. Check sources after restart. |
+| [Window inheritance](../api/examples/set_excerpt_window.json) | Compare explicit, room, global and built-in windows. Clear from the most specific stored override outwards. Verify the effective value and source. |
+| [Custom dimensions](../api/examples/variants/custom-dimension.json) | Check defaults and explicit replacement in both calls. Expect `-32602` for `dimensions: []` and `1001 invalid_input` for [unknown dimensions](../api/examples/variants/unknown-dimension.json). |
+| [Direct classification](../api/examples/classify.json) | Include a notice. Assess all distinct targets together, with and without a participant. Expect one result per dimension, no recognition and no excerpt tone. |
+
+### Reading evidence
+
+| Specification | Check or comparison |
+| --- | --- |
 | [Latest event](../api/examples/request_reading.json) | Check the final target at zero, a [later arrival](../api/examples/variants/later-message.json) and an [unavailable count](../api/examples/variants/room-replaced.json). |
-| [Retrieval](../docs/Nunchi-Design.md#contract-tests) | Stable paging across timestamp ties and new arrivals |
-| [Settings and tools](../docs/Nunchi-Design.md#contract-tests) | Inheritance, clearing and explicit tool selection |
-| [Storage](../docs/Nunchi-Design.md#contract-tests) | Late arrivals, room replacement and upgrades |
-| [Scoped settings](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | Restore the inherited timeout and preserve model selection |
-| [Judge inputs](../api/examples/variants/mixed-targets.json) | Compare `records_used` with the distinct references delivered to judges. Check each result’s citations against its own input. Include inputs when a judge fails after starting. Exclude [unused context](../api/examples/variants/window-too-small.json) if no judge received it. |
+| [Duplicate targets](../api/README.md#ambiguity-and-retries) | Select the same event by ID and text out of sequence. Resolve first, deduplicate by reference, then check each result in room order. |
+| [Shared excerpt](../api/examples/variants/shortened.json) | Compare `fetch_excerpt` with the reading before input limits. Reduce one limit and verify every interpreting judge receives the exact shortened excerpt reported. |
+| [Judge inputs](../api/examples/variants/mixed-targets.json) | Compare `records_used` with the distinct references delivered to judges. Repeat for `classify`. Check each result’s citations against its own input. Include inputs when a judge fails after starting. Exclude [unused context](../api/examples/variants/window-too-small.json) if no judge received it. |
 | [Protected context](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | Keep both targets and the intervening event or report the limit |
 
 [Back to index](#nunchi-evaluation-index)
@@ -200,7 +228,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Readings](../docs/Nunchi-Design.md#contract-tests) | Multiple targets, input limits and partial failure |
 | [Providers](../docs/Nunchi-Design.md#contract-tests) | Credentials, endpoint changes and invalid results |
 | [Selecting parts](../api/examples/variants/recognition-only.json) | Compare omitted `parts`, `parts: []` and summary alone. Check `unrequested` separately from `failed` and `omitted`. Reject `dimensions: []`. |
-| [Judge failures](../api/examples/variants/recognition-failed.json) | Force the only judge in recognition to fail, then every judge in a reading. Both return `result` with individual errors. An unresolved target returns a top-level error. |
+| [Judge failures](../api/examples/variants/recognition-failed.json) | Simulate individual failures and total failure for `recognise`, `request_reading` and `classify`. Each operation returns `result` with individual errors even when all judges fail. An unresolved target returns a top-level error. |
 | [Partial results](../docs/Nunchi-Design.md#comparing-assessments) | Invalid category vs failed shared request |
 | [Response validation](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Omitted keys, structured output, JSON text and endpoint isolation |
 | [Concurrent readings](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Queue and execution timeouts, cancellation and slot recovery |
@@ -211,7 +239,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Migration failure](../docs/Nunchi-Technical-Design.md#verification) | Rollback and incompatible schema rejection |
 | [Credential isolation](../docs/Nunchi-Technical-Design.md#verification) | Two credentials and untrusted conversation content |
 | [Request IDs](../docs/Nunchi-Technical-Design.md#protocol-behaviour) | Duplicate active IDs and ignored notifications |
-| [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Tool selection, exit status and standard output |
+| [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Check the [ten default operations](../api/README.md#records-and-updates) and explicit replacement. Test import item failures through a tool, one-shot exit status and clean standard output. |
 | [Protocol](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Malformed input, batches and cancellation during other calls |
 
 [Back to index](#nunchi-evaluation-index)
@@ -228,7 +256,7 @@ Report the distribution of open interpretations and disagreements without a pass
 | [Reading latency](../docs/Nunchi-Technical-Design.md#performance-and-reliability) | Fixed local replies vs live endpoint |
 | [Concurrency](../docs/Nunchi-Technical-Design.md#performance-and-reliability) | Compare 1, 4, 16 and 32 simultaneous calls |
 | [Cost per reading](../docs/Nunchi-Technical-Design.md#performance-and-reliability) | Calls, tokens, cost and completeness |
-| [Held-out event verification](../docs/Nunchi-Plan.md#held-out-verification) | Zero clear conversations skipped and notice ceiling met |
+| [Held-out event verification](../docs/Nunchi-Plan.md#held-out-verification) | Report standalone categories separately. Use `request_reading` to verify zero clear conversations omitted and the frozen notice ceiling met. Count eligible targets even if interpretation fails. Include group sizes and report missing coverage. |
 | [Held-out scene verification](../docs/Nunchi-Plan.md#held-out-verification) | Score only specified expectations. Report open readings without grading. |
 | [Release decision](../docs/Nunchi-Plan.md#held-out-verification) | Installed package passes the agreed checks |
 

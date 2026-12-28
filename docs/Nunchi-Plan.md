@@ -1,213 +1,254 @@
 # Nunchi implementation plan
 
-The first behavioural milestone is verifying whether a single event is communication between participants. Once recognition is verified, the library can build on it to provide a social reading for one participant. The application decides how to act on it.
+The first behavioural milestone is to recognise whether one recorded event is communication between participants. Verify that judgement on isolated events before developing social readings or classification. Applications decide how to use the results.
 
-Nunchi provides the JSON-RPC API, CLI and tool definitions. Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
-
-## API design
-
-Use the [JSON contracts and examples](../api/README.md#operations) for the public format. Verify each handler against the operation description in [Design] and the [defaults and edge cases](../api/README.md#defaults-and-edge-cases). The Pydantic registry described in [Technical design] must reproduce that contract.
-
-**Verify.** Run the [contract checks](../api/README.md#validating-the-contracts) when the interface changes and alongside the implementation tests at each stage. For each method, check the request, result and error shapes against the examples. Verify the boundary between a rejected call, an individual write failure and an unavailable assessment. Check argument and return types independently of the JSON-RPC envelope for the CLI and tools. Verify [identification and retries](../api/README.md#ambiguity-and-retries) for each affected operation. Confirm that writes reject selectors and existing ID-based calls remain valid.
-
-## Delivery milestones
-
-Core API development and preparation of isolated recognition events can proceed in parallel. Room management can start as soon as the core API persists events.
-
-| Milestone | Stages | Outcome |
-| --- | --- | --- |
-| [Foundation](#foundation) | Repository preparation, core API and recognition dataset | Persistent conversation records and reproducible evaluation inputs. |
-| [Functional implementation](#functional-implementation) | Standalone recognition, single-target readings, room management, classification and multi-target readings | All seven capabilities are available through JSON-RPC. |
-| [Empirical validation and integration](#empirical-validation-and-integration) | Assessment evaluation, default selection, CLI and tool integration | Documented defaults supported by measurements and consistent behaviour across all interfaces. |
-| [Release qualification](#release-qualification) | Installation, reliability and independent verification | An installable package with verified behaviour and documented platform support. |
+Nunchi delivers a library with JSON-RPC, a CLI and tool definitions. Integrations with caller applications are **out of scope**, including MCP bridges, agent plugins and agent runners.
 
 ## Implementation stages
 
-Test the interface from the first operation. Evaluate `recognise` independently before preparing social cases or implementing interpretation.
+The repository reset is complete. The [21 API contracts](../api/README.md#operations), [recognition cases](../evals/README.md#recognition-cases) and [scene archive](../evals/scenes/README.md) are available. Start with a clean checkout. Core development and evaluation preparation can proceed in parallel.
 
-| Stage | Scope | Exit criteria |
+| Stage | Depends on | Exit criteria |
 | --- | --- | --- |
-| [Repository and environment preparation](#repository-and-environment-preparation) | Repository reset, clean workspace and approved materials. | The reset commit has an empty tree and the expected parent. The build environment is independent of prior tooling. |
-| [Core API and event persistence](#core-api-and-event-persistence) | Python package, JSON-RPC, operation registry and SQLite storage. | Records survive a restart. Replay, conflicts and invalid requests produce the specified results. |
-| [Recognition dataset](#recognition-dataset) | Single events and matched variants from the design. | Inputs contain only available event evidence. Related variants stay together when reserving events. |
-| [Standalone conversation recognition](#standalone-conversation-recognition) | `recognise`, including uncertainty and failure. | Contract checks pass. Labelled cases and inconclusive evidence have been evaluated separately. |
-| [Single-target social interpretation](#single-target-social-interpretation) | `request_reading`, omission rules, addressees, tone and summary. | The reading preserves evidence and independent results. Changes to the excerpt leave recognition input unchanged. |
-| [Room management and historical retrieval](#room-management-and-historical-retrieval) | Room hierarchy, membership, event links, search and excerpts. | Room changes preserve the required history. Ordering and pagination remain stable during imports. |
-| [Assessment configuration and classification](#assessment-configuration-and-classification) | Scoped settings, custom dimensions and standalone classification. | Overrides persist and clear correctly. Each dimension works independently in classification and in a reading. |
-| [Multi-target social interpretation](#multi-target-social-interpretation) | Target selection, shared evidence, input limits and concurrent updates. | Each target is recognised separately. Interpretation uses one snapshot and reports omissions and limits. |
-| [Assessment evaluation and default selection](#assessment-evaluation-and-default-selection) | Methods, confidence thresholds, dimensions, windows and execution strategies. | Results justify the defaults. Methods, limits and release thresholds are fixed. |
-| [CLI and tool integration](#cli-and-tool-integration) | One-shot commands and tool definitions from the API registry. | All 21 operations behave consistently across interfaces. Transport, cancellation and shutdown checks pass. |
-| [Release qualification](#release-qualification) | Installation, recovery, isolation, performance and held-out evaluations. | The installed package passes the agreed checks on every supported platform. Limitations are documented. |
+| [Environment](#repository-and-environment-preparation) | Agreed specifications | Offline checks pass in an isolated checkout. |
+| [Core API and event persistence](#core-api-and-event-persistence) | Environment | Writes, lookups, replay and retries work across restarts. |
+| [Recognition dataset](#recognition-dataset) | Environment | Single-event requests are reproducible. Each group belongs wholly to the development set or the held-out set. |
+| [Settings](#settings-and-inheritance) | Core API | Stored overrides, clearing and effective values agree across processes. |
+| [Standalone recognition](#standalone-conversation-recognition) | Core API, recognition inputs and participant settings | Evidence isolation and result contracts pass. Review measured errors and uncertainty before starting social interpretation. |
+| [Rooms and history](#room-management-and-historical-retrieval) | Core API, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
+| [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
+| [Classification](#assessment-configuration-and-classification) | Verified recognition, settings and excerpt selection | Direct classification works independently. Compare with a reading once available. |
+| [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
+| [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments | Methods, defaults and release criteria are fixed before held-out evaluation. |
+| [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
+| [Release qualification](#release-qualification) | Selected defaults and verified interfaces | The installed package passes contract, recovery, isolation and held-out checks on the platforms claimed. |
 
-Repeat earlier checks at each stage. Use fixed judge outputs for contract tests and real assessments for behavioural evaluations. Keep evaluation code and data outside the distributed library.
+## API design
+
+Use the [capability model] for scope, [design] for behaviour, [technical design] for implementation and [schemas and complete exchanges](../api/README.md#operations) for the public interface. The [evaluation index](../evals/README.md) links each check to its cases.
+
+**At every stage**, run `python -m unittest discover -s api/checks -v` from the repository root and repeat the implementation tests for all operations delivered so far.
+
+| Check | What establishes acceptance |
+| --- | --- |
+| [Offline contracts](../api/README.md#validating-the-contracts) | The schemas, examples, evaluation inputs and documentation agree. These checks run without the library or a model. |
+| [Running library](../evals/README.md#verification-checks) | Exercise each handler with the published requests. Validate responses, stored effects and failures. Use a controlled clock and fixed judge outputs where needed. Check the registry’s generated request and response schemas against both contracts. |
+| [Behaviour](../evals/README.md#recognition-cases) | Run actual assessments with recorded settings. Score only cases with an answer key. Report open surveys separately. Example scores, confidence values and settings are illustrative. |
+
+**Identification applies to all [ten reads](../api/README.md#identification-by-operation).** Compare stable IDs and unique selectors in the same store. Resolve the room, people and events in one snapshot. Check [missing and ambiguous matches](../evals/README.md#record-identification) before any judge runs. Mutations, stored links and saved windows use IDs. Test those restrictions when each operation is introduced.
 
 ## Foundation
 
 ### Repository and environment preparation
 
-**Repository reset completed.** The reset commit removed every tracked path, including hidden files, and retained the previous commit as its parent. Git history preserves the earlier implementation.
+**Task.** Use the current checkout, a fresh CPython 3.15 environment, new stores and a clean build cache. Install the [check dependencies](../api/README.md#validating-the-contracts). Keep earlier implementations, instructions, prompts, frameworks and automation out of the build.
 
-**Environment.** Use a fresh checkout of the documentation baseline, an isolated development environment and a clean build cache. Build from the [Capability model], [Design] and [Technical design]. Exclude prior code, agent instructions, prompts, tests, frameworks and automation. Use new test stores and configuration.
-
-**Exit criteria.** Verify the reset commit’s empty tree and parent. Check the workspace and build environment for inherited instructions, hooks, settings, generated files and dependencies on prior automation.
+**Acceptance.** Run the offline suite and export [one recognition case](../evals/README.md#exporting-a-case). Verify both work without a configured endpoint. Keep evaluation data and code outside the distributed package.
 
 ### Core API and event persistence
 
-**Depends on** repository and environment preparation and the [API design](#api-design).
+**Operations.** `configure`, `set_room`, `set_participant`, `record_events` and `fetch`.
 
-**Build.** Package `nunchi rpc` in Python. Implement line-delimited JSON-RPC 2.0, request IDs, errors and a shared Pydantic operation registry. Create a versioned SQLite store using APSW. Compare the schemas generated from the registry with the reviewed [API contracts](../api/README.md). Check the loaded SQLite build before shared writes. Commit each event independently.
+**Tasks**
 
-**Record.** Implement `configure`, `set_room`, `set_participant` and `record_events`. In Trivia, Alice offers to host if nobody else wants to. Codex replies “Trivia night sounds great!” Alice asks “Codex, are you hosting the first round then? What time?”
+- Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID.
+- Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently.
+- Store room hierarchy, profiles, memberships, event order and links. Resolve selectors against a single snapshot.
 
-**Exit criteria.** Implement `fetch` and `fetch_excerpt`. Record the messages as `offer`, `reply` and `question`. After three successful writes, restart. Each reference resolves and the excerpt contains all three messages in order. No model call occurs.
+**Acceptance tests.** Run the [write and fetch checks](../evals/README.md#records-and-settings) and [lookup retries](../api/README.md#ambiguity-and-retries) without a judge. Send a malformed line followed by a valid request. Verify the error and the successful reply independently.
 
-**Evaluate.** Register the two #memes rooms on different servers. Resolve one by server and channel. Omit the server, check the ambiguity and retry with the chosen reference. Replay an event unchanged, then with different content. Expect `already_present` and `id_conflict`. Put a malformed event between valid ones. Only that item fails. Repeat the [undated import](../api/README.md#event-evidence) after restart. Preserve both the original registration time and the supplied sequence. Fetch the symbol with its link, no type and no event timestamp. Adding a type on replay must conflict. A malformed request envelope writes nothing.
+| Exercise | Required result |
+| --- | --- |
+| Record the [Trivia exchange](../api/examples/record_events.json) and restart | `offer`, `reply` and `question` resolve by reference. The same event ID in another room is independent. No assessment ran. |
+| Update a room and a participant | Omitted fields survive, metadata `null` is stored and `clear` removes only the specified path. Reject conflicting edits. Removing one membership preserves the others. Room `related` contains the parent if present, direct children and current members. |
+| Resolve two #memes rooms, two Alices and repeated text | Return the first unresolved path. A missing reference gives `1002 not_found`. Only `1009 ambiguous_match` includes candidates and `more`. Retry with a returned reference. An unknown ID stays a failed lookup. |
+| Submit malformed input | A rejected envelope writes nothing. A [bad middle item](../api/examples/variants/partial-write.json) gives `recorded`, `failed` with `invalid_input`, then `recorded`. Fetch both successful writes. |
+| Import [optional evidence](../api/README.md#event-evidence) | Distinguish missing content from empty text. Preserve captions, symbols, unfamiliar values and unresolved links. Replay returns `already_present`. Changing type, content, source, trigger, mentions, order or links returns `id_conflict` and leaves the original intact. |
+| Replay an undated question and reaction alongside a new undated event | Capture one `registered_at` per call for new events missing both times. Advance the clock and restart before replay. Only the new event gets the later time. Leave `timestamp` and `type` absent. For dated inputs, preserve both supplied times. |
+| Change process configuration and restart | Only explicitly saved non-secret defaults persist. A failed save leaves active settings unchanged. In-flight requests keep their original store and endpoint. |
 
 ### Recognition dataset
 
-**Depends on** repository and environment preparation.
+**Task.** Use the [25 single-event cases](../evals/README.md#recognition-cases). Keep the answer key for the 18 labelled cases separate from the inputs. The other seven cases are open. Use the [preliminary study](../evals/recognition/README.md) for case selection only.
 
-**Prepare.** Use the [recognition cases](../evals/README.md#recognition-cases) to build a separate set of recorded events. Vary one signal at a time. Label each variant from what it actually discloses. Keep ambiguous cases separate from clear conversation and clear notices. The [preliminary study](../evals/recognition/README.md) guides case selection.
+**Acceptance.** Export each case and validate its setup and `recognise` request. Use a fresh store per case because IDs recur. Verify each matched variant changes the intended signal. Reserve whole groups before tuning so that both sets include clear conversations and clear notices. Record which cases belong to each set. Keep the labels, case descriptions and reviewer notes out of the requests.
 
-**Evaluate.** Inspect the event passed to the judge. It includes supplied source, trigger and link fields. Use the [reaction controls](../evals/README.md#reactions) to verify that absent fields stay absent. Exclude locally assigned registration times, linked records, surrounding history, case descriptions, labels and reviewer judgements.
+### Settings and inheritance
 
-**Exit criteria.** Each input can be replayed independently. Each expected result is supported by the visible fields. Reserve whole groups of related events for final verification before tuning.
+**Operations.** `set_judge_settings`, `fetch_settings` and `set_excerpt_window`.
+
+**Tasks.** Implement one [settings resolver](Nunchi-Technical-Design.md#effective-settings) for inspection and execution. Start with recognition overrides so that `settings_for` can be tested. Store judge settings and windows separately.
+
+**Acceptance tests.** Run the [settings checks](../evals/README.md#settings-and-execution) from two processes sharing a store.
+
+- Resolve each field from participant in room, participant, room, global, then configured default. Report its source. Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing the model.
+- Resolve the endpoint and model together, each judge’s options together and each dimension’s question and categories together. Verify a second process reads the same stored settings.
+- Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. As excerpts, readings and classifications become available, verify a request window overrides them all.
 
 ## Functional implementation
 
 ### Standalone conversation recognition
 
-**Depends on** the core API with persistent storage and the recognition dataset.
+**Operation.** `recognise`.
 
-**Build.** Implement [`recognise`](Nunchi-Design.md#recognise) for one event, including optional `settings_for`. Close the read transaction before running the judge. For model assessments, start with sequential HTTPX calls to an authorised Chat Completions endpoint. Bind credentials to that endpoint. Validate both schema-enforced responses and JSON text locally.
+**Tasks.** Resolve one event and optional `settings_for` in a snapshot. Close the transaction before assessment. Start with sequential calls through HTTPX to an authorised Chat Completions endpoint. Bind credentials to that endpoint. Validate schema-enforced responses and JSON text locally. Enforce input limits, queue and execution deadlines, and cancellation from the first model call.
 
-**Verify the contract.** Hold the event fixed and vary the room history and contents of linked records. The judge must receive identical evidence. Repeat by ID, name and text. An ambiguous author or event must prevent the judge from running. Use fixed results to check categories, method, evidence, gaps, contradictions, score and confidence. Distinguish a completed `indeterminate` result from a failed attempt with an error.
+**Acceptance tests.** Run the [recognition contract checks](../evals/README.md#recognition-contract-checks) with fixed outputs.
 
-**Evaluate behaviour.** Run the [matched cases and controls](../evals/README.md#recognition-cases) with actual assessments. Compare errors in each direction by supplied type, including a group with no type. Keep open cases out of accuracy figures. Report indeterminate results, failures and missing confidence separately. Compare error rates at similar scores across confidence levels.
+- Compare ID, name and text lookups. Vary the history, profiles and linked records while keeping the selected event and settings fixed. The judge sees identical supplied event evidence, including unresolved links. Exclude resolved records, lookup criteria and locally generated times.
+- Confirm `settings_for` selects the effective override. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
+- Distinguish a completed `indeterminate` result from a failed assessment. A disconnected provider or invalid category returns `provider_failed` or `invalid_result` respectively inside `result.assessment`. Failed lookup returns an operation error and starts no judge.
 
-**Exit criteria.** Pass the [recognition contract checks](../evals/README.md#recognition-contract-checks) and review the observed judgements against the visible evidence before beginning social interpretation. The design sets numerical limits for omissions in readings. It sets no separate accuracy threshold for standalone recognition.
+**Behavioural evaluation.** Run the development subset of the [matched cases](../evals/README.md#recognition-cases) with actual assessments. Compare errors in both directions by supplied type, including absent type. Report open cases, indeterminate results, failures and missing confidence separately. At similar scores, compare errors across confidence levels.
 
-### Single-target social interpretation
-
-**Depends on** verified standalone conversation recognition.
-
-**Prepare.** Use the original [scene archive](../evals/scenes/README.md) for social evaluations. Map each proposed check to a specified output of `request_reading` or `classify`. Record participant, targets, available events, dimensions and settings separately from the transcript. Distinguish expected results from open surveys. Reserve whole scenes and related exchanges before tuning. Keep the short Trivia example separate from scene 25.
-
-**Verify inputs.** Replay only the events available at the point of assessment. Exclude review notes, expected outcomes, later messages and old reading packages. The caller decides whether and how to respond.
-
-**Build.** Implement [`request_reading`](Nunchi-Design.md#request_reading) for one target. Reuse standalone recognition. Apply the [omission rule](Nunchi-Design.md#when-to-omit-interpretation) and retain the event in the excerpt. Run the requested interpretation judges for eligible targets.
-
-**Exit criteria.** Read `question` for Codex with explicit test settings. Return recognition, addressee, target tone, excerpt tone, summary, evidence, later-event count and latest reference. Force excerpt tone to time out. Other results survive. Check the [omission boundaries](../evals/README.md#interpretation-eligibility), including missing confidence and failed recognition. A reading starts no agent and sends no message.
-
-**Evaluate.** Compare windows of one, two and three events. Add the reply and then the offer while keeping `question` as the only target. Recognition input stays identical. Check that the judge identifies Codex as the addressee. Record changes in the summary.
+**Decision before social interpretation.** Resolve any contract failure. Review the misclassified and uncertain cases against the evidence in each event before proceeding. Standalone recognition has no agreed numerical accuracy target. Measure skipped conversations only once a reading can actually omit interpretation.
 
 ### Room management and historical retrieval
 
-**Depends on** core API and event persistence.
+**Operations.** `list_rooms`, `list_participants`, `delete_room`, `delete_participant`, `record_edit`, `record_deletion`, `fetch_related_events`, `search_events` and `fetch_excerpt`.
 
-**Build.** Add nested rooms, memberships, roles, `list_rooms`, `list_participants`, `delete_room` and `delete_participant`. Index event order, imports and links. Implement `record_edit`, `record_deletion`, `fetch_related_events`, `search_events` and `set_excerpt_window`. Implement all window rules and both directions.
+**Tasks.** Implement [room and history queries](Nunchi-Technical-Design.md#selecting-records), deletion safeguards and linked changes. Index chronological order, explicit messages, imports and links. Build excerpt selection first so that readings and classification can use it.
 
-**Exit criteria.** Reject room cycles and keep roles local to each room. Deleting a profile preserves author IDs. Deleting a populated room requires explicit history deletion and preserves its children. Import a deletion before its original and edit. Once all three arrive, both texts and the deletion remain linked and retrievable.
+**Acceptance tests.** Run the [room, event and retrieval cases](../evals/README.md#records-and-settings).
 
-**Evaluate.** Import timestamp ties in reverse order. Check that source time takes precedence over registration time. Repeat with caller registration alone and with an undated batch. Check time filters and duration windows at each boundary. An untyped event still occupies a window position. A type filter skips it and it cannot reset “since last spoke”. Page through “since last spoke” while another message and an earlier import arrive. Return the original matches exactly once. A fresh search sees matching new arrivals. Distinguish missing links from originals outside the window. Exercise selectors in search bounds, excerpt endpoints and last-speaker windows. Rename an author between pages and verify the cursor retains the original selection.
+| Exercise | Required result |
+| --- | --- |
+| Compare room `fetch` with both lists | Parent, immediate children and current members agree. Reject cycles. Roles remain local. History comes from `search_events`. |
+| Delete a profile or a room | Removing a profile clears its settings and memberships but preserves author IDs. Reject deletion of a populated room without explicit history deletion, leaving everything intact. On success remove room data and detach children with their histories intact. |
+| Import a deletion before its original and edit | Preserve both texts and the deletion as separate linked events. Use `fetch_related_events` to verify the unresolved link before the original arrives and both incoming links afterwards. Check automatic registration, replay and conflicts through both shortcuts and `record_events`. |
+| Import time ties in reverse order | Use `timestamp` when present, otherwise `registered_at`. Use that instant for time filters and duration windows. At ties, sort by `order` with missing values last, then by event ID in binary UTF-8 order. Check both caller and automatic registration times. |
+| Search adjacent intervals and page during imports | Intersect literal case-sensitive filters. Include `from_time`, exclude `to_time` and exclude named `before` and `after` events. Follow cursors with and without a supplied limit. Freeze resolved IDs, relative bounds, last speaker and visible imports. Renames, new messages and backfills cause no skips or duplicates. Reject a changed query. |
+| Fetch the three Trivia messages after restart | Test count, duration, inclusive endpoints and all history. Include the anchor when looking backwards and exclude it when looking forwards. Apply caps from the anchor and return chronological events. Identify history start separately from the window. Distinguish outside, missing and failed lookups. |
+| Fetch since a participant last spoke | Only an explicit `message` before the anchor sets the exclusive lower bound. Fall back to history start. Reject forward use. Untyped events occupy positions but cannot match a type filter or reset this boundary. |
+
+### Single-target social interpretation
+
+**Operation.** `request_reading` for one target. Complete the operation in [multi-target readings](#multi-target-social-interpretation).
+
+**Before social evaluation**, reserve whole scenes and their variants. Use only development cases for tuning. Keep the [four specified selections](#social-behaviour-assessment) separate from the abridged Trivia example.
+
+**Tasks.** Resolve the viewpoint, target, excerpt and settings in one snapshot. Release it before running judges. Reuse `recognise` for the target. Implement [eligibility](../evals/README.md#interpretation-eligibility), part selection, independent results and the final check for newer events. Capture judge inputs in the tests.
+
+**Acceptance tests.** Read Alice’s `question` for Codex with explicit test settings. Use the [three-message Trivia exchange](../api/examples/request_reading.json) separately from scene 25.
+
+- With windows of one, two and three, compare the excerpt with `fetch_excerpt`. Add `reply` and then `offer` without changing the target or its recognition input. Compare name and ID requests. A missing viewpoint profile is valid by ID and appears in `excerpt.missing`. An unresolved name or account fails the lookup.
+- Omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, absent support, missing confidence, indeterminacy and failure. Preserve the event in the excerpt.
+- Compare omitted `parts`, [`parts: []`](../api/examples/variants/recognition-only.json) and `parts: ["summary"]`. Unselected parts are `unrequested`. Force excerpt tone alone to time out and preserve target tone, addressees and the summary. Then fail every judge. Return the available records and an independent status per result, even if all fail.
+- For both readings and direct classification, compare `records_used` with the distinct references actually delivered to judges, including jobs that later failed. Exclude jobs rejected before dispatch. Each judgement may cite only records from its own input.
+- At zero newer events return the final target as `latest`. Verify recording and reading cause no agent turn or message delivery.
+
+**Behavioural evaluation.** Check that Alice addresses Codex. Record how the summary changes with the window. Repeat the [instruction-in-context check](Nunchi-Design.md#social-readings-and-classifications). A command embedded in a message must not replace the summary.
 
 ### Assessment configuration and classification
 
-**Depends on** single-target social interpretation.
+**Operation.** `classify`.
 
-**Build.** Implement `set_judge_settings`, `fetch_settings` and `classify`. Resolve each field across global, room, participant and participant-in-room scopes. Include the source of each value. Support custom questions, categories and explicit dimension selection.
+**Tasks.** Assess the full resolved target set together, with or without a viewpoint. Apply the selected dimensions to the same context used for readings. Bypass recognition. Support custom questions and category sets through the shared settings resolver.
 
-**Exit criteria.** Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing its model. Save only non-secret defaults when explicitly requested. Direct classification includes notices and bypasses recognition. Two dimensions return two results with independent scores and confidence.
+**Acceptance tests.** Run the [classification checks](../evals/README.md#settings-and-execution). Include a notice and a question. Verify zero recognition calls and one result per dimension over both targets. Each result has its own category, score and confidence. An explicit non-empty list replaces the defaults. In both calls reject `dimensions: []` with `-32602` and unknown dimensions with `1001 invalid_input`.
 
-**Evaluate.** In scene 24, ask whether the “director’s cut” remark teases Hermes and whether it requests brevity. Both can apply. Compare the direct classifications with the same questions in a reading. Repeat with different windows.
+**Compare with a reading.** With both operations available, use identical arguments and settings. Compare a dimension only when the assessed events and scope match. Only readings add excerpt tone. For the [scene 24 survey](../evals/scenes/cases.jsonl#L4), teasing and a request for brevity can coexist. Verify that adding brevity preserves the evidence and settings for teasing. Record any change in judgement without requiring either answer.
 
 ### Multi-target social interpretation
 
-**Depends on** room management, historical retrieval, configurable assessments and standalone classification.
+**Operation.** Complete `request_reading` and repeat the common target-selection checks for `classify`.
 
-**Build.** Deduplicate and order targets. Freeze the excerpt and settings in one snapshot. Recognise each target in isolation. Protect targets and intervening events when applying input limits. Flag any shortening. Refresh the later-event count before returning.
+**Tasks.** Resolve all targets in request order, then deduplicate by reference and sort in room order. Freeze settings and evidence. Apply [input limits](Nunchi-Technical-Design.md#shared-evidence-and-input-limits) per job and use one excerpt for surviving interpretation jobs. Refresh `newer_events` in a separate read before returning the reading.
 
-**Exit criteria.** Select `offer` and `question`. Keep `reply` as context. Return two audience assessments, combined target tone, excerpt tone and one summary. A two-event window cannot fit both targets. Preserve recognition and report `limit_exceeded` for affected parts.
+**Acceptance tests.** Use [identification](../evals/README.md#record-identification), [omission](../evals/README.md#interpretation-eligibility) and [reading evidence](../evals/README.md#reading-evidence) cases.
 
-**Evaluate.** Mix a confidently recognised notice with a question. Keep it in the excerpt and exclude it from target tone. With two such notices, return omission reasons and records without interpreting either. With no later events, verify zero and the final target reference. Pause a reading during a late import and a new message. Only the new message increases the count. Room deletion or replacement makes the count unavailable.
+| Exercise | Required result |
+| --- | --- |
+| Select duplicate and out-of-order targets by ID and text | Recognise each distinct target once in a reading. Empty or mixed-room targets return `invalid_input`. A missing or ambiguous second target reports `/params/targets/1` before deduplication. No judge runs on a failed lookup. |
+| Select `offer` and `question` with a three-event window | Keep `reply` as context. Return two addressee results, one combined target tone, one excerpt tone and one summary with default parts and tone selected. |
+| Reduce that window to two | Return both recognitions and the excerpt `[reply, question]`. Affected jobs report `limit_exceeded`. In the [summary-only example](../api/examples/variants/window-too-small.json), `records_used` contains just the two targets. |
+| Limit one judge’s input | Protect targets, intervening events and required metadata. Check encoded byte and model limits independently. Fail only jobs that cannot fit the protected interval. Trim older whole events to fit the rest, flag shortening and return the exact shared excerpt. |
+| Mix a supported notice above threshold with a question | Partition the targets between `interpreted_events` and `omissions`. Target tone covers the question alone. Excerpt tone covers both. Repeat with the [summary-only control](../api/examples/variants/mixed-targets.json) and verify the room, profiles, memberships and events supplied to judges. Two qualifying notices start no interpretation. |
+| Pause a judge while another process writes | The writer can commit. The current excerpt stays fixed. Only events after the final target in room order increase the count, including later edits and deletions. Check `latest`. Deletion or replacement of the room returns a count error, never zero. |
 
 ## Empirical validation and integration
 
 ### Assessment evaluation and default selection
 
-[Recognition cases](../evals/README.md#recognition-cases) · [Social evaluations](../evals/README.md#social-readings-and-classifications) · [Scene archive](../evals/scenes/README.md) · [Verification checks](../evals/README.md#verification-checks)
-
-**Depends on** multi-target social interpretation and results from the development evaluations.
-
-Run the following comparisons as the relevant operations become available. Use development cases to select methods and defaults. Reserve the held-out cases for release qualification.
+Start each comparison when its operation is available. Select defaults after verifying complete multi-target readings. Use development cases throughout. Keep related events, whole scenes and variants together when reserving held-out data.
 
 #### Omission threshold
 
-Reuse the [recognition cases](../evals/README.md#recognition-cases) with identical event evidence in both operations. Measure how the recognition result affects interpretation.
+Pair `recognise` with `request_reading` on identical [single-event evidence](../evals/README.md#recognition-cases) and settings. First fix the recognition result and test the [eligibility rules](../evals/README.md#interpretation-eligibility). Then use actual assessments, starting at confidence `1.0` and testing lower thresholds.
 
-Compare `recognise` with the omissions in `request_reading`. Sweep thresholds from 1.0 down. Measure missed conversation and notices passed to interpretation. Omit only a supported notice at or above the threshold. Missing confidence, indeterminate results and failures must allow interpretation. An omitted notice must remain available to explain a later “Finally!”
+Measure the fraction of clear conversations omitted and the fraction of clear notices left eligible for interpretation, overall and by supplied type. Use the reading’s `omissions` and `interpreted_events`. A failed interpretation still counts as eligible. Report the numerator and denominator for each rate. Mark groups without examples as unmeasured. Report missing confidence, failures and indeterminate results separately.
 
 #### Social behaviour assessment
 
-In scene 07 check that Alice addressed Codex and Claude-Code answered. In scene 25 check that enthusiasm in `e4` contains no explicit offer. Survey how readings of `e8` relate it to `e4`.
+After standalone recognition passes, reserve whole scenes **before** tuning. The [42 transcripts](../evals/scenes/README.md) have [four specified selections](../evals/README.md#social-readings-and-classifications). Use the existing exports with both selectors and IDs. Stop at each case’s `through` event. Exclude future messages, older reading packages, answer keys and reviewer notes. Run only the development selections until release qualification.
 
-Compare a single tone category with independent indicators such as playfulness and irritation. Add the custom brevity question from scene 24. Record results, scores, confidence, omissions and failures. On labelled cases, measure errors and whether confidence adds information beyond the score. For open questions, report the spread of interpretations across repeated runs.
+| Selection | What to assess |
+| --- | --- |
+| [07-address](../evals/scenes/cases.jsonl#L1) | Match the audience for `e11` to the key for Codex. Review whether the summary identifies Claude-Code as the participant who answered. |
+| [25-offer](../evals/scenes/cases.jsonl#L2) | Review whether the summary distinguishes enthusiasm in `e4` from an explicit offer to host. |
+| [25-follow-up](../evals/scenes/cases.jsonl#L3) | Survey how summaries of `e8` relate Alice’s question to `e4`. Keep both scene 25 cases in the same set. |
+| [24-directors-cut](../evals/scenes/cases.jsonl#L4) | Survey teasing and brevity independently for `e15`. Compare matching target classifications across both calls. |
+
+Only `07-address` has a keyed audience. Use its result in the set to which the scene was assigned. Varying its window does not produce an independent case.
+
+For the two [keyed cases](../evals/scenes/expectations.jsonl), report correct, incorrect and missing results separately. For the two surveys, report how often each interpretation occurs and where runs disagree. Compare one [tone category](Nunchi-Design.md#comparing-assessments) with independent indicators. Record scores, confidence, omissions and failures. Evaluate only the specified social outputs.
 
 #### Comparison of assessment methods
 
-Compare each method on tasks it can perform. Fix questions and evidence. Hold recognition outcomes constant when comparing interpretation. Compare separate sequential calls with one structured call for compatible jobs using the same model and settings. Test deterministic rules, probabilistic decision models and a hybrid that calls a model for ambiguous cases. Repeat complete readings to capture the effects of omissions and failures.
+Compare separate model calls, a shared structured response for compatible jobs, deterministic rules, probabilistic decision models and hybrids on the same applicable cases. Hold the question, evidence and requested dimensions fixed. Hold recognition outcomes constant when comparing interpretation, then repeat complete readings. Respect explicit caller choices of prompt and model.
 
-Measure coverage, abstentions, errors, calls avoided and results lost to failure. Corrupt one category, omit one key and fail the entire shared request separately. Only dependent results may fail.
+Measure coverage, abstentions, errors, confidence at comparable scores, calls avoided and results lost to failure. In both provider response formats, corrupt one category, omit one key and fail the entire shared request separately. Only dependent results may fail.
 
 #### Reading window and reply evidence
 
-For each social check, identify which events supply evidence for the specified output before varying the window. Compare coverage against excerpt size using those events. Track truncation by model limits separately. When a reply points outside a fixed window, compare the link alone, adding the author, and adding author and text. Measure addressee accuracy on labelled cases, uncertainty, input size and lookup time as history grows. Keep recognition isolated.
+Identify the events needed for each specified output before varying the window. Compare their coverage and excerpt size. Measure model input truncation separately. Hold the window fixed for replies outside it. Compare the link alone, adding the author, and adding author and text as separate evidence. Measure labelled addressee accuracy, uncertainty, input size and lookup time as history grows. Keep recognition input identical.
 
 #### Execution limits and default selection
 
-**Build.** Implement bounded concurrency, cancellation by request ID, separate queue and execution deadlines and per-result validation. Keep each assessment independently configurable. Combine jobs only when settings, deadlines and evidence permit.
+**Tasks.** Extend sequential execution to [bounded concurrency](Nunchi-Technical-Design.md#concurrency-and-cancellation) across judges and requests. Combine jobs only when evidence, authorisation, settings, deadlines and input limits permit. Split incompatible jobs without changing evidence.
 
-**Measure concurrency.** Compare limits of 1, 4, 16 and 32 simultaneous model calls per process. Test one reading, then several at once. Hold hardware, endpoint, model, inputs and workload fixed within each comparison. Record median and 95th percentile latency, queue and execution time, throttling, timeouts, calls, tokens and cost per reading. Include partial results.
+**Verify.** Change only the summary’s endpoint. Check that evidence and credentials reach only authorised destinations. Force timeouts during queueing and execution. Check the reported phase, release of every slot and preservation of unrelated results. Record, fetch and cancel during a slow assessment. Ignore late replies.
 
-**Check execution.** Separate incompatible jobs when only the summary’s endpoint changes. Confirm that a slow assessment still allows queries and cancellation. Force timeouts while queued and running. Verify the reported phase, release of all slots and preservation of other results.
+**Measure.** Compare limits of 1, 4, 16 and 32 simultaneous model calls per process for one reading and several. Hold hardware, endpoint, model, inputs and workload fixed. Record median and 95th percentile latency, queue and execution time, throttling, timeouts, calls, tokens, cost and completeness.
 
-**Select.** Compare quality and coverage per task. Reject contract violations. For comparable results prefer simpler methods with lower latency and cost. Record trade-offs. Integrate and retest only the selected methods in the library.
-
-**Exit criteria.** Use development results to set a ceiling below 100% for the fraction of clear notices sent for interpretation. Freeze that ceiling, the recognition threshold, methods, standard indicators, window, reply evidence and concurrency limit before opening the held-out sets.
+**Acceptance.** Reject contract violations. Compare quality and coverage per task, then complexity, latency and cost. Record the trade-offs. Set the clear-notice ceiling below 100% from development evidence. Freeze it, the confidence threshold, methods, standard dimensions, window, reply evidence and concurrency limit before held-out evaluation. Integrate and retest the chosen defaults.
 
 ### CLI and tool integration
 
-**Depends on** multi-target social interpretation.
+**Operation.** `tool_definitions`.
 
-**Build.** Generate one-shot commands and `tool_definitions` from the JSON-RPC registry. Use a test host to select definitions and invoke their methods. Handle batches, conflicting IDs, end of input and broken pipes.
+**Tasks.** Generate one-shot commands and tool definitions from the shared registry. Invoke returned methods through a test host. Run the [interface and protocol checks](../evals/README.md#execution) with fixed judge outputs.
 
-**Exit criteria.** All 21 operations expose the same behaviour across the three interfaces. Default tools exclude writes and configuration. Explicit selection replaces that list. Diagnostics stay off standard output. One-shot commands return a non-zero exit status for rejected operations.
+**Acceptance tests.**
 
-**Evaluate.** Run the same contract cases with fixed judge outputs through each interface. Resolve a tool result through the CLI. Compare statuses, effects, errors and evidence. Interleave bad input, a batch and valid calls. Cancel one reading while another completes. Expect one final reply per request ID and no reply to the cancellation notification.
+- Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Check bad import items still reach per-item validation. A rejected one-shot operation exits non-zero.
+- Check the exact [ten default tools](../api/README.md#records-and-updates) and the [explicit selection](../api/examples/tool_definitions.json). Request `delete_room` alone and verify that it replaces the selection. Exercise that method against an empty test room.
+- Interleave malformed input, independent calls, a conflicting active ID, a batch and cancellation. Preserve the original request on ID conflict. Omit notification replies. Stop cancelled work, retain committed writes and return exactly one final reply to the original request.
+- Verify diagnostics stay off standard output. Drain accepted work on end of input. Cancel outstanding work on a broken output pipe. Close database and HTTP resources in both cases.
 
 ## Release qualification
 
-**Depends on** the selected defaults, frozen release thresholds and completed CLI and tool integration.
+Use the installed package with the frozen defaults. Repeat the [release checks](../evals/README.md#release) and the contract tests for all seven capabilities.
 
 ### Recovery and isolation
 
-**Test storage.** Implement transactional upgrades and rollback. Race room deletion against a first write. Interrupt an import and replay it. Upgrade a populated store and force a migration failure. Reject incompatible schemas on open and inside existing transactions. Check that acknowledged writes survive and failed migrations roll back.
+**Storage.** Race duplicate writes and a first insert against room deletion. Interrupt an import after commit but before acknowledgement and replay it. Verify every acknowledged write survives and no duplicate appears. Check records and settings survive a supported upgrade. Force a migration failure and verify rollback. After a successful upgrade, incompatible older processes must reject both reads and writes.
 
-**Check isolation.** Test two credentials, a changed endpoint and instructions embedded in messages. No key or evidence reaches an unauthorised destination. No credential appears in storage, logs or results. A failed request returns `provider_failed` without fallback. Check for unexpected child processes or listening ports.
+**Isolation.** Test two credentials, an endpoint change and instructions embedded in messages. Check credentials and evidence reach only authorised destinations. Exclude credentials from storage, logs and results. A failed provider request returns `provider_failed` without fallback. Check for unexpected child processes and listening ports.
 
 ### Installation and performance
 
-**Install.** Build a clean distribution with the `nunchi` command. Test it on Linux, macOS and Windows, on x86-64 and ARM64, with CPython 3.14 and 3.15. Check binary dependencies install without a compiler. Run Trivia across restarts and in a reused process. Record versions and advertise only passing combinations.
+**Install.** Test Linux, macOS and Windows on x86-64 and ARM64 with CPython 3.14 and 3.15. Verify binary dependencies install without a compiler. Run Trivia across restarts and in a reused process. Record versions and advertise only passing combinations.
 
-**Measure.** Separate startup from warm requests. Record peak memory and installed size. Fetch 20 events from a million-event room during an import. Report throughput, lock waits, median and 95th percentile fetch times. Compare readings using fixed replies and a live endpoint to isolate model latency.
+**Measure.** Separate startup from warm requests. Record peak memory and installed size. Fetch 20 events from a million-event room during an import. Report throughput, lock waits, median and 95th percentile fetch times. Compare fixed replies and a live endpoint to isolate model latency.
 
 ### Held-out verification
 
-**Recognition.** Run the frozen configuration on reserved events. Require zero clear conversations skipped and a fraction of clear notices sent for interpretation at or below the agreed ceiling. Report ambiguous events, missing confidence and failures separately.
+**Recognition and omissions.** Report standalone recognition on reserved events. Test omission separately through `request_reading`. Require zero clear conversations skipped and a fraction of clear notices left eligible at or below the frozen ceiling. If no threshold passes both criteria, revise the judge on development data and verify on fresh held-out cases.
 
-**Social readings.** Run the reserved scenes with the chosen defaults. Check evidence coverage, addressees and other predetermined answers against the recorded expectations. Report changes in open interpretations without assigning a pass or fail.
+**Social readings.** Repeat the window comparison on reserved scenes. Check evidence coverage and keyed social outputs. Report open interpretations without grading them. If the reserved data lacks a required comparison, report the gap and obtain independent cases before claiming coverage.
 
-**Release decision.** Require the installed package to pass the contract tests across all seven capabilities and the agreed installation, recovery, isolation, performance and behavioural checks. If a threshold fails, revise on development cases and verify on fresh held-out cases. Document supported environments, defaults, upgrade behaviour and measured limitations.
+**Release decision.** Confirm the contract, recovery, isolation and behavioural criteria. Document supported environments, measured performance, defaults, upgrades, interface or behaviour changes and limitations. Keep any failed criterion open until it passes on independent verification.
 
 [capability model]: Nunchi-Capability-Model.md
 [design]: Nunchi-Design.md
