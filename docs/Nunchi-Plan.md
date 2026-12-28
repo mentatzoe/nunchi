@@ -1,25 +1,29 @@
 # Nunchi implementation plan
 
-The first behavioural milestone is to recognise whether one recorded event is communication between participants. Verify that judgement on isolated events before developing social readings or classification. Applications decide how to use the results.
+The first behavioural milestone is to recognise whether one recorded event is communication between participants. Verify that judgement on isolated events before developing social readings or classification.
+
+“Hello everyone!” is conversational. A reading can identify the room as its audience. A participant who was never addressed can request that reading. The caller decides whether to respond. Nunchi makes no judgement about who should speak or whether a reply would be useful.
 
 Nunchi delivers a library with JSON-RPC, a CLI and tool definitions. Integrations with caller applications are **out of scope**, including MCP bridges, agent plugins and agent runners.
 
 ## Implementation stages
 
-The repository reset is complete. The [21 API contracts](../api/README.md#operations), [recognition cases](../evals/README.md#recognition-cases) and [scene archive](../evals/scenes/README.md) are available. Start with a clean checkout. Core development and evaluation preparation can proceed in parallel.
+The repository reset is complete. The [21 API contracts](../api/README.md#operations), [recognition cases](../evals/README.md#recognition-cases) and [scene archive](../evals/scenes/README.md) are available. After environment preparation, start the Core API, evaluation infrastructure and recognition dataset in parallel. The first live model run is part of standalone recognition.
 
 | Stage | Depends on | Exit criteria |
 | --- | --- | --- |
 | [Environment](#repository-and-environment-preparation) | Agreed specifications | Offline checks pass in an isolated checkout. |
 | [Core API and event persistence](#core-api-and-event-persistence) | Environment | Writes, lookups, replay and retries work across restarts. |
-| [Recognition dataset](#recognition-dataset) | Environment | Single-event requests are reproducible. Each group belongs wholly to the development set or the held-out set. |
+| [Evaluation infrastructure](#evaluation-infrastructure) | Environment | Replay cases offline, verify failure handling and reconcile reports with the case list. Verify live access at recognition. |
+| [Recognition dataset](#recognition-dataset) | Environment | Independent groups cover conversations and notices in both sets. Inputs and answer keys are separate. |
 | [Settings](#settings-and-inheritance) | Core API | Stored overrides, clearing and effective values agree across processes. |
-| [Standalone recognition](#standalone-conversation-recognition) | Core API, recognition inputs and participant settings | Evidence isolation and result contracts pass. Review measured errors and uncertainty before starting social interpretation. |
+| [Standalone recognition](#standalone-conversation-recognition) | Core API, participant settings, evaluation infrastructure and recognition dataset | Evidence isolation and result contracts pass. Review actual development results and gaps before starting social interpretation. |
 | [Rooms and history](#room-management-and-historical-retrieval) | Core API, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
+| [Social evaluation coverage](#social-evaluation-coverage) | Verified recognition | Reserve independent scenes and document which outputs have expected results, which are open and which comparisons still lack evidence. |
 | [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
 | [Classification](#assessment-configuration-and-classification) | Verified recognition, settings and excerpt selection | Direct classification works independently. Compare with a reading once available. |
 | [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
-| [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments | Methods, defaults and release criteria are fixed before held-out evaluation. |
+| [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments and coverage for each comparison | Methods, defaults and release criteria are fixed before held-out evaluation. |
 | [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
 | [Release qualification](#release-qualification) | Selected defaults and verified interfaces | The installed package passes contract, recovery, isolation and held-out checks on the platforms claimed. |
 
@@ -77,11 +81,31 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | [Switch stores while an import runs](../evals/README.md#start-up-and-store-paths) | The whole import uses the original store. Writes submitted after a successful reply use the new store. A failed save preserves active and saved settings. |
 | Reject unsafe provider URLs | Check registration and selection, including start-up and `save: true`. No rejected value appears in results, files or diagnostics. |
 
+### Evaluation infrastructure
+
+**Case execution.** Keep the [exporter](../evals/README.md#exporting-a-case) responsible for generating requests. Build a separate test client that runs them against the public JSON-RPC interface as each operation becomes available. Start each case in a fresh store. Await dependent writes, check every import status and stop that case on a failed setup. Validate each response against its schema.
+
+| Run | When | What it verifies |
+| --- | --- | --- |
+| Offline checks | Every pull request and push | Run contract checks and tests for delivered operations without provider access. Use two local Chat Completions test endpoints with distinct dummy keys to verify routing, both response formats, malformed replies, timeouts and partial failures. |
+| Development evaluation | Once the relevant operation works | Compare actual methods on the same development cases. Run local methods offline. Launch live model calls manually. |
+| Held-out evaluation | Release qualification | Run the installed candidate on reserved cases with frozen settings and criteria. Keep these results out of tuning. |
+
+**Live model access.** Run live evaluations manually from reviewed `main` commits in GitHub Actions. Keep pull request jobs offline and outside the live environment. In the `live-evals` environment, set [connection variables](../api/README.md#connections) `NUNCHI_CONNECTIONS`, `NUNCHI_ENDPOINT` and `NUNCHI_MODEL`. Bind the selected connection’s `key_env` to the secret `NUNCHI_EVAL_API_KEY` for the model step only. Keep credentials out of logs and reports.
+
+For paid runs, require `max_cost_usd` as a workflow input. Check the selected cases, model, prices and limits before sending data. Reserve the maximum cost of each call before dispatch, including concurrent calls. Stop if the cost cannot be bounded or exceeds the remaining allowance.
+
+**Results.** Record the commit, dataset revision, case IDs, group assignments, method and effective settings. For model calls, include the prompt revision, endpoint name and model ID. Save per-case outcomes, timings, call and token counts, and costs where applicable. Report expected and completed counts, failures, omissions and missing outputs separately. Keep fixed responses out of quality measurements.
+
+**Acceptance.** Use recorded responses to test a successful exchange and a failed setup offline. Verify the latter starts no assessment. Simulate a missing credential, an exhausted budget and a missing result. A blocked or incomplete run must identify the affected cases and cannot pass. Repeat the checks against delivered handlers as they become available.
+
 ### Recognition dataset
 
-**Task.** Use the [25 single-event cases](../evals/README.md#recognition-cases). Keep the answer key for the 18 labelled cases separate from the inputs. The other seven cases are open. Use the [preliminary study](../evals/recognition/README.md) for case selection only.
+**Starting coverage.** The [25 single-event cases](../evals/README.md#recognition-cases) include 12 clear conversations, six clear notices and seven open cases. Use the [preliminary study](../evals/recognition/README.md) for case selection only.
 
-**Acceptance.** Export each case and validate its setup and `recognise` request. Use a fresh store per case because IDs recur. Verify each matched variant changes the intended signal. Reserve whole groups before tuning so that both sets include clear conversations and clear notices. Record which cases belong to each set. Keep the labels, case descriptions and reviewer notes out of the requests.
+**Tasks.** Add independent exchanges and notices from reviewed examples. Include greetings, statements without requests, messages to other people, bot replies, the participant’s own messages, automated status updates and room activity. Match the same words across different sources or triggers. Test both supplied and absent event types. Assign an expected category only when the evidence in the event supports it.
+
+**Acceptance.** Export and validate each setup and `recognise` request. Verify that each matched variant changes only the intended signal. Keep keys, descriptions and reviewer notes out of requests. Before tuning, assign each source exchange and all its variants to development or held-out verification. Report counts of independent groups by category and supplied type in each set. Both sets need clear conversations and clear notices, including events without a supplied type. Keep repeated runs and variants out of the count of independent groups.
 
 ### Settings and inheritance
 
@@ -112,7 +136,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 - Confirm `settings_for` selects the effective override. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
 - Distinguish a completed `indeterminate` result from a failed assessment. A disconnected provider or invalid category returns `provider_failed` or `invalid_result` respectively inside `result.assessment`. Failed lookup returns an operation error and starts no judge.
 
-**Behavioural evaluation.** Run the development subset of the [matched cases](../evals/README.md#recognition-cases) with actual assessments. Compare errors in both directions by supplied type, including absent type. Report open cases, indeterminate results, failures and missing confidence separately. At similar scores, compare errors across confidence levels.
+**Behavioural evaluation.** Verify the live connection with one development case and inspect its validated result and available usage data before running the development set. Compare errors in both directions by supplied type, including absent type. Report open cases, indeterminate results, failures and missing confidence separately. At similar scores, compare errors across confidence levels. Record any groups too small to support a comparison.
 
 **Decision before social interpretation.** Resolve any contract failure. Review the misclassified and uncertain cases against the evidence in each event before proceeding. Standalone recognition has no agreed numerical accuracy target. Measure skipped conversations only once a reading can actually omit interpretation.
 
@@ -135,11 +159,21 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | [Import events before profiles](../api/README.md#supporting-records) | List absent author and mention profiles once. Check the viewpoint separately in readings and classifications. Exclude trimmed events and distinguish lookup errors from absence. Keep the same seven excerpt fields. |
 | Fetch since a participant last spoke | Only an explicit `message` before the anchor sets the exclusive lower bound. Fall back to history start. Reject forward use. Untyped events occupy positions but cannot match a type filter or reset this boundary. |
 
+### Social evaluation coverage
+
+Start after standalone recognition is verified. Prepare cases alongside reading and classification development. Reserve whole scenes before tuning either operation.
+
+**Tasks.** Map the [approved transcripts](../evals/scenes/README.md) to the actual outputs under test. Start with the [four specified selections](#social-behaviour-assessment) from three scenes. For each additional selection, record the viewpoint, targets, last visible event, window, requested outputs and evidence needed to assess them. Preserve open questions as surveys. Review proposed answer keys against the visible evidence before using them.
+
+**Coverage for comparisons.** Identify which comparisons need expected results and which can use surveys. Include messages directed at a person, messages to the room and cases where the audience is unclear. Scene 07 alone cannot establish addressee accuracy on both sets. The archived transcripts contain no explicit `replies_to` links. Prepare separate, clearly marked fixtures for replies inside and outside the window and for missing originals. Keep the original transcripts intact.
+
+**Acceptance.** Verify that selectors and IDs resolve to the same targets. Check the evidence available at each cut-off. Keep all variants of a scene together, including linked versions. Record independent scene counts by output and split. Before choosing a default, check that independent cases exist for both development and verification of that choice.
+
 ### Single-target social interpretation
 
 **Operation.** `request_reading` for one target. Complete the operation in [multi-target readings](#multi-target-social-interpretation).
 
-**Before social evaluation**, reserve whole scenes and their variants. Use only development cases for tuning. Keep the [four specified selections](#social-behaviour-assessment) separate from the abridged Trivia example.
+Use the [social evaluation coverage](#social-evaluation-coverage) split for behavioural runs. Keep the abridged Trivia example separate from the original scene.
 
 **Tasks.** Resolve the viewpoint, target, excerpt and settings in one snapshot. Release it before running judges. Reuse `recognise` for the target. Implement [eligibility](../evals/README.md#interpretation-eligibility), part selection, independent results and the final check for newer events. Capture judge inputs in the tests.
 
@@ -147,6 +181,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 - With windows of one, two and three, compare the excerpt with `fetch_excerpt`. Add `reply` and then `offer` without changing the target or its recognition input. Compare name and ID requests. A missing viewpoint profile is valid by ID and appears in `excerpt.missing`. An unresolved name or account fails the lookup.
 - Omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, absent support, missing confidence, indeterminacy and failure. Preserve the event in the excerpt.
+- Replay [`greeting`, `agent-message` and `reply-self`](../evals/README.md#messages-and-notices) with conversational recognition fixed. Request a reading for someone outside the exchange as well as the author. Have the test endpoint return each audience in turn (the viewpoint participant, another participant, the room, unknown). Verify the target remains in `interpreted_events` and requested tone and summary still run. Repeat without requesting addressees.
 - Compare omitted `parts`, [`parts: []`](../api/examples/variants/recognition-only.json) and `parts: ["summary"]`. Unselected parts are `unrequested`. Force excerpt tone alone to time out and preserve target tone, addressees and the summary. Then fail every judge. Return the available records and an independent status per result, even if all fail.
 - For both readings and direct classification, compare `records_used` with the distinct references actually delivered to judges, including jobs that later failed. Exclude jobs rejected before dispatch. Each judgement may cite only records from its own input.
 - At zero newer events return the final target as `latest`. Verify recording and reading cause no agent turn or message delivery.
@@ -184,7 +219,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 ### Assessment evaluation and default selection
 
-Start each comparison when its operation is available. Select defaults after verifying complete multi-target readings. Use development cases throughout. Keep related events, whole scenes and variants together when reserving held-out data.
+Start each comparison when its operation is available. Use development cases throughout. For each candidate default, record the comparison, independent groups available in each set and any gaps. Add cases before tuning if the comparison would depend on a single exchange. Select defaults after verifying complete multi-target readings.
 
 #### Omission threshold
 
@@ -194,7 +229,7 @@ Measure the fraction of clear conversations omitted and the fraction of clear no
 
 #### Social behaviour assessment
 
-After standalone recognition passes, reserve whole scenes **before** tuning. The [42 transcripts](../evals/scenes/README.md) have [four specified selections](../evals/README.md#social-readings-and-classifications). Use the existing exports with both selectors and IDs. Stop at each case’s `through` event. Exclude future messages, older reading packages, answer keys and reviewer notes. Run only the development selections until release qualification.
+Run the [development selections](../evals/README.md#social-readings-and-classifications) with both selectors and IDs. Stop at each case’s `through` event. Exclude future messages, older reading packages, answer keys and reviewer notes. The four initial selections exercise the following outputs.
 
 | Selection | What to assess |
 | --- | --- |
@@ -203,9 +238,9 @@ After standalone recognition passes, reserve whole scenes **before** tuning. The
 | [25-follow-up](../evals/scenes/cases.jsonl#L3) | Survey how summaries of `e8` relate Alice’s question to `e4`. Keep both scene 25 cases in the same set. |
 | [24-directors-cut](../evals/scenes/cases.jsonl#L4) | Survey teasing and brevity independently for `e15`. Compare matching target classifications across both calls. |
 
-Only `07-address` has a keyed audience. Use its result in the set to which the scene was assigned. Varying its window does not produce an independent case.
+In scene 07, the expected audience applies to Alice’s question. The summary identifies who answered. Count the exchange once across all window sizes.
 
-For the two [keyed cases](../evals/scenes/expectations.jsonl), report correct, incorrect and missing results separately. For the two surveys, report how often each interpretation occurs and where runs disagree. Compare one [tone category](Nunchi-Design.md#comparing-assessments) with independent indicators. Record scores, confidence, omissions and failures. Evaluate only the specified social outputs.
+For [checks with expected results](../evals/scenes/expectations.jsonl), report correct, incorrect and missing results separately. For surveys, report how often each interpretation occurs and where runs disagree. Compare one [tone category](Nunchi-Design.md#comparing-assessments) with independent indicators. Record scores, confidence, omissions and failures. Evaluate only the specified social outputs.
 
 #### Comparison of assessment methods
 
@@ -258,9 +293,9 @@ Use the installed package with the frozen defaults. Repeat the [release checks](
 
 ### Held-out verification
 
-**Recognition and omissions.** Report standalone recognition on reserved events. Test omission separately through `request_reading`. Require zero clear conversations skipped and a fraction of clear notices left eligible at or below the frozen ceiling. If no threshold passes both criteria, revise the judge on development data and verify on fresh held-out cases.
+**Recognition and omissions.** Report standalone recognition on reserved events. Test omission separately through `request_reading`. Require zero clear conversations skipped and a fraction of clear notices left eligible at or below the frozen ceiling. Report raw counts and independent groups alongside each rate. An empty group provides no evidence. If no threshold passes both criteria, revise the judge on development data and verify on fresh held-out cases.
 
-**Social readings.** Repeat the window comparison on reserved scenes. Check evidence coverage and keyed social outputs. Report open interpretations without grading them. If the reserved data lacks a required comparison, report the gap and obtain independent cases before claiming coverage.
+**Social readings.** Repeat the window and reply-evidence comparisons on reserved cases. Check evidence coverage and keyed social outputs. Report open interpretations without grading them. If the reserved data lacks a required comparison, report the gap and obtain independent cases before claiming coverage.
 
 **Release decision.** Confirm the contract, recovery, isolation and behavioural criteria. Document supported environments, measured performance, defaults, upgrades, interface or behaviour changes and limitations. Keep any failed criterion open until it passes on independent verification.
 
