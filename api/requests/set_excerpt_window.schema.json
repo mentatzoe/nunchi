@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_excerpt_window · request",
-  "description": "Set or clear the room override, or the global override when room_id is absent.",
+  "description": "Set or clear a room default, or the global default when room_id is absent. Save a count, duration, all history or since_last_spoke. A through window is valid only on an individual read. Supplying it here returns -32602 and leaves the default unchanged.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -33,7 +33,7 @@
           "minLength": 1
         },
         "window": {
-          "$ref": "../types/records.schema.json#/$defs/Window"
+          "$ref": "../types/records.schema.json#/$defs/SavedWindow"
         },
         "clear": {
           "const": true

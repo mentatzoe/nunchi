@@ -42,7 +42,7 @@ The first example for each record operation uses Discord’s Games Night server 
 | [`search_events`](../docs/Nunchi-Design.md#search_events) | [Request](requests/search_events.schema.json) · [Response](responses/search_events.schema.json) | [Author and boundary](examples/variants/search-by-name.json) · [Trivia](examples/search_events.json) |
 | [`fetch_related_events`](../docs/Nunchi-Design.md#fetch_related_events) | [Request](requests/fetch_related_events.schema.json) · [Response](responses/fetch_related_events.schema.json) | [Links to a message](examples/variants/related-by-text.json) · [Trivia](examples/fetch_related_events.json) |
 | [`fetch_excerpt`](../docs/Nunchi-Design.md#fetch_excerpt) | [Request](requests/fetch_excerpt.schema.json) · [Response](responses/fetch_excerpt.schema.json) | [Anchor by author and text](examples/variants/excerpt-by-text.json) · [Trivia](examples/fetch_excerpt.json) |
-| [`set_excerpt_window`](../docs/Nunchi-Design.md#set_excerpt_window) | [Request](requests/set_excerpt_window.schema.json) · [Response](responses/set_excerpt_window.schema.json) | [Room ID](examples/variants/window-by-id.json) · [Trivia](examples/set_excerpt_window.json) |
+| [`set_excerpt_window`](../docs/Nunchi-Design.md#set_excerpt_window) | [Request](requests/set_excerpt_window.schema.json) · [Response](responses/set_excerpt_window.schema.json) | [Room ID](examples/variants/window-by-id.json) · [Trivia](examples/set_excerpt_window.json) · [Rejected fixed boundary](examples/variants/unsavable-window.json) |
 
 ### Recognition and social reading
 
@@ -214,13 +214,13 @@ A retry is a new request. Pin choices with references if they must not drift. Fo
 
 | Read | Selector fields and complete examples |
 | --- | --- |
-| `fetch` | `reference.kind` selects room, participant or event. Supply an optional `room` for a person or event. For a [room with a parent and children](examples/variants/fetch-room-hierarchy.json), `related` contains the parent, direct children and current members. Omit absent relationships. Use `search_events` for room history. |
+| `fetch` | `reference.kind` selects room, participant or event. Supply an optional `room` for a person or event. For a [room with a parent and children](examples/variants/fetch-room-hierarchy.json), `related` contains the parent, direct children and current members. For a [participant](examples/variants/fetch-named-participant.json), return one room reference per current membership, even if the caller used one room to identify them. [After leaving the last room](examples/variants/fetch-after-leaving.json), `related` is empty. Retrieve messages with `search_events` in the relevant room, optionally filtered by `author_id`. |
 | `list_rooms`, `list_participants` | [Children of a named room](examples/variants/list-by-parent.json) · [Members of a named room](examples/variants/list-by-room.json) |
 | `search_events` | [Search after a selected message](examples/variants/search-by-name.json). Resolve the room, author, last speaker and event bounds. The search itself may return many events. |
 | `fetch_related_events` | [Follow incoming links to a matched event](examples/variants/related-by-text.json) |
 | `fetch_excerpt` | [Anchor and last speaker by name](examples/variants/excerpt-by-speaker.json) · [Time anchor and a named endpoint](examples/variants/excerpt-by-time.json) |
 | `recognise` | [Resolve first, recognise one event](examples/variants/recognise-by-name.json). Only the selected event enters the judge. The other matches and filters never become evidence. |
-| `request_reading`, `classify` | [Reading by room, name and text](examples/variants/reading-by-name.json) · [Classify a message selected by name and text](examples/variants/classify-by-name.json). A temporary window can itself select a participant or endpoint. |
+| `request_reading`, `classify` | [Reading by room, name and text](examples/variants/reading-by-name.json) · [Classify a message selected by name and text](examples/variants/classify-by-name.json). A temporary window can select a participant or set an inclusive event or time boundary with `through`. Fixed boundaries apply to that read only. |
 | `fetch_settings` | [Effective settings by room and participant](examples/variants/settings-by-name.json) |
 
 When a read already accepts `room_id`, `participant_id`, `parent_id` or `author_id`, pass the corresponding selector in `room`, `participant`, `parent` or `author` instead. Supplying both forms in the same argument object is a parameter error. Keep all mutations, saved windows and stored links ID-based. The [tool definition](examples/tool_definitions.json) exposes the same argument choices to hosts.
@@ -249,11 +249,15 @@ When a read already accepts `room_id`, `participant_id`, `parent_id` or `author_
 
 [Search](examples/search_events.json) intersects the filters. Match literal text case-sensitively. Include `from_time` and exclude `to_time`. Both `before` and `after` exclude the named event. A positive `limit` caps one page. Follow the returned cursor with the same filters and limit until no cursor remains, even if `limit` was omitted. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query is invalid. A successful empty search returns `{"events": []}`.
 
+**Saved defaults.** Use `set_excerpt_window` to save a count, duration, `all` or `since_last_spoke` for one room or globally. A saved `since_last_spoke` rule uses `participant_id`.
+
+**Fixed boundaries.** Pass `through` directly to `fetch_excerpt`, `request_reading` or `classify`. The boundary can be an [event](examples/variants/excerpt-by-time.json) or a timestamp. Attempting to save either returns `-32602` before any lookup or change to settings.
+
 | Window value | Selection |
 | --- | --- |
 | `3` | At most three events. Reactions and notices each count. |
 | `{"rule":"duration","duration_ms":60000}` | Up to one minute from the anchor, including the far boundary. |
-| `{"rule":"through","endpoint":{"room_id":"Trivia","timestamp":"2026-12-01T18:00:00Z"}}` | Through the inclusive time or event boundary in the same room. |
+| `{"rule":"through","endpoint":{"room_id":"Trivia","timestamp":"2026-12-01T18:00:00Z"}}` | Include the specified time or event in the same room. This rule applies to the current read only. |
 | `{"rule":"all"}` | All recorded events in the chosen direction. |
 | `{"rule":"since_last_spoke","participant_id":"Codex"}` | Backwards only. Start after Codex’s last explicitly typed `message` before the anchor, or at history start if absent. |
 

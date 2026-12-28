@@ -1,0 +1,26 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 82,
+    "method": "set_excerpt_window",
+    "params": {
+      "room_id": "Trivia",
+      "window": {
+        "rule": "through",
+        "endpoint": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 82,
+    "error": {
+      "code": -32602,
+      "message": "Use through on fetch_excerpt, request_reading or classify. It cannot be saved as a default."
+    }
+  }
+}

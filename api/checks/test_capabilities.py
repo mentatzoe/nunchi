@@ -144,6 +144,51 @@ class Capabilities(ContractCase):
                               participant_id=m["participant"]["participant_id"]) for m in members])
         self.assertEqual(variant("list-by-parent")["response"]["result"], [])
 
+    def test_participant_fetch_returns_current_rooms_only(self):
+        schema = "responses/fetch#/$defs/result"
+        member = variant("fetch-named-participant")["response"]["result"]
+        left = variant("fetch-after-leaving")["response"]["result"]
+        self.assertEqual(left["record"], variant("remove-membership")["response"]["result"])
+        for result in (member, left):
+            rooms = [dict(kind="room", room_id=m["room_id"])
+                     for m in result["record"]["memberships"]]
+            self.assertCountEqual(result["related"], rooms)
+            for extra in (result["reference"], EVENT):
+                self.check(schema, dict(result, related=rooms + [extra]), False)
+        self.check(schema, dict(member, related=[]), False)
+        self.check(schema, dict(member, related=member["related"] * 2), False)
+        self.check(schema, dict(left, related=member["related"]), False)
+
+    def test_fixed_boundaries_are_valid_only_for_individual_reads(self):
+        boundary = variant("unsavable-window")["request"]["params"]["window"]["endpoint"]
+        settings = example("fetch_settings")["response"]["result"]
+        for endpoint in (boundary, dict(room_id="Trivia", timestamp=WHEN)):
+            window = dict(rule="through", endpoint=endpoint)
+            for method in ("fetch_excerpt", "request_reading", "classify"):
+                with self.subTest(endpoint=endpoint, method=method):
+                    pair = example(method)
+                    self.params(method, dict(pair["request"]["params"], window=window))
+                    result = pair["response"]["result"]
+                    result.get("excerpt", result)["window"] = window
+                    self.check(f"responses/{method}#/$defs/result", result)
+            for scope in ({}, {"room_id": "Trivia"}):
+                with self.subTest(endpoint=endpoint, scope=scope):
+                    self.params("set_excerpt_window", dict(scope, window=window), False)
+                    default = dict(window=window, source="room" if scope else "global")
+                    self.check("responses/set_excerpt_window#/$defs/result", default, False)
+                    self.check("responses/fetch_settings#/$defs/result",
+                               dict(settings, excerpt_window=default), False)
+
+    def test_reusable_windows_can_be_saved_and_returned(self):
+        for window in (3, dict(rule="all"), dict(rule="duration", duration_ms=60000),
+                       dict(rule="since_last_spoke", participant_id="Codex")):
+            for scope in ({}, {"room_id": "Trivia"}):
+                with self.subTest(window=window, scope=scope):
+                    self.params("set_excerpt_window", dict(scope, window=window))
+                    default = dict(window=window, source="room" if scope else "global")
+                    self.check("responses/set_excerpt_window#/$defs/result", default)
+                    self.check("types/records#/$defs/Window", window)
+
     def test_event_content_is_optional_text(self):
         for obj in ({"event_id": "e"}, {"event_id": "e", "content": ""},
                     {"event_id": "e", "content": "👍", "type": "platform-specific",

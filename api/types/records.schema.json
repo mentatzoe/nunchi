@@ -631,7 +631,8 @@
       ],
       "additionalProperties": false
     },
-    "Window": {
+    "SavedWindow": {
+      "description": "A reusable room or global default. Fixed event and timestamp boundaries apply to individual reads only.",
       "oneOf": [
         {
           "type": "integer",
@@ -656,33 +657,6 @@
           "required": [
             "rule",
             "duration_ms"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "rule": {
-              "const": "through"
-            },
-            "endpoint": {
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/EventRef"
-                },
-                {
-                  "$ref": "#/$defs/TimeAnchor"
-                }
-              ]
-            },
-            "limit": {
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          "required": [
-            "rule",
-            "endpoint"
           ],
           "additionalProperties": false
         },
@@ -725,11 +699,46 @@
         }
       ]
     },
+    "Window": {
+      "description": "The window used for this excerpt, with any selectors resolved.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SavedWindow"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "through"
+            },
+            "endpoint": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/EventRef"
+                },
+                {
+                  "$ref": "#/$defs/TimeAnchor"
+                }
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "rule",
+            "endpoint"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "DefaultWindow": {
       "type": "object",
       "properties": {
         "window": {
-          "$ref": "#/$defs/Window"
+          "$ref": "#/$defs/SavedWindow"
         },
         "source": {
           "enum": [

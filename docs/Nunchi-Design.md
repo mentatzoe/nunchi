@@ -222,7 +222,7 @@ Supply the original reference and a new event ID. Include the time and actor whe
 
 #### fetch
 
-Identify a room, participant or event by reference or matching fields. Return the record and related references. For a room, include its parent if present, all direct children and all current members. Retrieve its history with `search_events`. For example, `fetch(Event(Trivia, question))` returns Alice’s question with references to Alice, the room and any linked events.
+Return the selected record and its related references. For a room, include its parent if present, direct children and current members. For a participant, include only their current rooms. Use `search_events` for messages. Fetching Alice’s question returns references to Alice, Trivia and any linked events.
 
 #### list_rooms
 
@@ -248,7 +248,7 @@ Identify one event or supply a room and time. Optionally choose the direction an
 
 #### set_excerpt_window
 
-Set a selection rule and size limit for one room or all rooms, or explicitly clear the setting at that scope. Return the effective default window and its source. Clearing a room override restores inheritance.
+Set or clear a room or global default. Accept a count, duration, `all` or `since_last_spoke`. Return the effective window and its source. Reserve `through` for individual reads.
 
 ### Social reading and judge settings
 
@@ -470,7 +470,7 @@ Reject empty target sets, mixed rooms or unknown dimensions with `invalid_input`
 
 `fetch_excerpt(question, window=3)` returns Alice’s offer, Codex’s reply and Alice’s question in that order. Anchor an excerpt at an event or a time in a room. By default, select backwards including the anchor. Forward selection starts strictly after it.
 
-`set_excerpt_window` sets or clears the room or global default. For excerpts, readings and classifications, use the first window available from the request, room settings, global settings or built-in default. Clearing a room override exposes the global setting if present. Clearing the global setting restores the built-in default for rooms without overrides.
+For excerpts, readings and classifications, use the first window set on the request, room, global settings or built-in default. Clearing an override restores inheritance. A `through` window fixes an event or time boundary for one read. Saving it returns `-32602` and leaves the previous default intact.
 
 Select by count, duration, inclusive endpoint or all recorded history in the chosen direction. Count every event, including reactions and notices. Apply the size limit from the anchor outwards. Two reactions immediately before Alice’s question fill the two earlier slots in a three-event window.
 

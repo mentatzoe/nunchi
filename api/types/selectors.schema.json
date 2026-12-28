@@ -588,7 +588,7 @@
           ]
         }
       ],
-      "description": "Resolve names and endpoints for this call only. Saved windows and returned records contain stable IDs."
+      "description": "Resolve names and endpoints for this call only. Use through for an inclusive event or time boundary on fetch_excerpt, request_reading or classify. It cannot be saved as a default."
     }
   }
 }

@@ -60,7 +60,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Exercise | Required result |
 | --- | --- |
 | Record the [Trivia exchange](../api/examples/record_events.json) and restart | `offer`, `reply` and `question` resolve by reference. The same event ID in another room is independent. No assessment ran. |
-| Update a room and a participant | Omitted fields survive, metadata `null` is stored and `clear` removes only the specified path. Reject conflicting edits. Removing one membership preserves the others. Room `related` contains the parent if present, direct children and current members. |
+| Update a room and a participant | Omitted fields survive, metadata `null` is stored and `clear` removes only the specified path. Reject conflicting edits. Removing one membership preserves the others. Room `related` contains the parent if present, direct children and current members. Participant `related` matches current memberships, including an empty list after the last removal. |
 | Resolve two #memes rooms, two Alices and repeated text | Return the first unresolved path. A missing reference gives `1002 not_found`. Only `1009 ambiguous_match` includes candidates and `more`. Retry with a returned reference. An unknown ID stays a failed lookup. |
 | Submit malformed input | A rejected envelope writes nothing. A [bad middle item](../api/examples/variants/partial-write.json) gives `recorded`, `failed` with `invalid_input`, then `recorded`. Fetch both successful writes. |
 | Import [optional evidence](../api/README.md#event-evidence) | Distinguish missing content from empty text. Preserve captions, symbols, unfamiliar values and unresolved links. Replay returns `already_present`. Changing type, content, source, trigger, mentions, order or links returns `id_conflict` and leaves the original intact. |
@@ -83,7 +83,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 - Resolve each field from participant in room, participant, room, global, then configured default. Report its source. Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing the model.
 - Resolve the endpoint and model together, each judge’s options together and each dimension’s question and categories together. Verify a second process reads the same stored settings.
-- Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. As excerpts, readings and classifications become available, verify a request window overrides them all.
+- Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. Reject event and time boundaries in both saved scopes with `-32602`. Verify the effective default and source are unchanged.
 
 ## Functional implementation
 
@@ -118,7 +118,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Import a deletion before its original and edit | Preserve both texts and the deletion as separate linked events. Use `fetch_related_events` to verify the unresolved link before the original arrives and both incoming links afterwards. Check automatic registration, replay and conflicts through both shortcuts and `record_events`. |
 | Import time ties in reverse order | Use `timestamp` when present, otherwise `registered_at`. Use that instant for time filters and duration windows. At ties, sort by `order` with missing values last, then by event ID in binary UTF-8 order. Check both caller and automatic registration times. |
 | Search adjacent intervals and page during imports | Intersect literal case-sensitive filters. Include `from_time`, exclude `to_time` and exclude named `before` and `after` events. Follow cursors with and without a supplied limit. Freeze resolved IDs, relative bounds, last speaker and visible imports. Renames, new messages and backfills cause no skips or duplicates. Reject a changed query. |
-| Fetch the three Trivia messages after restart | Test count, duration, inclusive endpoints and all history. Include the anchor when looking backwards and exclude it when looking forwards. Apply caps from the anchor and return chronological events. Identify history start separately from the window. Distinguish outside, missing and failed lookups. |
+| Fetch the three Trivia messages after restart | Test count, duration, inclusive endpoints and all history. Include the anchor when looking backwards and exclude it when looking forwards. Apply caps from the anchor and return chronological events. Identify history start separately from the window. Distinguish outside, missing and failed lookups. Test `through` by event and timestamp on `fetch_excerpt`, then on `request_reading` and `classify` as each becomes available. A request override leaves defaults unchanged. |
 | Fetch since a participant last spoke | Only an explicit `message` before the anchor sets the exclusive lower bound. Fall back to history start. Reject forward use. Untyped events occupy positions but cannot match a type filter or reset this boundary. |
 
 ### Single-target social interpretation
