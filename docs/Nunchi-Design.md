@@ -153,7 +153,7 @@ Success returns `result`. If the event has never been recorded, the reply carrie
 
 ### Concurrent requests
 
-Independent requests can finish in any order. A JSON-RPC batch groups calls and provides no ordering or atomicity. Wait for `record_events` to confirm a write before requesting a reading that depends on it. The events inside that single operation retain submission order.
+Calls on separate lines can overlap. A JSON-RPC batch guarantees neither order nor atomicity. Wait for success before sending a dependent call. For example, wait for `configure` before writing to a new store and for `record_events` before reading those events. Each accepted call keeps its original configuration until it finishes.
 
 **Cancellation.** All 21 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` signals cancellation of a pending request and receives no response. Send one final reply for the original ID. Ignore cancellation after completion. Stop unscheduled work and retain committed changes.
 
@@ -170,7 +170,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 **Rooms.** If two Discord servers have a channel called “memes”, a room name alone leaves two choices. Include the server name or use the platform’s channel ID. A room can also have a platform and a channel ID without a server.
 
-**Participants.** A name can identify a room member or an author with a stored profile. A channel account can distinguish people with the same name. The author identifies who spoke. The participant identifies whose perspective to assess. A supplied ID suffices even when the profile is missing. Include that reference in `excerpt.missing`. Names and accounts require a matching profile.
+**Participants.** Within a room, a name can identify a current member or a recorded author with a stored profile. A channel account can distinguish people with the same name. The author identifies who spoke. The participant identifies whose perspective to assess. For a reading, a supplied ID suffices even when the profile is missing. Include that reference in `excerpt.missing`. Names and accounts require a matching profile.
 
 **Events.** Identify an event within one room. Use its ID or combine author, type, literal text and time. If Alice repeats a question, narrow the time range or explicitly ask for the latest match. The search range selects the message. The excerpt window controls the context around it.
 
@@ -190,7 +190,7 @@ Supply an operation list to obtain the selected method names, descriptions and J
 
 #### set_room
 
-Create or update a room by ID. Accept name, platform, server name and ID, channel ID, type, purpose, norms, parent and other metadata. Return the room. Clearing metadata preserves its history.
+Create or update a room by ID. Accept name, platform, server name and ID, channel ID, type, purpose, norms, parent and other metadata. Return the room. Supply an existing parent or clear `parent_id` to detach the room. Clearing metadata preserves its history.
 
 #### delete_room
 
@@ -200,7 +200,7 @@ On success, remove the room, its events, memberships and settings. Detach its ch
 
 #### set_participant
 
-Create or update a participant by ID. Accept names, channel accounts, kind, metadata and membership changes by room. Return the participant.
+Create or update a participant by ID. Accept names, channel accounts, kind, metadata and membership changes by room. Return the participant with all current memberships. A missing room in a membership addition or update rejects the entire change.
 
 #### delete_participant
 
@@ -222,7 +222,7 @@ Supply the original reference and a new event ID. Include the time and actor whe
 
 #### fetch
 
-Return the record and distinct references. For rooms, include the parent, direct children and members. For participants, include current rooms. For events, include the room, supplied author and outgoing link targets, even if unresolved. Use `fetch_related_events` for incoming links.
+Return the record and distinct references. Resolve a supplied room first. A participant lookup by name uses that room’s members and recorded authors. An ID or account alone can fetch a non-member’s profile. The profile must exist. For rooms, include the parent, direct children and members. For participants, include current rooms. For events, include the room, supplied author and outgoing link targets, even if unresolved. Use `fetch_related_events` for incoming links.
 
 #### list_rooms
 
@@ -490,13 +490,21 @@ Interpretation requires the targets, intervening events and relevant metadata. A
 
 ### Edits, deletions and replay
 
-Room and participant updates change only the supplied fields. Use `clear` with literal field paths to remove individual values. A JSON `null` in metadata is a stored value. Use `remove_memberships` to remove selected memberships. Use [set_room](#set_room) to clear room metadata while keeping the history.
+**Room and participant changes.** Apply each [patch](../api/README.md#updating-rooms-and-participants) atomically. A missing parent or membership room returns `not_found`. Preserve omitted fields. Supply `remove_memberships` to remove memberships. Removing an absent membership has no effect.
+
+| Change | Result |
+| --- | --- |
+| Clear `parent_id`, `server_id` or `channel_id` | Remove the optional field. Both rooms and their histories survive detachment. |
+| Clear a record or membership key | Reject with `invalid_input`. |
+| Set a topic title and clear its owner | Merge the sibling changes. A missing key needs no removal. |
+| Set the topic and clear a field inside it | Reject overlapping paths with `invalid_input`. |
+| Traverse a scalar, list or JSON `null` to change a field | Reject with `invalid_input`. JSON `null` itself is a stored metadata value. |
 
 [delete_room](#delete_room) checks for events and deletes the room in one atomic operation. If another caller has already recorded an event, deletion requires an explicit request to remove history.
 
 Nunchi preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
 
-If the request itself is invalid, reject it before writing. Otherwise, process events in submission order. Report each result in that order and continue after an individual failure. A successful write stays committed even if a later event fails.
+**Import failures.** Reject a malformed envelope before opening the store. If the store cannot open or pass its initial compatibility check, return `1004 storage_unavailable` for the call. Once processing begins, report [one status per item](../api/README.md#import-failures) in submission order. A missing destination room fails that item with `not_found`. Preserve committed writes and continue after a failed item.
 
 Compare all submitted fields on replay. Reuse the original registration time when Nunchi assigned it. Adding a previously absent type changes the event. Later edits and incoming links leave the original unchanged.
 
@@ -541,13 +549,13 @@ The execution limit starts when the judge begins work. For a model request this 
 
 [Store paths](../api/README.md#start-up-and-store-paths) in a file resolve from its directory. A relative path in the process environment or a call resolves from the working directory at start-up. Saving `trivia.sqlite` from `/home/alice/project` keeps that store across restarts unless a higher-priority source overrides it.
 
-An absent user file is valid. An unreadable or malformed user file or malformed `NUNCHI_CONNECTIONS` stops start-up before any store is opened. Both command modes report the source on standard error, leave standard output empty and exit non-zero.
+An absent user file is valid. Stop before opening a store if the user file cannot be read or parsed or if a store path, connection definition, provider URL or `NUNCHI_CONNECTIONS` is malformed. Both command modes report the source on standard error, leave standard output empty and exit non-zero.
 
 If the selected default lacks an endpoint or model at start-up, report the missing field on standard error and continue without a default. Never use a lower-priority pair. Only model judges requiring that default return `provider_failed`. In `fetch_settings`, omit `provider` for judges without a resolved pair. If a caller supplies an incomplete pair to `configure`, return `-32602` and leave settings unchanged.
 
 A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection binds a base URL to an optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
 
-Choose a provider by connection name or exact, unique base URL and model. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
+Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
 Use only locally authorised Chat Completions endpoints. Prefer a response schema enforced by the endpoint. Also accept JSON text. Nunchi validates both locally against the same contract and reports `invalid_result` for each affected part. The default tool list excludes configuration and writes.
 
@@ -627,7 +635,7 @@ Create the store on first use, locally by default. Instances sharing a store see
 
 Preserve records, event links and settings across supported upgrades. Document interface and behaviour changes. Return readings without storing them.
 
-Store endpoint identifiers, model choices and non-secret settings. Keep credentials out of the store, results and logs. Refuse an unsupported schema before reading or changing data.
+Open the configured database on first use. An inaccessible store returns `storage_unavailable` without switching stores. Store endpoint identifiers, model choices and non-secret settings. Keep credentials out of the store, results and logs. Refuse an unsupported schema before reading or changing data.
 
 ## Verification
 

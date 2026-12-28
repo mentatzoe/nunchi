@@ -1,0 +1,46 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 110,
+    "method": "set_room",
+    "params": {
+      "room_id": "Games",
+      "metadata": {
+        "topic": {
+          "title": "Team trivia"
+        }
+      },
+      "clear": [
+        [
+          "parent_id"
+        ],
+        [
+          "server_id"
+        ],
+        [
+          "channel_id"
+        ],
+        [
+          "metadata",
+          "topic",
+          "owner"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 110,
+    "result": {
+      "room_id": "Games",
+      "name": "Games",
+      "platform": "discord",
+      "metadata": {
+        "topic": {
+          "title": "Team trivia"
+        },
+        "language": "en"
+      }
+    }
+  }
+}

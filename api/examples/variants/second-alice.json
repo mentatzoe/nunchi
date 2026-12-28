@@ -1,0 +1,53 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 105,
+    "method": "set_participant",
+    "params": {
+      "participant_id": "p_31",
+      "kind": "person",
+      "names": [
+        "Alice"
+      ],
+      "accounts": [
+        {
+          "channel": "discord",
+          "account_id": "u_31"
+        }
+      ],
+      "memberships": [
+        {
+          "room_id": "r_42",
+          "roles": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 105,
+    "result": {
+      "participant_id": "p_31",
+      "kind": "person",
+      "names": [
+        "Alice"
+      ],
+      "accounts": [
+        {
+          "channel": "discord",
+          "account_id": "u_31"
+        }
+      ],
+      "memberships": [
+        {
+          "room_id": "r_42",
+          "roles": [
+            "member"
+          ]
+        }
+      ]
+    }
+  }
+}

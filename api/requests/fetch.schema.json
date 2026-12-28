@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fetch · request",
-  "description": "Resolve a typed reference or a match with an explicit kind. A separate room scopes participant names and event selectors.",
+  "description": "Resolve a supplied room first. For a participant, the room scopes name matches to members and recorded authors. A standalone account or participant ID selects a stored profile directly, even for a non-member.",
   "type": "object",
   "properties": {
     "jsonrpc": {

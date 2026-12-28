@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_participant · request",
-  "description": "Create or patch the participant. Upsert listed memberships by room. Only remove explicitly named memberships.",
+  "description": "Apply profile and membership changes atomically. An addition or update for a missing room returns not_found and leaves the entire profile unchanged.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -92,14 +92,16 @@
                 "type": "object"
               },
               "clear": {
-                "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+                "$ref": "../types/records.schema.json#/$defs/ClearPaths",
+                "description": "Clear roles or metadata relative to this membership. Its room and participant keys are immutable."
               }
             },
             "required": [
               "room_id"
             ],
             "additionalProperties": false
-          }
+          },
+          "description": "Patch memberships by existing room ID. One patch per room. Omitted rooms are unchanged."
         },
         "remove_memberships": {
           "type": "array",
@@ -108,10 +110,12 @@
             "minLength": 1
           },
           "minItems": 1,
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Remove the listed memberships. Removing an absent membership succeeds without changing any others."
         },
         "clear": {
-          "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+          "$ref": "../types/records.schema.json#/$defs/ClearPaths",
+          "description": "Clear optional profile fields and metadata paths. Protect participant_id. Use remove_memberships for membership removal."
         }
       },
       "required": [

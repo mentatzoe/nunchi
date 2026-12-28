@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 113,
+    "method": "set_room",
+    "params": {
+      "room_id": "Games",
+      "clear": [
+        [
+          "room_id"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 113,
+    "error": {
+      "code": 1001,
+      "message": "Cannot clear the room key.",
+      "data": {
+        "code": "invalid_input",
+        "part": "set_room"
+      }
+    }
+  }
+}

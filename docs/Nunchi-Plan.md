@@ -52,17 +52,20 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 **Tasks**
 
 - Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID. Implement [named connections](../api/README.md#connections), independent store and provider selection and atomic updates to the user file. Keep credential values outside the API and store.
-- Validate [start-up settings and store paths](../api/README.md#start-up-and-store-paths) before accepting input or opening a store. Capture the starting directory once. Return the absolute path and persist it when explicitly saved.
+- Validate [start-up settings and store paths](../api/README.md#start-up-and-store-paths) before accepting input or opening a store. Capture the starting directory once. Return the absolute path and persist it when explicitly saved. Serialise configuration changes. Bind each accepted request to one configuration.
 - Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently.
-- Store room hierarchy, profiles, memberships, event order and links. Resolve selectors against a single snapshot.
+- Apply each [room or participant patch](../api/README.md#updating-rooms-and-participants) atomically. Store event order and links. Resolve selectors against a single snapshot.
 
-**Acceptance tests.** Run the [write and fetch checks](../evals/README.md#records-and-settings) and [lookup retries](../api/README.md#ambiguity-and-retries) without a judge. Send a malformed line followed by a valid request. Verify the error and the successful reply independently.
+**Acceptance tests.** Run the [Core cases](../evals/README.md#core-api) using just the five operations above. Import edits and deletions through `record_events`. Use `fetch` for all lookups and retries. Send a malformed line followed by a valid call and verify both replies.
 
 | Exercise | Required result |
 | --- | --- |
 | Record the [Trivia exchange](../api/examples/record_events.json) and restart | `offer`, `reply` and `question` resolve by reference. The same event ID in another room is independent. No assessment ran. |
 | Update a room and a participant | Omitted fields survive, metadata `null` is stored and `clear` removes only the specified path. Reject conflicting edits. Removing one membership preserves the others. Room `related` contains the parent if present, direct children and current members. Participant `related` matches current memberships, including an empty list after the last removal. |
-| Resolve two #memes rooms, two Alices and repeated text | Return the first unresolved path. A missing reference gives `1002 not_found`. Only `1009 ambiguous_match` includes candidates and `more`. Retry with a returned reference. An unknown ID stays a failed lookup. |
+| [Detach a room and patch metadata](../api/examples/variants/detach-room.json) | Preserve its key and history. Reject protected keys, overlapping paths and traversal through a non-object. Missing paths and absent membership removals are harmless. |
+| Reference an unknown parent or membership room | Return `1002 not_found`. No other part of the change commits. A missing event author or link target remains permissible. |
+| [Resolve two #memes rooms, two Alices and repeated text](../evals/README.md#fetch-retries) | Retry `fetch` using the reference at each reported path. Only `1009 ambiguous_match` returns candidates and `more`. An unknown reference returns `1002 not_found`. Resolve non-member profiles by ID or account. |
+| [Interrupt an import](../api/README.md#import-failures) | Initial open or compatibility failure gives one `1004` error. After processing starts, preserve commits, identify each failed position and continue. |
 | Submit malformed input | A rejected envelope writes nothing. A [bad middle item](../api/examples/variants/partial-write.json) gives `recorded`, `failed` with `invalid_input`, then `recorded`. Fetch both successful writes. |
 | Import [optional evidence](../api/README.md#event-evidence) | Distinguish missing content from empty text. Preserve captions, symbols, unfamiliar values and unresolved links. Replay returns `already_present`. Changing type, content, source, trigger, mentions, order or links returns `id_conflict` and leaves the original intact. |
 | Replay an undated question and reaction alongside a new undated event | Capture one `registered_at` per call for new events missing both times. Advance the clock and restart before replay. Only the new event gets the later time. Leave `timestamp` and `type` absent. For dated inputs, preserve both supplied times. |
@@ -71,7 +74,8 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Start with an incomplete default above a complete pair | Identify the missing field on stderr. Record and fetch successfully. A store-only `configure` returns `provider: null`. An incomplete explicit pair returns `-32602` and changes nothing. |
 | [Save a relative path](../api/examples/variants/save-store.json), record an event and restart elsewhere | The returned and persisted paths are absolute. With no override, fetch the same event and verify that no second store was created. |
 | Configure several connections without a default | Bind recognition and summary to different names once judge settings are available. Replacing a URL never inherits a key. A second process sharing the store resolves names against its own configuration. |
-| Change process configuration and restart | Only explicitly saved non-secret defaults persist. A failed save leaves active settings unchanged. In-flight requests keep their original store and endpoint. |
+| [Switch stores while an import runs](../evals/README.md#start-up-and-store-paths) | The whole import uses the original store. Writes submitted after a successful reply use the new store. A failed save preserves active and saved settings. |
+| Reject unsafe provider URLs | Check registration and selection, including start-up and `save: true`. No rejected value appears in results, files or diagnostics. |
 
 ### Recognition dataset
 
@@ -89,6 +93,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 - Resolve each field from participant in room, participant, room, global, then configured default. Report its source. Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing the model.
 - [Inspect settings without a default](../api/examples/variants/settings-without-default.json). Preserve the room’s recognition provider and omit unresolved providers. Repeat with an incomplete start-up pair.
+- Apply the same URL validation to stored judge overrides. Verify an unsafe selector changes nothing and never appears in diagnostics or saved values.
 - Resolve the endpoint and model together, each judge’s options together and each dimension’s question and categories together. Verify a second process reads the same stored settings.
 - Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. Reject event and time boundaries in both saved scopes with `-32602`. Verify the effective default and source are unchanged.
 

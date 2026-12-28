@@ -48,6 +48,19 @@ class EvaluationContracts(ContractCase):
             "room_id": data["room"]["room_id"], "events": available
         })
 
+    def test_fresh_store_setup_has_all_required_rooms(self):
+        # Each fixture registers one room before any memberships or events.
+        for path in ("recognition/events.jsonl", "scenes/inputs.jsonl"):
+            for index, line in enumerate((EVALS / path).read_text(encoding="utf-8").splitlines(), 1):
+                with self.subTest(fixture=path, line=index):
+                    fixture = json.loads(line, object_pairs_hook=unique_keys)
+                    room = fixture["room"]
+                    self.assertNotIn("parent_id", room)
+                    for person in fixture["participants"]:
+                        memberships = [m["room_id"] for m in person.get("memberships", [])]
+                        self.assertLessEqual(set(memberships), {room["room_id"]})
+                        self.assertEqual(len(memberships), len(set(memberships)))
+
     def test_isolated_events_and_labels(self):
         events = indexed("recognition/events.jsonl")
         expected = indexed("recognition/expectations.jsonl")

@@ -1,0 +1,32 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 114,
+    "method": "set_room",
+    "params": {
+      "room_id": "Games",
+      "metadata": {
+        "topic": "Trivia"
+      },
+      "clear": [
+        [
+          "metadata",
+          "topic",
+          "owner"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 114,
+    "error": {
+      "code": 1001,
+      "message": "Cannot set a value and clear a path below it.",
+      "data": {
+        "code": "invalid_input",
+        "part": "set_room"
+      }
+    }
+  }
+}

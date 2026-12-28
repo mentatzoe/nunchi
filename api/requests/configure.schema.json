@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "configure · request",
-  "description": "Set the store, define named connections, select a default endpoint and model, or combine these changes. A default provider is optional. Only explicit non-secret changes are saved when save is true.",
+  "description": "Change the store, named connections or default provider. Wait for success before sending dependent calls. In-flight calls retain their original settings. Persist only explicit non-secret changes when save is true.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -31,7 +31,8 @@
         "store_path": {
           "type": "string",
           "minLength": 1,
-          "description": "Absolute path or a path relative to the working directory at process start. When save is true, persist the resolved absolute path."
+          "description": "Absolute path or path relative to the initial working directory. Empty paths and embedded NUL are invalid. Resolve before saving. Open the store on first use.",
+          "pattern": "^[^\\u0000]+$"
         },
         "provider": {
           "$ref": "../types/settings.schema.json#/$defs/Provider"

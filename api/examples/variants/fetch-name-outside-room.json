@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 108,
+    "method": "fetch",
+    "params": {
+      "room": "r_8",
+      "reference": {
+        "kind": "participant",
+        "name": "Alice"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 108,
+    "error": {
+      "code": 1002,
+      "message": "No matching participant in this room.",
+      "data": {
+        "code": "not_found",
+        "part": "fetch",
+        "path": "/params/reference"
+      }
+    }
+  }
+}

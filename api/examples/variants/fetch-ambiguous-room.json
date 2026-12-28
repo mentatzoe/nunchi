@@ -1,0 +1,59 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 101,
+    "method": "fetch",
+    "params": {
+      "room": {
+        "platform": "discord",
+        "name": "memes"
+      },
+      "reference": {
+        "kind": "event",
+        "author": {
+          "name": "Alice"
+        },
+        "type": "message",
+        "text": "hosting the first round"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 101,
+    "error": {
+      "code": 1009,
+      "message": "Multiple rooms match.",
+      "data": {
+        "code": "ambiguous_match",
+        "part": "fetch",
+        "path": "/params/room",
+        "candidates": [
+          {
+            "reference": {
+              "kind": "room",
+              "room_id": "r_42"
+            },
+            "platform": "discord",
+            "server_name": "Games Night",
+            "name": "memes",
+            "server_id": "s_28",
+            "channel_id": "c_95"
+          },
+          {
+            "reference": {
+              "kind": "room",
+              "room_id": "r_8"
+            },
+            "platform": "discord",
+            "server_name": "Book Club",
+            "name": "memes",
+            "server_id": "s_60",
+            "channel_id": "c_99"
+          }
+        ],
+        "more": false
+      }
+    }
+  }
+}

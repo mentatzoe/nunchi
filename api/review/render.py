@@ -223,8 +223,8 @@ def navigation(groups):
                    ("ambiguity", "Ambiguity and retries"), ("decisions", "Defaults and edge cases")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
         "Reference": [("connections", "Connections"), ("startup", "Start-up and store paths"),
-                      ("supporting", "Supporting records"),
-                      ("cli", "CLI output"), ("protocol", "Batch and cancellation"),
+                      ("supporting", "Supporting records"), ("updates", "Updating rooms and participants"),
+                      ("imports", "Import failures"), ("cli", "CLI output"), ("protocol", "Batch and cancellation"),
                       ("definitions", "Shared schemas")],
     }
     sidebar, menu = [], []
@@ -325,7 +325,8 @@ def render():
                 + documentation("Defaults and edge cases") + '</section>'
             )
     for key, title in (("connections", "Connections"), ("startup", "Start-up and store paths"),
-                       ("supporting", "Supporting records"), ("cli", "CLI output")):
+                       ("supporting", "Supporting records"), ("updates", "Updating rooms and participants"),
+                       ("imports", "Import failures"), ("cli", "CLI output")):
         body.append(f'<section id="{key}"><h2>{title}</h2>' + documentation(title) + '</section>')
     body.append('<section id="protocol"><h2>Batch and cancellation</h2>'
                 '<p class="desc">Match replies by request ID. Cancellation receives no separate reply.</p>'

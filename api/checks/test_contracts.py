@@ -96,7 +96,9 @@ class Exchanges(ContractCase):
                     self.check("requests", pair)
                     continue
                 req, res = pair["request"], pair["response"]
-                valid = path.stem not in {"invalid-params", "unsavable-window", "incomplete-provider"}
+                valid = path.stem not in {
+                    "invalid-params", "unsavable-window", "incomplete-provider", "unsafe-provider"
+                }
                 self.check("requests", req, valid)
                 self.check("responses", res)
                 if isinstance(req, list):

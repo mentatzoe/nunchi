@@ -7,9 +7,15 @@
       "type": "object",
       "properties": {
         "endpoint": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Name of a locally configured connection or its exact base URL. Selecting a provider never registers a destination or transfers a credential."
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ConnectionName"
+            },
+            {
+              "$ref": "#/$defs/BaseURL"
+            }
+          ],
+          "description": "Select a locally defined name or its exact, unique base URL. Selection never registers a destination or transfers a credential."
         },
         "model": {
           "type": "string",
@@ -592,10 +598,7 @@
       "type": "object",
       "properties": {
         "url": {
-          "type": "string",
-          "format": "uri",
-          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$",
-          "description": "HTTP(S) base URL including any path prefix. Never embed credentials."
+          "$ref": "#/$defs/BaseURL"
         },
         "key_env": {
           "type": "string",
@@ -612,15 +615,24 @@
       "type": "object",
       "description": "Connection names chosen by the caller. Registering destinations and selecting a default model are independent.",
       "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "not": {
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
-        }
+        "$ref": "#/$defs/ConnectionName"
       },
       "additionalProperties": {
         "$ref": "#/$defs/Connection"
       }
+    },
+    "ConnectionName": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "^\\s*(?:[A-Za-z][A-Za-z0-9+.-]*:)?//"
+      }
+    },
+    "BaseURL": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:/[^?#\\s]*)?$",
+      "description": "HTTP(S) base URL with optional path. Exclude user information, query strings and fragments. Keep credentials in the process environment."
     }
   }
 }

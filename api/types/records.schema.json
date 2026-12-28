@@ -582,7 +582,8 @@
           ],
           "additionalProperties": false
         }
-      ]
+      ],
+      "description": "For record_events return one status per item in submission order. Report an individual failure at events[i] with its zero-based index. A missing destination room yields not_found. A storage failure after processing starts yields storage_unavailable for the affected item."
     },
     "LookupError": {
       "type": "object",
@@ -612,7 +613,7 @@
       },
       "minItems": 1,
       "uniqueItems": true,
-      "description": "Each path is an array of literal field names relative to the record or scope. Clearing removes a value. A JSON null in metadata is a stored value. Never clear an ID."
+      "description": "Literal field paths relative to this record or scope. Protect the record key and scope keys. A room may clear parent_id, server_id or channel_id. Remove memberships only through remove_memberships. Clearing an absent path has no effect. Metadata null is a value. Reject traversal through a non-object and overlapping set and clear paths with invalid_input."
     },
     "TimeAnchor": {
       "type": "object",

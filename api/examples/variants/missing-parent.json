@@ -1,0 +1,25 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 111,
+    "method": "set_room",
+    "params": {
+      "room_id": "Games",
+      "parent_id": "Unknown",
+      "name": "New games"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 111,
+    "error": {
+      "code": 1002,
+      "message": "Parent room not found.",
+      "data": {
+        "code": "not_found",
+        "part": "set_room",
+        "path": "/params/parent_id"
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_room · request",
-  "description": "Create or patch by stable room_id. Names and platform identifiers are optional metadata. Omitted fields remain unchanged.",
+  "description": "Create or patch by room_id. A parent must already exist. Unknown parent returns not_found. Reject cycles and conflicting patches with invalid_input. Apply the whole change atomically.",
   "type": "object",
   "properties": {
     "jsonrpc": {
@@ -47,13 +47,15 @@
         },
         "parent_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Existing parent room. Clear this field to detach the child without deleting either room."
         },
         "metadata": {
           "type": "object"
         },
         "clear": {
-          "$ref": "../types/records.schema.json#/$defs/ClearPaths"
+          "$ref": "../types/records.schema.json#/$defs/ClearPaths",
+          "description": "Only room_id is immutable. Clear optional fields, including parent_id, server_id and channel_id, or individual metadata paths."
         },
         "name": {
           "type": "string",

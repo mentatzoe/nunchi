@@ -2,7 +2,7 @@
 
 The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
-[Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -119,7 +119,7 @@ python -m pip install -r api/checks/requirements.txt
 python -m unittest discover -s api/checks -v
 ```
 
-The checks load the local schemas and match requests to replies by ID. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [configuration checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
+The checks load the local schemas and match requests to replies by ID. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [Core API checks](checks/test_core.py) cover record updates, import failures, provider selectors and the three successive `fetch` retries. The [configuration checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
 
 To rebuild the offline review from this checkout, run `python api/review/render.py`. It writes `Nunchi-API-review.html` under `build/`. The first example link in each operation row above determines which exchange appears expanded. To check an existing copy, run `python api/checks/test_review.py path/to/Nunchi-API-review.html`.
 
@@ -137,7 +137,7 @@ Use JSON Schema Draft 2020-12. Load each document from its file URI, resolve rel
 | One item in an accepted import | Resolve `#/$defs/event` within [record_events](requests/record_events.schema.json). |
 | Shared definitions | [Selectors](types/selectors.schema.json) · [Records and windows](types/records.schema.json) · [Assessments](types/assessments.schema.json) · [Settings](types/settings.schema.json) · [Protocol and errors](types/rpc.schema.json) |
 
-Each of the 21 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. A batch has no execution order guarantee.
+Each of the 21 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. Separate lines and JSON-RPC batches allow concurrent execution. Wait for a successful reply before sending a dependent call, including after a store change.
 
 The schemas describe shape. Check identity, ordering, field interactions and stored state using the rules below and the linked operation specifications. For example, the schema accepts two event references from different rooms so the operation can return `invalid_input` for that selection. A valid schema alone cannot establish whether either record exists.
 
@@ -184,6 +184,8 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 
 **People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. A supplied ID identifies the viewpoint even without a profile. Report the missing participant in `excerpt.missing`. A name or account still needs a matching profile.
 
+**Fetching a profile.** Resolve a supplied room first. In `fetch`, any selector containing a name requires membership or recorded authorship in that room, even when the selector also includes an account. A participant ID or an account alone selects across all stored profiles. For example, Alice belongs to Games Night and has never written in Book Club. In Book Club, [Alice by account](examples/variants/fetch-account-outside-room.json) still returns her profile. [Alice by name](examples/variants/fetch-name-outside-room.json) returns `not_found`. A profile lookup always requires a stored profile.
+
 **Events.** Match every supplied filter. `text` is a case-sensitive literal substring. Specify `type` to distinguish a message from an edit or notice. Use either `author` or `author_id`. Resolve the person before filtering the messages. Never infer their identity from the words.
 
 | Selection | Meaning |
@@ -195,6 +197,19 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 ### Ambiguity and retries
 
 Resolve the room, people and events in that order using the same snapshot as the read. A single match proceeds immediately. No assessment runs until all required references resolve. For both `1002 not_found` and `1009 ambiguous_match`, return the operation in `error.data.part` and a JSON Pointer to the first unresolved field in `error.data.path`. This includes exact ID lookups. Use the original request order and zero-based array indices.
+
+**Retrying a fetch.** The caller wants Alice’s earlier question in Games Night. Each retry replaces only the field at `path` with one of the returned references. The new request has its own ID.
+
+| Complete exchange | What the caller learns |
+| --- | --- |
+| [Choose the server](examples/variants/fetch-ambiguous-room.json) | Both servers have #memes. Replace `/params/room` with the Games Night room reference. |
+| [Choose Alice’s account](examples/variants/fetch-ambiguous-author.json) | Two members are named Alice. Replace `/params/reference/author` with the participant reference for account `u_17`. |
+| [Choose the earlier question](examples/variants/fetch-ambiguous-event.json) | Alice repeated the same question. Replace `/params/reference` with the event reference for `m_104`. |
+| [Fetch the selected question](examples/variants/fetch-resolved-event.json) | The result identifies the event, its room and its author. |
+
+The example uses [Games Night](examples/variants/named-room.json), [Book Club](examples/variants/same-room-name.json), [Alice](examples/variants/named-participant.json), [a second Alice](examples/variants/second-alice.json), [Codex](examples/variants/named-viewpoint.json), [the original exchange](examples/variants/record-for-lookup.json) and [the repeated question](examples/variants/repeat-question.json). Wait for each write to succeed before the dependent call.
+
+**Other lookups.** The same retry rule applies across read operations.
 
 | Outcome | Complete response | Example retry |
 | --- | --- | --- |
@@ -272,9 +287,13 @@ url = "https://proxy.example/team/v1"
 key_env = "WORK_CHAT_KEY"
 ```
 
+**Provider selectors.** The same URL rules apply to connection definitions and provider selections, including judge overrides. Use a connection name or an HTTP(S) base URL without user information, query or fragment. Connection names cannot look like URLs. Keep credentials in the environment. Reject an [unsafe provider URL](examples/variants/unsafe-provider.json) with `-32602` before changing settings. Never repeat a rejected value in a diagnostic, response or log.
+
 **Credentials.** Resolve `key_env` only in the calling process environment. Omit it for a connection without a key. Select by name or by an exact, unique base URL. Use a name if several connections share a URL. An unavailable binding or missing required key fails the affected judge with `provider_failed`, without sending data elsewhere. A bare URL never acquires another destination’s credential.
 
-**Changes.** Apply `configure` to subsequent calls in this process. Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `key_env` drops the old binding. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
+**Changing stores.** Each accepted call keeps its configuration until completion, including every event of an import. Serialise configuration changes within the process. Publish a new configuration atomically after validation and any requested save succeed. Wait for a successful `configure` reply before submitting a write that depends on it. A new line alone gives no ordering guarantee. If saving fails, return [`1004 storage_unavailable`](examples/variants/save-failed.json) and retain the old settings in memory and on disk.
+
+**Saving settings.** Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `key_env` drops the old binding. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
 
 ## Start-up and store paths
 
@@ -285,20 +304,24 @@ The same start-up rules apply to `nunchi rpc` and individual CLI operations. Val
 | No user file | Continue with the other sources. |
 | No default provider specified | Continue without a warning. Recording, fetching and judges with their own providers still work. |
 | The selected source supplies only an endpoint or only a model | Name the source and missing field on standard error. Continue without a default. Ignore lower-priority pairs, even complete ones. |
-| An existing user file is unreadable, its TOML cannot be parsed or `NUNCHI_CONNECTIONS` is malformed | Identify the source on standard error without printing its contents. Exit non-zero with empty standard output. Accept no calls and leave all stores untouched. |
+| An existing user file cannot be read or parsed, a connection definition is malformed, `NUNCHI_CONNECTIONS` is invalid, or a selected provider URL or store path is malformed | Identify the source on standard error without printing its contents. Exit non-zero with empty standard output. Accept no calls and leave all stores untouched. |
 
 **Without a default.** Recording and fetching remain available. A model judge that needs the default returns `provider_failed` in its assessment. Other judges run normally. [Effective settings without a default](examples/variants/settings-without-default.json) keep Trivia’s recognition override and omit `provider` wherever no pair resolves. A successful `configure` returns `provider: null` until a complete default is set. Missing credentials affect execution only. They do not erase a configured pair.
 
 **After start-up.** An [incomplete provider in a call](examples/variants/incomplete-provider.json) rejects the entire `configure` request with `-32602`. Active and saved settings stay unchanged. A complete pair can restore the default for subsequent calls.
 
-**Store paths.** Absolute paths keep their location. Resolve relative paths once, according to the source that supplied the value.
+**Store paths.** Reject an empty path or an embedded NUL. In `configure` this is `-32602`. Validate syntax and resolve the path without opening the database. If the selected store cannot be opened, the first operation that needs it returns `1004 storage_unavailable`. Never switch silently to another store.
+
+Absolute paths keep their location. Resolve relative paths once, according to the source that supplied the value.
 
 | Source | Base directory |
 | --- | --- |
 | `store_path` in `config.toml` | Directory containing that file |
 | `NUNCHI_STORE` in `.env` | Directory containing that file |
 | `NUNCHI_STORE` in the process environment or `store_path` in `configure` | Working directory at process start |
-| No path supplied | Platform’s local application data directory |
+| No path supplied on Linux | `$XDG_DATA_HOME/nunchi/nunchi.sqlite`, defaulting to `~/.local/share/nunchi/nunchi.sqlite` |
+| No path supplied on macOS | `~/Library/Application Support/nunchi/nunchi.sqlite` |
+| No path supplied on Windows | `%LOCALAPPDATA%\nunchi\nunchi.sqlite` |
 
 `configure` returns the effective absolute path. When the caller supplies `store_path` with `save: true`, persist that absolute path. Saving only connections or a provider leaves the saved path alone.
 
@@ -337,10 +360,38 @@ Invoke `nunchi <operation>` with the operation’s JSON params on standard input
 ## Records and updates
 
 - IDs are non-empty, case-sensitive strings supplied by the caller. Copy a typed reference into [fetch](examples/fetch.json). An event key includes its room. A membership in `records_used` identifies a participant and a room. Retrieve it through the profile or room member list.
-- [Room and participant updates](../docs/Nunchi-Design.md#edits-deletions-and-replay) merge the supplied fields. Metadata merges by field path. A supplied list replaces that field, except that memberships are patched by room. `clear: [["metadata", "topic"]]` removes only the nested topic. Path segments are literal keys. Reject protected keys, conflicting set and clear paths, repeated membership edits or simultaneous edits and removals for the same room with `invalid_input`. A missing kind stays unknown.
+- [Room and participant updates](#updating-rooms-and-participants) merge only supplied fields. A missing kind stays unknown.
 - [Write events](examples/record_events.json) in one named room. An item may repeat its room ID for replay. A mismatch fails that item. Timestamps have explicit offsets and up to six fractional digits. Apply the [event ordering rules](#event-evidence). Compare ordered lists as given. Missing event lists mean empty lists.
 - An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. The original text survives either change.
 - The default [tool list](examples/tool_definitions.json) contains `fetch`, `list_rooms`, `list_participants`, `search_events`, `fetch_related_events`, `fetch_excerpt`, `fetch_settings`, `recognise`, `request_reading` and `classify`. An explicit list replaces it. The caller controls registration.
+
+## Updating rooms and participants
+
+Each `set_room` or `set_participant` call commits all its changes together. Omitted fields survive. A supplied list replaces the corresponding list, except that `memberships` patches individual rooms. Use `clear` to remove a field. Each path is an array of literal keys relative to the record or membership.
+
+| Record | What can change |
+| --- | --- |
+| Room | Protect `room_id`. Clear `parent_id` to detach the child. Clear `server_id` and `channel_id` like other optional fields. Neither action deletes a room or its events. |
+| Participant | Protect `participant_id`. Use `remove_memberships` to remove memberships. Removing an absent membership succeeds without changing the others. |
+| Membership | Protect its room and participant keys. Patch or clear roles and metadata within that room. A room may appear only once across membership changes and removals. |
+
+**Existing rooms.** Register a room before using it as a parent or adding or updating a membership. A [missing parent](examples/variants/missing-parent.json) or [missing membership room](examples/variants/missing-membership-room.json) returns `1002 not_found`. The original name and all other fields survive. No placeholder is created. Event authors and link targets can still arrive later.
+
+**Metadata.** Merge nested objects at their leaf paths. Treat a list or JSON `null` as one value. Clearing an absent field is a no-op. Reject the entire change with `1001 invalid_input` if a set and clear path coincide or either is a prefix of the other. The same error applies to [clearing a record key](examples/variants/protected-room-key.json), a cycle, a repeated membership edit, an edit combined with removal of the same membership, or [traversal through a scalar](examples/variants/clear-through-scalar.json), list or `null`.
+
+**Example.** With Community already registered, [create its child Games](examples/variants/child-room.json). [Detach Games](examples/variants/detach-room.json), change the topic title and clear the topic owner in one call. The title and owner are siblings. [Replacing the whole topic while clearing its owner](examples/variants/overlapping-patch.json) fails. The stored topic is unchanged.
+
+## Import failures
+
+Each example uses the same three events. The response depends on when the failure occurs.
+
+| Failure | What `record_events` returns |
+| --- | --- |
+| [Store cannot open](examples/variants/store-unavailable.json) or fails its initial compatibility check | One `1004 storage_unavailable` operation error. Processing never began. |
+| [Destination room is missing](examples/variants/import-room-missing.json) | Each valid item whose transaction cannot find the room fails with `not_found`. No room is created. |
+| [Second transaction fails](examples/variants/import-storage-failure.json) | The first commit stands. The second item reports `storage_unavailable`. Attempt the third item independently. |
+
+Validate the envelope before opening the store. After processing starts, validate each event before checking the room. Keep one status per input position in submission order. A [malformed item](examples/variants/partial-write.json) reports `invalid_input`. The error’s `part` is `events[i]` with a zero-based index. On cancellation retain committed changes and return the cancellation error for the original request.
 
 ## Search and context
 

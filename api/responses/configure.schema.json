@@ -70,7 +70,7 @@
           "type": "string",
           "minLength": 1,
           "description": "Resolved absolute path on the host, including when the request supplied a relative path.",
-          "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+)"
+          "pattern": "^(?![\\s\\S]*\\u0000)(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+)"
         },
         "provider": {
           "oneOf": [

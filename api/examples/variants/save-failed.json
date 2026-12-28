@@ -1,0 +1,23 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 120,
+    "method": "configure",
+    "params": {
+      "store_path": "other.sqlite",
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 120,
+    "error": {
+      "code": 1004,
+      "message": "The configuration file could not be written.",
+      "data": {
+        "code": "storage_unavailable",
+        "part": "configure"
+      }
+    }
+  }
+}

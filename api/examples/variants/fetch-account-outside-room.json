@@ -1,0 +1,54 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 107,
+    "method": "fetch",
+    "params": {
+      "room": "r_8",
+      "reference": {
+        "kind": "participant",
+        "account": {
+          "channel": "discord",
+          "account_id": "u_17"
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 107,
+    "result": {
+      "reference": {
+        "kind": "participant",
+        "participant_id": "p_17"
+      },
+      "record": {
+        "participant_id": "p_17",
+        "kind": "person",
+        "names": [
+          "Alice"
+        ],
+        "accounts": [
+          {
+            "channel": "discord",
+            "account_id": "u_17"
+          }
+        ],
+        "memberships": [
+          {
+            "room_id": "r_42",
+            "roles": [
+              "member"
+            ]
+          }
+        ]
+      },
+      "related": [
+        {
+          "kind": "room",
+          "room_id": "r_42"
+        }
+      ]
+    }
+  }
+}

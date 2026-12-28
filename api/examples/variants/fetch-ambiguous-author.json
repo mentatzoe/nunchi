@@ -1,0 +1,59 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 102,
+    "method": "fetch",
+    "params": {
+      "room": {
+        "kind": "room",
+        "room_id": "r_42"
+      },
+      "reference": {
+        "kind": "event",
+        "author": {
+          "name": "Alice"
+        },
+        "type": "message",
+        "text": "hosting the first round"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 102,
+    "error": {
+      "code": 1009,
+      "message": "Multiple participants match.",
+      "data": {
+        "code": "ambiguous_match",
+        "part": "fetch",
+        "path": "/params/reference/author",
+        "candidates": [
+          {
+            "reference": {
+              "kind": "participant",
+              "participant_id": "p_17"
+            },
+            "name": "Alice",
+            "account": {
+              "channel": "discord",
+              "account_id": "u_17"
+            }
+          },
+          {
+            "reference": {
+              "kind": "participant",
+              "participant_id": "p_31"
+            },
+            "name": "Alice",
+            "account": {
+              "channel": "discord",
+              "account_id": "u_31"
+            }
+          }
+        ],
+        "more": false
+      }
+    }
+  }
+}

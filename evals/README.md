@@ -4,7 +4,7 @@
 
 | Stage | Cases and checks |
 | --- | --- |
-| [Core API](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | [Start-up and store paths](#start-up-and-store-paths) · [Identification and retries](#record-identification) · [Writes and history](#records-and-settings) |
+| [Core API](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | [Writes and failure cases](#core-api) · [Fetch retries](#fetch-retries) · [Configuration](#start-up-and-store-paths) |
 | [Settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [25 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
 | [Rooms and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
@@ -89,7 +89,7 @@ For open cases, report the observed category, evidence, gaps, contradictions, sc
 
 ### Exporting a case
 
-Run `python evals/export.py build-lookup` from the repository root to print the complete JSON-RPC requests for one case. Replace `build-lookup` with any linked case ID. The [exporter](export.py) prints one request per line and never executes it. Use a fresh store for each case. Complete setup before submitting the assessment calls. Several cases deliberately reuse IDs.
+Run `python evals/export.py build-lookup` from the repository root to print the complete JSON-RPC requests for one case. Replace `build-lookup` with any linked case ID. The [exporter](export.py) prints one request per line and never executes it. Use a fresh store for each case. Wait for room creation before writing memberships or events. Check every recording status and wait for setup to finish before sending assessment calls. Separate lines can execute concurrently. Several cases deliberately reuse IDs.
 
 [Run the offline contract checks](../api/README.md#validating-the-contracts) after any fixture or schema change. These validate each request and imported event. Behavioural results require the library and a configured judge. Record the effective settings with each run and keep related variants together when reserving cases.
 
@@ -164,13 +164,48 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 [Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Release](#release)
 
+### Core API
+
+Use a fresh store per case. Send each dependent request after the preceding reply. The [fetch retries](#fetch-retries) and [configuration cases](#start-up-and-store-paths) also run at this stage. No judge or history operation is required.
+
+| Case | Expected result |
+| --- | --- |
+| [Detach and update](../api/examples/variants/detach-room.json) | Create Community by ID, then [Games](../api/examples/variants/child-room.json). Record an event. Apply the patch twice. Check Games retains its name, language, new title and event. Its parent and platform IDs are absent. Community no longer lists Games. |
+| [Protected key](../api/examples/variants/protected-room-key.json) | Reject clearing a room, participant or membership key or clearing memberships on the profile. Expect `1001`. Verify all stored values survive. |
+| [Overlapping paths](../api/examples/variants/overlapping-patch.json) | On Games, test identical paths and either ancestor direction. Reject with `1001`. Permit sibling changes. Literal keys containing a dot remain one segment. |
+| [Non-object traversal](../api/examples/variants/clear-through-scalar.json) | Repeat for a list and JSON `null`. Reject with `1001`. Clear a missing key twice successfully. Store a null and fetch it before clearing it. |
+| [Missing parent](../api/examples/variants/missing-parent.json) | Try creation and update. Expect `1002`, no placeholder and no partial rename. Reject a containment cycle with `1001`. |
+| [Missing membership room](../api/examples/variants/missing-membership-room.json) | Register [Trivia](../api/examples/set_room.json) and [Alice](../api/examples/set_participant.json). Expect `1002`. Fetch Alice to verify her original name and role. Remove an absent membership twice with no change. Repeat the [Codex removal](../api/examples/variants/remove-membership.json) on an existing profile and check other memberships survive. |
+| [Store unavailable](../api/examples/variants/store-unavailable.json) | Prevent the initial open, then test an incompatible schema. Expect one `1004` operation error before any writes. Malformed envelopes still fail validation first. |
+| [Missing import room](../api/examples/variants/import-room-missing.json) | With no Trivia room, expect three `failed` statuses with `not_found`. Replace one item with a malformed record. Only that item reports `invalid_input`. |
+| [Transaction failure](../api/examples/variants/import-storage-failure.json) | Fail just the second transaction. Fetch the first and third after restart. Retry all three and expect `already_present`, `recorded`, `already_present` in that order. |
+| [Event replay and references](#records-and-settings) | Run the recording, replay and reference checks with `record_events` and `fetch`. Import an edit before the original and compare outgoing links after both arrive. Defer the shortcuts and incoming link queries to Rooms and history. |
+
+### Fetch retries
+
+Use [Games Night](../api/examples/variants/named-room.json) and [Book Club](../api/examples/variants/same-room-name.json). Register [Alice](../api/examples/variants/named-participant.json), [another Alice](../api/examples/variants/second-alice.json) and [Codex](../api/examples/variants/named-viewpoint.json) in Games Night. Import [three messages](../api/examples/variants/record-for-lookup.json) and [the repeated question](../api/examples/variants/repeat-question.json).
+
+For each ambiguity expect `1009`, two distinct candidates and `more: false`. Replace only the field at the returned path and use a new request ID. Compare candidates by identity, independently of list order.
+
+| Call | Required result or next choice |
+| --- | --- |
+| [Room](../api/examples/variants/fetch-ambiguous-room.json) | `/params/room`. Choose `r_42`. |
+| [Author](../api/examples/variants/fetch-ambiguous-author.json) | `/params/reference/author`. Choose `p_17`. |
+| [Event](../api/examples/variants/fetch-ambiguous-event.json) | `/params/reference`. Choose `m_104`. |
+| [Selected event](../api/examples/variants/fetch-resolved-event.json) | Return the original question. Repeat with `m_221` and verify the later timestamp. An unknown ID returns `1002` at `/params/reference` without candidates. |
+| [Account outside the room](../api/examples/variants/fetch-account-outside-room.json) | In Book Club fetch Alice by account and by ID. Both return the same profile. [Name alone](../api/examples/variants/fetch-name-outside-room.json) and name plus account fail. An unknown room fails first at `/params/room`. |
+
 ### Start-up and store paths
 
 Run these [configuration cases](../api/README.md#start-up-and-store-paths) with `nunchi rpc` in temporary configuration and data directories. Start a fresh process for each case. At the CLI stage, repeat the start-up and persistence checks across command invocations. Use a single RPC session to verify unsaved changes.
 
 | Case | Expected result |
 | --- | --- |
-| No user file or default provider | No warning. Record and fetch an event in the platform’s local application data directory. |
+| [Platform defaults](../api/README.md#start-up-and-store-paths) | Omit the file and all overrides. Verify the exact local data path on each platform, including Linux with and without `XDG_DATA_HOME`. Record and fetch after a restart with no provider and no warning. |
+| Store validation | Reject an empty path or embedded NUL in `configure` with `-32602`. Accept a well-formed path in an inaccessible directory. The first store operation returns `1004`. Verify no fallback database is created. |
+| [Unsafe provider](../api/examples/variants/unsafe-provider.json) | Try user information, a query and a fragment in both URL fields. Start-up fails before accepting calls. A running process rejects the change with `-32602`. Verify the rejected value is absent from output, logs and newly saved settings. |
+| Switch between stores | Create Trivia in A and B. Pause an import after the first commit in A. Hold the save to B pending, admit another write and confirm it uses A. Complete the save, await success and submit a new write. Only the new write goes to B. Resume the import in A. Restart and verify B is selected. |
+| [Failed save](../api/examples/variants/save-failed.json) | Repeat the switch with a write failure on the user file. Expect `1004`. Verify both the running process and a restarted process continue using A. |
 | Unreadable user file, invalid TOML, invalid JSON in `NUNCHI_CONNECTIONS` or a malformed connection definition in that variable | Test each separately with a valid request waiting on stdin. Non-zero exit, empty stdout and a diagnostic naming the source on stderr. No input accepted. No store opened, created or modified. |
 | Incomplete default | Supply only the endpoint, then only the model, above a complete lower pair. Repeat for environment, `.env` and user file where applicable. Identify the missing field and source on stderr. Record and fetch work. A store-only call reports `provider: null`. |
 | [Incomplete provider in a call](../api/examples/variants/incomplete-provider.json) | With a valid default active, reject the request with `-32602`. Check the active and saved values are unchanged. With an incomplete start-up pair, supply a complete pair in the same session. A subsequent store-only call returns the new pair. |
@@ -222,6 +257,7 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Effective settings without a default](../api/examples/variants/settings-without-default.json) | Compare an absent default with an incomplete one. Check that only resolved providers appear. Keep the room override and each unaffected value with its source. |
 | [Independent credentials](../api/examples/variants/connections-by-judge.json) | Share a store across two processes. Bind the same connection to different key values, then to the same one. Check each judge’s destination and credential. Change URL without a binding. Reject unregistered destinations and missing required keys without fallback. |
 | [Process configuration](../docs/Nunchi-Technical-Design.md#scope-of-configuration) | Compare saved and process-only changes. A failed save preserves the active configuration. Verify in-flight calls keep their original store and endpoint. |
+| [Unsafe judge selector](../api/examples/variants/unsafe-provider.json) | Use the rejected selector as a judge override. Expect `-32602` without disclosure. Verify stored and effective settings are unchanged. |
 | [Scoped settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | Compare `fetch_settings` with actual execution across all four scopes. Clear the participant timeout and restore the room timeout without replacing its model. Check sources after restart. |
 | [Window inheritance](../api/examples/set_excerpt_window.json) | Compare explicit, room, global and built-in windows. Clear from the most specific stored override outwards. Verify the effective value and source. |
 | [Fixed boundaries](../api/examples/variants/unsavable-window.json) | Try to save `through` for both room and global scope, with a known event, missing event and timestamp. Require `-32602` in every case. Verify `fetch_settings` still reports the previous window and source. |

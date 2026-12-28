@@ -65,7 +65,7 @@ A possible summary is “Alice may have taken your enthusiasm as an offer to hos
 
 ## One implementation of each operation
 
-Use one `asyncio` event loop per process. A reader decodes lines, a dispatcher validates requests and a single writer serialises complete responses. Continue reading while model requests run so independent calls and cancellation can proceed.
+Use one `asyncio` event loop per process. A reader decodes lines. At admission the dispatcher validates the call and captures its process configuration. A single writer serialises complete responses. Continue reading while model requests run so independent calls and cancellation can proceed.
 
 Register each operation with its name, request and result types, effects and handler. Check strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models against the [request and response schemas](../api/README.md) for all 21 operations. Derive tool descriptions and command help from the same contracts. Version the wire contract independently of the store.
 
@@ -97,7 +97,7 @@ Reject an invalid parameter shape with the protocol error `-32602`. Use `invalid
 
 ## Storage and writes
 
-Open the configured store with [APSW](https://pypi.org/project/apsw/), using the platform’s local application data directory by default. Enable foreign keys, write-ahead logging (WAL), full synchronisation and a bounded lock wait. Keep the store on a local filesystem shared by processes on [one machine](https://www.sqlite.org/wal.html).
+Open the configured store with [APSW](https://pypi.org/project/apsw/), on first use. Use the [platform default path](../api/README.md#start-up-and-store-paths) when no path is supplied. Enable foreign keys, write-ahead logging (WAL), full synchronisation and a bounded lock wait. Keep the store on a local filesystem shared by processes on [one machine](https://www.sqlite.org/wal.html).
 
 Use a bounded pool of worker threads with one connection per worker. Start by testing one writer and two readers per store per process. A worker completes a whole transaction before accepting its next job. SQLite serialises writers across processes. No judge holds a transaction open.
 
@@ -114,7 +114,9 @@ Check the SQLite version actually loaded by APSW before opening a store for shar
 
 Create the Trivia room with `set_room` and record Alice and Codex with `set_participant`. Give the messages the IDs `offer`, `reply` and `question`. Submit all three event records to `record_events` for Trivia. The operation runs one transaction per event in submission order.
 
-Capture one registration instant per batch. For each item use `BEGIN IMMEDIATE` to lock before reading. Verify the room. On a new key, use the batch instant for `registered_at` only if both times are absent. Insert the event and links. Commit before reporting `recorded`. Roll back failures individually and continue.
+Validate the envelope before storage access. If the initial open or compatibility check fails, return `1004 storage_unavailable` for the call. After admission, keep the same store throughout the import.
+
+Capture one registration instant per batch. Validate each item, then use `BEGIN IMMEDIATE` to lock before reading. Check the destination room inside that transaction. On a new key, use the batch instant for `registered_at` only if both times are absent. Insert the event and links. Commit before reporting `recorded`. Roll back failures individually and continue. Report `invalid_input` for malformed events, `not_found` for a missing room and `storage_unavailable` for a transaction failure. Use `events[i]` for the failed part, counting from zero.
 
 Compare all supplied fields with the first committed version. Reuse a locally assigned `registered_at` on an untimed retry. Compare instants, exact text, objects by field and lists in order. Omitted lists count as empty. Exclude incoming links and import sequence. Equal events return `already_present`. Any difference, including a newly supplied type, returns `id_conflict`.
 
@@ -122,7 +124,9 @@ Compare all supplied fields with the first committed version. Reuse a locally as
 
 ## Concurrent changes and upgrades
 
-**Metadata and settings.** Apply metadata and settings patches to the latest committed values under the same write lock. Merge at the supplied field paths. An explicit clear removes a value. Concurrent edits to different fields survive and the last commit wins on a shared field. Check the proposed parent’s ancestor chain under this lock to prevent two simultaneous moves creating a cycle.
+**Atomic changes.** Read current state, validate and write the complete patch under one write lock. Check the proposed parent exists and walk its ancestors to prevent cycles. Check all rooms in membership additions and updates. If one is missing, return `not_found` before changing the profile. Removing an absent membership has no effect.
+
+**Patch paths.** Compare literal path segments within each record or membership. Merge metadata objects at their leaves. A list or `null` is a single value. Reject a set and clear at identical paths or where one contains the other. Reject traversal through a non-object. Clearing a missing path has no effect. Protect record and membership keys. Follow the [field rules](../api/README.md#updating-rooms-and-participants). Concurrent patches to separate fields survive. The last commit wins on a shared field.
 
 **Room deletion.** For `delete_room`, check for history under the lock. If the room contains events and the caller has not explicitly requested history deletion, return `invalid_input` without changing anything. On success, detach direct children and remove the room, its history, memberships and scoped settings atomically. An event committed first blocks unconfirmed deletion. A later write to the deleted room fails with `not_found`.
 
@@ -172,7 +176,7 @@ Return an opaque cursor only if another page exists. Bind it to the store and ro
 
 Resolve `through` only on individual reads. Reject it in `set_excerpt_window` during parameter validation. Scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest explicit `message` before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
 
-For `fetch`, read the record and `related` together. Rooms return their parent, direct children and members. Participants return their current rooms. Events return the room, supplied author and distinct outgoing link targets, including unresolved IDs. Query incoming links with `fetch_related_events`. Find history start independently of the excerpt. Return an empty list for a successful search with no matches.
+For `fetch`, resolve a supplied room before the profile. A name, even with an account, scopes the search to current members and recorded authors with profiles. An ID or account alone selects across profiles. Read the record and `related` together. Rooms return their parent, direct children and members. Participants return their current rooms. Events return the room, supplied author and distinct outgoing link targets, including unresolved IDs. Query incoming links with `fetch_related_events`. Find history start independently of the excerpt. Return an empty list for a successful search with no matches.
 
 ## Preparing a reading
 
@@ -224,13 +228,13 @@ Use [named connections](../api/README.md#connections) with a base URL and option
 
 ### Scope of configuration
 
-**Start-up.** Validate settings before accepting input or accessing storage. An absent user file is valid. If the file exists but cannot be read or parsed, or `NUNCHI_CONNECTIONS` is malformed, identify the source on standard error without disclosing its contents. Exit non-zero with empty standard output in both CLI and RPC modes.
+**Start-up.** Validate settings before accepting input or opening a store. A missing user file is valid. Stop for an unreadable or unparseable file, malformed `NUNCHI_CONNECTIONS`, invalid connection definition, unsafe provider URL or malformed store path. Identify the source on standard error without printing its value. Exit non-zero with empty standard output in both CLI and RPC modes.
 
 **Precedence.** Resolve `NUNCHI_STORE` and the default provider separately. Check the environment, starting directory’s `.env`, user file and built-in defaults in order. The first source supplying either `NUNCHI_ENDPOINT` or `NUNCHI_MODEL` selects the entire pair. If incomplete, name the source and missing field on standard error and continue without a default. Never fall back to a lower-priority pair. No default is required. Select only locally defined connections by name or exact, unique URL.
 
-**Store path.** Resolve a relative path in a file against that file’s directory. For a process variable or `configure`, use the working directory captured at launch. With no path, use the local application data directory. Return the effective absolute path. Persist the absolute path only when the caller supplies it with `save: true`.
+**Store path.** Resolve file values from the containing directory. Use the initial working directory for the environment and `configure`. The default is `nunchi/nunchi.sqlite` under the [local data directory](../api/README.md#start-up-and-store-paths). Reject an empty path or embedded NUL. Return the absolute path and persist it only if explicitly supplied for saving. An open failure surfaces on first use without fallback.
 
-Reject an incomplete pair in `configure` with `-32602` before applying any change. Apply valid changes to subsequent calls. With `save: true`, atomically merge the supplied defaults and named definitions into the user file. Preserve unrelated entries. A failed update changes nothing. Never persist a key. In-flight work retains its configuration. Only judge selections are shared via the store.
+**Changing configuration.** A malformed path, incomplete pair or unsafe provider URL in `configure` returns `-32602`. Reject user information, query strings and fragments in connection and provider URLs. Omit rejected values from errors and logs. Serialise changes. With `save: true`, atomically merge explicit non-secret changes into the user file. A failed save returns `storage_unavailable` and leaves active and saved settings intact. Publish the new configuration only after success. Keep each earlier call on its original configuration. Only judge selections are shared via the store.
 
 ### Effective settings
 
@@ -282,7 +286,7 @@ Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing 
 
 **Application errors.** Use the numeric mappings in Design for domain failures. Keep the stable name in `error.data.code`. On reads, `1002` and `1009` require `error.data.path`, a JSON Pointer to the first unresolved field before sorting or deduplication. Only `1009` includes `candidates` and `more`. A valid `record_events` request with one malformed event returns a result containing a failed item. A malformed envelope fails before any writes.
 
-**Batches.** A non-empty JSON-RPC array groups independent calls. Return a single array of their replies. Omit notifications. Send nothing for an all-notification batch. An empty array is an invalid request. Use separate lines when one call must complete before the next can run.
+**Batches.** A non-empty JSON-RPC array groups independent calls. Return a single array of their replies. Omit notifications. Send nothing for an all-notification batch. An empty array is an invalid request. Separate lines may execute concurrently. Wait for the success reply before submitting dependent work.
 
 **Request IDs.** Keep IDs unique until completion. For a conflicting active ID, reject the new request as invalid with a null response ID. Preserve the original. A notification lacks an ID. Ignore notifications other than `$/cancelRequest` without executing operations or sending a reply.
 

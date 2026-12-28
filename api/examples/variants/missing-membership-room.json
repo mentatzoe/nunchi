@@ -1,0 +1,37 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 112,
+    "method": "set_participant",
+    "params": {
+      "participant_id": "Alice",
+      "names": [
+        "Al"
+      ],
+      "memberships": [
+        {
+          "room_id": "Trivia",
+          "roles": [
+            "host"
+          ]
+        },
+        {
+          "room_id": "Unknown"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 112,
+    "error": {
+      "code": 1002,
+      "message": "Membership room not found.",
+      "data": {
+        "code": "not_found",
+        "part": "set_participant",
+        "path": "/params/memberships/1/room_id"
+      }
+    }
+  }
+}

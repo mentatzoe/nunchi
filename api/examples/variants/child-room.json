@@ -1,0 +1,41 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 109,
+    "method": "set_room",
+    "params": {
+      "room_id": "Games",
+      "parent_id": "Community",
+      "name": "Games",
+      "platform": "discord",
+      "server_id": "s_12",
+      "channel_id": "c_29",
+      "metadata": {
+        "topic": {
+          "title": "Trivia",
+          "owner": "Alice"
+        },
+        "language": "en"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 109,
+    "result": {
+      "room_id": "Games",
+      "parent_id": "Community",
+      "name": "Games",
+      "platform": "discord",
+      "server_id": "s_12",
+      "channel_id": "c_29",
+      "metadata": {
+        "topic": {
+          "title": "Trivia",
+          "owner": "Alice"
+        },
+        "language": "en"
+      }
+    }
+  }
+}

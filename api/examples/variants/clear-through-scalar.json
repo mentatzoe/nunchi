@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 115,
+    "method": "set_room",
+    "params": {
+      "room_id": "Games",
+      "clear": [
+        [
+          "metadata",
+          "language",
+          "code"
+        ]
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 115,
+    "error": {
+      "code": 1001,
+      "message": "Cannot traverse a scalar metadata value.",
+      "data": {
+        "code": "invalid_input",
+        "part": "set_room"
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 119,
+    "method": "configure",
+    "params": {
+      "provider": {
+        "endpoint": "https://user:EXAMPLE_ONLY@gateway.example/v1",
+        "model": "example-model"
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 119,
+    "error": {
+      "code": -32602,
+      "message": "Use a connection name or an HTTP(S) base URL without user information, query or fragment."
+    }
+  }
+}
