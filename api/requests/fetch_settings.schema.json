@@ -36,10 +36,12 @@
         },
         "participant_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Use this ID as a settings key even without a stored profile or room membership."
         },
         "participant": {
-          "$ref": "../types/selectors.schema.json#/$defs/Participant"
+          "$ref": "../types/selectors.schema.json#/$defs/Participant",
+          "description": "An ID or typed ID reference selects settings directly. Names and accounts require a matching profile."
         }
       },
       "additionalProperties": false,

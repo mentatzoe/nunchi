@@ -41,7 +41,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "An empty object means global. Supply one ID for a room or participant, or both IDs for a participant in a room."
+      "description": "An empty object means global. Use room_id, participant_id or both. The participant ID is a settings key even without a profile or membership. Saving settings creates neither."
     },
     "Dimension": {
       "type": "object",
@@ -77,8 +77,7 @@
           "minLength": 1
         },
         "options": {
-          "type": "object",
-          "description": "Non-secret model options validated for the selected endpoint."
+          "$ref": "#/$defs/ModelOptions"
         },
         "execution_timeout_ms": {
           "type": "integer",
@@ -107,8 +106,7 @@
           "minLength": 1
         },
         "options": {
-          "type": "object",
-          "description": "Non-secret model options validated for the selected endpoint."
+          "$ref": "#/$defs/ModelOptions"
         },
         "execution_timeout_ms": {
           "type": "integer",
@@ -237,8 +235,7 @@
           "type": "object",
           "properties": {
             "value": {
-              "type": "object",
-              "description": "Non-secret model options validated for the selected endpoint."
+              "$ref": "#/$defs/ModelOptions"
             },
             "source": {
               "enum": [
@@ -381,8 +378,7 @@
           "type": "object",
           "properties": {
             "value": {
-              "type": "object",
-              "description": "Non-secret model options validated for the selected endpoint."
+              "$ref": "#/$defs/ModelOptions"
             },
             "source": {
               "enum": [
@@ -604,6 +600,15 @@
           "type": "string",
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
           "description": "Name of a variable in this process environment. Never supply its value here."
+        },
+        "schema_models": {
+          "description": "Exact model IDs for which this connection accepts schema-enforced responses. An absent or empty list selects JSON text for every model. Validate all outputs locally.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
         }
       },
       "required": [
@@ -633,6 +638,46 @@
       "format": "uri",
       "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/?#@\\s]+(?:/[^?#\\s]*)?$",
       "description": "HTTP(S) base URL with optional path. Exclude user information, query strings and fragments. Keep credentials in the process environment."
+    },
+    "ModelOptions": {
+      "description": "Non-secret inference parameters for one judge. Each property is a top-level provider request field. Replace the options object as a unit. Nunchi reserves the listed keys and the provider validates model-specific values.",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "not": {
+          "enum": [
+            "model",
+            "messages",
+            "prompt",
+            "input",
+            "instructions",
+            "response_format",
+            "stream",
+            "stream_options",
+            "n",
+            "tools",
+            "tool_choice",
+            "parallel_tool_calls",
+            "functions",
+            "function_call",
+            "modalities",
+            "audio",
+            "endpoint",
+            "provider",
+            "url",
+            "base_url",
+            "headers",
+            "api_key",
+            "key_env",
+            "authorization",
+            "extra_headers",
+            "extra_query",
+            "extra_body",
+            "timeout",
+            "max_retries"
+          ]
+        }
+      }
     }
   }
 }

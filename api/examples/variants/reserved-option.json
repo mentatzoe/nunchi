@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 130,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "participant_id": "Codex"
+      },
+      "set": {
+        "recognition": {
+          "options": {
+            "model": "other-model"
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 130,
+    "error": {
+      "code": -32602,
+      "message": "Set the model in the provider pair, outside options."
+    }
+  }
+}

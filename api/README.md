@@ -182,7 +182,11 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 
 **Channel identity.** Match all supplied fields literally. If a supplied ID is missing, never reinterpret it as a name. The caller supplies platform fields. Store a channel’s name without the display prefix `#`. A server may be a workspace or equivalent. Omit unavailable fields. A room’s parent describes containment, independently of its platform. Renames keep the same stored ID. For a participant, `account.channel` names the account namespace, qualified by workspace when needed. The room’s `channel_id` identifies the conversation. See [reading by platform IDs](examples/variants/reading-by-account.json).
 
-**People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. A supplied ID identifies the viewpoint even without a profile. Report the missing participant in `excerpt.missing`. A name or account still needs a matching profile.
+**People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. A name or account requires a matching profile.
+
+**Using an ID.** A participant ID identifies a viewpoint, settings scope, event author or last speaker directly. The same applies to a typed participant reference wherever accepted. None requires membership or a profile. Report a missing viewpoint profile in `excerpt.missing`. Keep matching historical messages by author ID after profile deletion.
+
+**Settings before a profile.** [Set Codex’s recognition timeout](examples/variants/settings-before-profile.json) and [inspect it in Trivia](examples/variants/inspect-before-profile.json). The participant timeout overrides the room timeout. [Recognition](examples/recognise.json) with `settings_for` and a [reading for Codex](examples/variants/missing-profile.json) use the same settings. These calls create no participant or membership. Adding a profile later preserves the settings.
 
 **Fetching a profile.** Resolve a supplied room first. In `fetch`, any selector containing a name requires membership or recorded authorship in that room, even when the selector also includes an account. A participant ID or an account alone selects across all stored profiles. For example, Alice belongs to Games Night and has never written in Book Club. In Book Club, [Alice by account](examples/variants/fetch-account-outside-room.json) still returns her profile. [Alice by name](examples/variants/fetch-name-outside-room.json) returns `not_found`. A profile lookup always requires a stored profile.
 
@@ -196,7 +200,7 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 
 ### Ambiguity and retries
 
-Resolve the room, people and events in that order using the same snapshot as the read. A single match proceeds immediately. No assessment runs until all required references resolve. For both `1002 not_found` and `1009 ambiguous_match`, return the operation in `error.data.part` and a JSON Pointer to the first unresolved field in `error.data.path`. This includes exact ID lookups. Use the original request order and zero-based array indices.
+Resolve the room, people and events in that order using the same snapshot as the read. A single match proceeds immediately. No assessment runs until all required references resolve. For both `1002 not_found` and `1009 ambiguous_match`, return the operation in `error.data.part` and a JSON Pointer to the first unresolved field in `error.data.path`. This includes exact IDs when the operation needs the record, such as fetching a profile. Use the original request order and zero-based array indices.
 
 **Retrying a fetch.** The caller wants Alice’s earlier question in Games Night. Each retry replaces only the field at `path` with one of the returned references. The new request has its own ID.
 
@@ -285,9 +289,14 @@ key_env = "PERSONAL_CHAT_KEY"
 [connections.work]
 url = "https://proxy.example/team/v1"
 key_env = "WORK_CHAT_KEY"
+schema_models = ["summary-model"]
 ```
 
 **Provider selectors.** The same URL rules apply to connection definitions and provider selections, including judge overrides. Use a connection name or an HTTP(S) base URL without user information, query or fragment. Connection names cannot look like URLs. Keep credentials in the environment. Reject an [unsafe provider URL](examples/variants/unsafe-provider.json) with `-32602` before changing settings. Never repeat a rejected value in a diagnostic, response or log.
+
+**Response format.** A connection’s optional `schema_models` lists exact model IDs for schema enforcement. Here only `summary-model` on `work` uses it. An unlisted model or an absent or empty list selects JSON text. Use the resolved connection even when the caller selected it by URL. Replacing a connection replaces the list. Validate both formats locally. Never probe, retry or switch format on rejection.
+
+**Judge options.** Pass non-secret inference parameters such as `temperature` in `options`. The [ModelOptions schema](types/settings.schema.json) reserves fields controlling the model, evidence, format, tools, transport and credentials. A [reserved key](examples/variants/reserved-option.json) rejects the entire settings change with `-32602`. Other keys pass as individual JSON body fields to the chosen provider. Nunchi never treats them as HTTP client options. An [option rejected by the provider](examples/variants/provider-rejects-option.json) fails only dependent assessments with `provider_failed`. A successful response containing an invalid answer gives `invalid_result`.
 
 **Credentials.** Resolve `key_env` only in the calling process environment. Omit it for a connection without a key. Select by name or by an exact, unique base URL. Use a name if several connections share a URL. An unavailable binding or missing required key fails the affected judge with `provider_failed`, without sending data elsewhere. A bare URL never acquires another destination’s credential.
 
@@ -299,11 +308,13 @@ key_env = "WORK_CHAT_KEY"
 
 The same start-up rules apply to `nunchi rpc` and individual CLI operations. Validate configuration before accepting input or opening a store. If supplied, `NUNCHI_CONNECTIONS` must parse as a JSON object matching the [named connection definitions](types/settings.schema.json).
 
+**Validation order.** Parse the sources and validate all connection definitions, even those replaced by name. Apply precedence before checking store paths and default provider selectors. Validate a selected endpoint even if the model is missing. For example, a valid `NUNCHI_STORE` overrides an empty path in valid TOML. Remove the override and the empty path prevents start-up. Invalid TOML prevents both starts.
+
 | Condition | Observable behaviour |
 | --- | --- |
 | No user file | Continue with the other sources. |
 | No default provider specified | Continue without a warning. Recording, fetching and judges with their own providers still work. |
-| The selected source supplies only an endpoint or only a model | Name the source and missing field on standard error. Continue without a default. Ignore lower-priority pairs, even complete ones. |
+| The selected source supplies only a valid endpoint or only a model | Name the source and missing field on standard error. Continue without a default. Ignore lower-priority pairs, even complete ones. |
 | An existing user file cannot be read or parsed, a connection definition is malformed, `NUNCHI_CONNECTIONS` is invalid, or a selected provider URL or store path is malformed | Identify the source on standard error without printing its contents. Exit non-zero with empty standard output. Accept no calls and leave all stores untouched. |
 
 **Without a default.** Recording and fetching remain available. A model judge that needs the default returns `provider_failed` in its assessment. Other judges run normally. [Effective settings without a default](examples/variants/settings-without-default.json) keep Trivia’s recognition override and omit `provider` wherever no pair resolves. A successful `configure` returns `provider: null` until a complete default is set. Missing credentials affect execution only. They do not erase a configured pair.

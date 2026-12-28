@@ -94,6 +94,60 @@ class Connections(ContractCase):
             "summary": {"provider": {"endpoint": name, "model": "m", "key_env": "KEY"}}}}, False)
 
 
+class JudgeConfiguration(ContractCase):
+    def test_same_participant_key_before_profile_creation(self):
+        saved = variant("settings-before-profile")
+        scope = saved["request"]["params"]["scope"]
+        participant = scope["participant_id"]
+        self.assertEqual(saved["response"]["result"]["scope"], scope)
+        changes = saved["request"]["params"]["set"]
+        self.assertEqual(saved["response"]["result"]["settings"], changes)
+        inspection = variant("inspect-before-profile")
+        self.assertEqual(inspection["request"]["params"]["participant_id"], participant)
+        expected = example("fetch_settings")["response"]["result"]
+        for field, value in changes["recognition"].items():
+            expected["settings"]["recognition"][field] = dict(source="participant", value=value)
+        self.assertEqual(inspection["response"]["result"], expected)
+        reading = variant("missing-profile")
+        ref = dict(kind="participant", participant_id=participant)
+        self.assertIn(ref, reading["response"]["result"]["excerpt"]["missing"])
+        self.assertEqual(reading["request"]["params"]["participant"], participant)
+        params = example("recognise")["request"]["params"]
+        self.assertEqual(params["settings_for"], participant)
+        self.assertEqual(params["event"], reading["request"]["params"]["targets"][0])
+        self.params("recognise", dict(params, settings_for=ref))
+        self.params("fetch_settings", dict(room_id="Trivia", participant=ref))
+
+    def test_model_capabilities_belong_to_the_connection(self):
+        pair = variant("connections")
+        work = pair["request"]["params"]["connections"]["work"]
+        judge = variant("connections-by-judge")["request"]["params"]["set"]["summary"]
+        self.assertIn(judge["provider"]["model"], work["schema_models"])
+        self.assertNotIn("schema_models", judge["provider"])
+        for models in ([], ["first", "second"], ["first", "first"], [""], [1], "all"):
+            with self.subTest(models=models):
+                self.params("configure", {"connections": {"work": dict(work, schema_models=models)}},
+                            models in ([], ["first", "second"]))
+        self.params("configure", {"provider": dict(judge["provider"], schema_models=[])}, False)
+
+    def test_judge_options_have_one_contract_for_saved_and_effective_values(self):
+        for options, ok in [({}, True), ({"temperature": 0.2, "vendor_flag": True}, True),
+                            (None, False), ([], False)] + [
+                                ({key: "reserved"}, False) for key in (
+                                    "messages", "model", "response_format", "stream", "tools",
+                                    "api_key", "headers", "extra_body", "base_url", "timeout")]:
+            with self.subTest(options=options):
+                for name in ("Judge", "Recognition"):
+                    self.check("types/settings#/$defs/Stored" + name, {"options": options}, ok)
+                    effective = {"options": {"source": "room", "value": options}}
+                    self.check("types/settings#/$defs/Effective" + name, effective, ok)
+        error = variant("reserved-option")["response"]["error"]
+        self.assertEqual(error["code"], -32602)
+        failed = variant("provider-rejects-option")["response"]["result"]["assessment"]
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["error"]["code"], "provider_failed")
+
+
 class Evidence(ContractCase):
     def test_every_event_fetch_has_exactly_the_direct_references(self):
         count = 0

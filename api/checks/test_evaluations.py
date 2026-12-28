@@ -78,11 +78,8 @@ class EvaluationContracts(ContractCase):
                 self.assertEqual(calls[-1]["method"], "recognise")
                 ref = dict(kind="event", room_id=case["room"]["room_id"], event_id=event["event_id"])
                 params = {"event": ref}
-                people = {p["participant_id"] for p in case["participants"]}
-                if "author_id" in event:
-                    self.assertIn(event["author_id"], people)
+                # Both author_id and a settings ID can precede profile creation.
                 if "settings_for" in case:
-                    self.assertIn(case["settings_for"], people)
                     params["settings_for"] = case["settings_for"]
                 self.assertEqual(calls[-1]["params"], params)
                 if key in expected:
@@ -90,6 +87,19 @@ class EvaluationContracts(ContractCase):
                     self.assertIn(category, {"conversational", "non_conversational"})
                     self.check("types/assessments#/$defs/RecognitionValue/properties/category",
                                category)
+
+    def test_recognition_setup_can_omit_profiles(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("eval_export", EVALS / "export.py")
+        exporter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(exporter)
+        case = indexed("recognition/events.jsonl")["reply-self"]
+        full = list(exporter.recognition(case))
+        without = list(exporter.recognition(dict(case, participants=[])))
+        self.assertEqual(without, [call for call in full if call[0] != "set_participant"])
+        self.assertEqual(without[-1][1]["settings_for"], case["events"][0]["author_id"])
+        for method, params in without:
+            self.params(method, params)
 
     def test_index_points_to_the_correct_cases_and_keys(self):
         index = (EVALS / "README.md").read_text(encoding="utf-8")

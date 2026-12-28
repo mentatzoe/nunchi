@@ -1,0 +1,37 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 128,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "participant_id": "Codex"
+      },
+      "set": {
+        "recognition": {
+          "execution_timeout_ms": 3000,
+          "options": {
+            "temperature": 0.2
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 128,
+    "result": {
+      "scope": {
+        "participant_id": "Codex"
+      },
+      "settings": {
+        "recognition": {
+          "execution_timeout_ms": 3000,
+          "options": {
+            "temperature": 0.2
+          }
+        }
+      }
+    }
+  }
+}

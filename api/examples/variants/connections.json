@@ -14,7 +14,10 @@
         },
         "work": {
           "url": "https://proxy.example/team/v1",
-          "key_env": "WORK_CHAT_KEY"
+          "key_env": "WORK_CHAT_KEY",
+          "schema_models": [
+            "summary-model"
+          ]
         }
       },
       "save": true
@@ -36,7 +39,10 @@
         },
         "work": {
           "url": "https://proxy.example/team/v1",
-          "key_env": "WORK_CHAT_KEY"
+          "key_env": "WORK_CHAT_KEY",
+          "schema_models": [
+            "summary-model"
+          ]
         }
       }
     }

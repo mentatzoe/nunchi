@@ -81,7 +81,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | [Save a relative path](../api/examples/variants/save-store.json), record an event and restart elsewhere | The returned and persisted paths are absolute. With no override, fetch the same event and verify that no second store was created. |
 | Configure several connections without a default | Bind recognition and summary to different names once judge settings are available. Replacing a URL never inherits a key. A second process sharing the store resolves names against its own configuration. |
 | [Switch stores while an import runs](../evals/README.md#start-up-and-store-paths) | The whole import uses the original store. Writes submitted after a successful reply use the new store. A failed save preserves active and saved settings. |
-| Reject unsafe provider URLs | Check registration and selection, including start-up and `save: true`. No rejected value appears in results, files or diagnostics. |
+| Validate configuration sources and selections | Check every connection definition. Override invalid default URLs and store paths with valid values, then remove the overrides. Test explicit unsafe changes with `save: true`. Never echo or persist rejected values. |
 
 ### Evaluation infrastructure
 
@@ -117,6 +117,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 
 **Acceptance tests.** Run the [settings checks](../evals/README.md#settings-and-execution) from two processes sharing a store.
 
+- [Set and inspect overrides](../api/examples/variants/settings-before-profile.json) by participant ID before profile creation, with and without a room. Verify that no profile or membership appears and the values survive profile creation.
 - Resolve each field from participant in room, participant, room, global, then configured default. Report its source. Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing the model.
 - [Inspect settings without a default](../api/examples/variants/settings-without-default.json). Preserve the room’s recognition provider and omit unresolved providers. Repeat with an incomplete start-up pair.
 - Apply the same URL validation to stored judge overrides. Verify an unsafe selector changes nothing and never appears in diagnostics or saved values.
@@ -135,7 +136,8 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 
 - Compare ID, name and text lookups. Vary the history, profiles and linked records while keeping the selected event and settings fixed. The judge sees identical supplied event evidence, including unresolved links. Exclude resolved records, lookup criteria and locally generated times.
 - Start with an incomplete default. Run model recognition with and without a valid room override. Only the dependent job returns `provider_failed`. Verify no request reaches the lower-priority provider.
-- Confirm `settings_for` selects the effective override. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
+- Check model requests against the [connection and option rules](../api/README.md#connections). Compare listed and unlisted models, then change connections. Distinguish a reserved option, a provider rejection and an invalid answer. Verify zero retries.
+- Confirm `settings_for` selects the effective override even without a profile. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
 - Distinguish a completed `indeterminate` result from a failed assessment. A disconnected provider or invalid category returns `provider_failed` or `invalid_result` respectively inside `result.assessment`. Failed lookup returns an operation error and starts no judge.
 
 **Behavioural evaluation.** Verify the live connection with one development case and inspect its validated result and available usage data before running the development set. Compare errors in both directions by supplied type, including absent type. Report open cases, indeterminate results, failures and missing confidence separately. At similar scores, compare errors across confidence levels. Record any groups too small to support a comparison.
@@ -155,6 +157,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 | Compare room `fetch` with both lists | Parent, immediate children and current members agree. Reject cycles. Roles remain local. History comes from `search_events`. |
 | Delete a profile or a room | Removing a profile clears its settings and memberships but preserves author IDs. Reject deletion of a populated room without explicit history deletion, leaving everything intact. On success remove room data and detach children with their histories intact. |
 | Import a deletion before its original and edit | Preserve both texts and the deletion as separate linked events. Use `fetch_related_events` to verify the unresolved link before the original arrives and both incoming links afterwards. Check automatic registration, replay and conflicts through both shortcuts and `record_events`. |
+| Search by author and last speaker | Use IDs before profile creation and after deletion. The history and the last-message boundary remain unchanged. |
 | Import time ties in reverse order | Use `timestamp` when present, otherwise `registered_at`. Use that instant for time filters and duration windows. At ties, sort by `order` with missing values last, then by event ID in binary UTF-8 order. Check both caller and automatic registration times. |
 | Search adjacent intervals and page during imports | Intersect literal case-sensitive filters. Include `from_time`, exclude `to_time` and exclude named `before` and `after` events. Follow cursors with and without a supplied limit. Freeze resolved IDs, relative bounds, last speaker and visible imports. Renames, new messages and backfills cause no skips or duplicates. Reject a changed query. |
 | Fetch the three Trivia messages after restart | Test count, duration, inclusive endpoints and all history. Include the anchor when looking backwards and exclude it when looking forwards. Apply caps from the anchor and return chronological events. Identify history start separately from the window. Distinguish outside, missing and failed lookups. Test `through` by event and timestamp on `fetch_excerpt`, then on `request_reading` and `classify` as each becomes available. A request override leaves defaults unchanged. |

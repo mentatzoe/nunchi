@@ -35,7 +35,8 @@
           "$ref": "../types/selectors.schema.json#/$defs/Event"
         },
         "settings_for": {
-          "$ref": "../types/selectors.schema.json#/$defs/Participant"
+          "$ref": "../types/selectors.schema.json#/$defs/Participant",
+          "description": "An ID or typed ID reference selects settings without a profile or membership. A name or account requires a profile. Only the recorded event reaches the judge."
         }
       },
       "required": [

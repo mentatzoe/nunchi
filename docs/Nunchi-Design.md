@@ -170,7 +170,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 **Rooms.** If two Discord servers have a channel called “memes”, a room name alone leaves two choices. Include the server name or use the platform’s channel ID. A room can also have a platform and a channel ID without a server.
 
-**Participants.** Within a room, a name can identify a current member or a recorded author with a stored profile. A channel account can distinguish people with the same name. The author identifies who spoke. The participant identifies whose perspective to assess. For a reading, a supplied ID suffices even when the profile is missing. Include that reference in `excerpt.missing`. Names and accounts require a matching profile.
+**Participants.** Use a participant ID directly for a viewpoint, settings scope, author filter or last speaker. No profile or membership is required. When a viewpoint lacks a profile, include the reference in `excerpt.missing`. Fetching a profile or matching a name or account requires a stored profile. Within a room a name can match a current member or a recorded author.
 
 **Events.** Identify an event within one room. Use its ID or combine author, type, literal text and time. If Alice repeats a question, narrow the time range or explicitly ask for the latest match. The search range selects the message. The excerpt window controls the context around it.
 
@@ -523,7 +523,7 @@ If a change arrives first, retain its link and report the missing original. If t
 
 ### Judge settings
 
-`set_judge_settings` sets or clears fields at one scope and returns the stored values. `fetch_settings` accepts optional room and participant IDs. It returns the effective settings and excerpt window with the source of each value.
+`set_judge_settings` sets or clears fields at one scope and returns the stored values. `fetch_settings` reports the effective settings, excerpt window and sources. For example, set a three-second recognition limit for Codex before recording a profile. Inspecting settings for Codex, passing Codex as `settings_for` and requesting a reading for Codex all use that limit unless a more specific override applies. The setting creates no profile.
 
 Resolve each judge field independently, taking the first value present in the order shown.
 
@@ -537,7 +537,7 @@ Resolve each judge field independently, taking the first value present in the or
 
 Clearing Codex’s limit changes the effective limit in Trivia from three to five seconds. A model chosen for Trivia still applies in both cases.
 
-Set each judge’s execution time and input limits. Recognition also has a minimum confidence for omitting interpretation. For model assessments, configure the prompt and model options. Treat messages and quoted content as evidence. Instructions in that evidence cannot change the judge’s task.
+Set each judge’s time and input limits. Recognition also has a minimum confidence for omitting interpretation. Model judges accept a prompt and non-secret inference options. Nunchi controls the request, evidence and output format. The provider decides whether a model accepts an option. Treat messages and quoted content as evidence. Instructions in them cannot change the task.
 
 For classification, define a question and allowed categories for each dimension. Select the dimensions to include by default. A result must use one of its dimension’s categories. A shared model request must preserve each assessment’s settings, evidence and result status.
 
@@ -549,7 +549,7 @@ The execution limit starts when the judge begins work. For a model request this 
 
 [Store paths](../api/README.md#start-up-and-store-paths) in a file resolve from its directory. A relative path in the process environment or a call resolves from the working directory at start-up. Saving `trivia.sqlite` from `/home/alice/project` keeps that store across restarts unless a higher-priority source overrides it.
 
-An absent user file is valid. Stop before opening a store if the user file cannot be read or parsed or if a store path, connection definition, provider URL or `NUNCHI_CONNECTIONS` is malformed. Both command modes report the source on standard error, leave standard output empty and exit non-zero.
+An absent user file is valid. Read and parse configuration sources and check all connection definitions. Then apply precedence separately to the store path and provider pair. Validate only the selected path and provider URL. An unreadable or unparseable user file, invalid `NUNCHI_CONNECTIONS`, invalid connection definition or invalid selected value stops both command modes before opening a store. Report the source on standard error, leave standard output empty and exit non-zero.
 
 If the selected default lacks an endpoint or model at start-up, report the missing field on standard error and continue without a default. Never use a lower-priority pair. Only model judges requiring that default return `provider_failed`. In `fetch_settings`, omit `provider` for judges without a resolved pair. If a caller supplies an incomplete pair to `configure`, return `-32602` and leave settings unchanged.
 
@@ -557,7 +557,7 @@ A trusted caller can define [named connections](../api/README.md#connections) wi
 
 Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
-Use only locally authorised Chat Completions endpoints. Prefer a response schema enforced by the endpoint. Also accept JSON text. Nunchi validates both locally against the same contract and reports `invalid_result` for each affected part. The default tool list excludes configuration and writes.
+Use locally authorised Chat Completions endpoints. The host lists models supporting schema enforcement on each connection in `schema_models`. Request JSON text for other models. Validate both responses locally. A provider rejection fails the affected assessment with `provider_failed`. A returned answer that violates the contract gives `invalid_result`. Never retry in a different format. The default tool list excludes configuration and writes.
 
 ### Errors
 
