@@ -8,26 +8,28 @@ Nunchi delivers a library with JSON-RPC, a CLI and tool definitions. Integration
 
 ## Implementation stages
 
-The repository reset is complete. The [21 API contracts](../api/README.md#operations), [recognition cases](../evals/README.md#recognition-cases) and [scene archive](../evals/scenes/README.md) are available. After environment preparation, start the Core API, evaluation infrastructure and recognition dataset in parallel. The first live model run is part of standalone recognition.
+**Release scope.** Nunchi must implement all [21 public operations](../api/README.md#operations) and pass verification for all [seven capabilities](Nunchi-Capability-Model.md#capability-map). The stages below describe the order of work.
+
+After preparing the environment, start work on configuration and records, the evaluation infrastructure and the [recognition dataset](../evals/README.md#recognition-cases) in parallel. The first live model run is part of standalone recognition.
 
 | Stage | Depends on | Exit criteria |
 | --- | --- | --- |
 | [Environment](#repository-and-environment-preparation) | Agreed specifications | Offline checks pass in an isolated checkout. |
-| [Core API and event persistence](#core-api-and-event-persistence) | Environment | Writes, lookups, replay and retries work across restarts. |
+| [Configuration, record writes and lookup](#configuration-record-writes-and-lookup) | Environment | `configure`, `set_room`, `set_participant`, `record_events` and `fetch` pass configuration, persistence, replay and lookup checks. |
 | [Evaluation infrastructure](#evaluation-infrastructure) | Environment | Replay cases offline, verify failure handling and reconcile reports with the case list. Verify live access at recognition. |
 | [Recognition dataset](#recognition-dataset) | Environment | Independent groups cover conversations and notices in both sets. Inputs and answer keys are separate. |
-| [Settings](#settings-and-inheritance) | Core API | Stored overrides, clearing and effective values agree across processes. |
-| [Standalone recognition](#standalone-conversation-recognition) | Core API, participant settings, evaluation infrastructure and recognition dataset | Evidence isolation and result contracts pass. Review actual development results and gaps before starting social interpretation. |
-| [Rooms and history](#room-management-and-historical-retrieval) | Core API, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
+| [Judge settings and excerpt windows](#settings-and-inheritance) | Store configuration, rooms and participants | Stored overrides, clearing and effective values agree across processes. |
+| [Standalone recognition](#standalone-conversation-recognition) | Recorded events, participant settings, evaluation infrastructure and recognition dataset | Evidence isolation and result contracts pass. Review actual development results and gaps before starting social interpretation. |
+| [Rooms, participants and history](#room-management-and-historical-retrieval) | Stored records and lookup, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
 | [Social evaluation coverage](#social-evaluation-coverage) | Verified recognition | Reserve independent scenes and document which outputs have expected results, which are open and which comparisons still lack evidence. |
 | [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
 | [Classification](#assessment-configuration-and-classification) | Verified recognition, settings and excerpt selection | Direct classification works independently. Compare with a reading once available. |
 | [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
 | [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments and coverage for each comparison | Methods, defaults and release criteria are fixed before held-out evaluation. |
 | [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
-| [Release qualification](#release-qualification) | Selected defaults and verified interfaces | The installed package passes contract, recovery, isolation and held-out checks on the platforms claimed. |
+| [Release qualification](#release-qualification) | Selected defaults and verified interfaces | Verify all 21 operations and seven capabilities in the installed package. Pass recovery, isolation and held-out checks on supported platforms. |
 
-## API design
+## Verification across stages
 
 Use the [capability model] for scope, [design] for behaviour, [technical design] for implementation and [schemas and complete exchanges](../api/README.md#operations) for the public interface. The [evaluation index](../evals/README.md) links each check to its cases.
 
@@ -49,7 +51,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 **Acceptance.** Run the offline suite and export [one recognition case](../evals/README.md#exporting-a-case). Verify both work without a configured endpoint. Keep evaluation data and code outside the distributed package.
 
-### Core API and event persistence
+### Configuration, record writes and lookup
 
 **Operations.** `configure`, `set_room`, `set_participant`, `record_events` and `fetch`.
 
@@ -60,7 +62,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 - Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently.
 - Apply each [room or participant patch](../api/README.md#updating-rooms-and-participants) atomically. Store event order and links. Resolve selectors against a single snapshot.
 
-**Acceptance tests.** Run the [Core cases](../evals/README.md#core-api) using just the five operations above. Import edits and deletions through `record_events`. Use `fetch` for all lookups and retries. Send a malformed line followed by a valid call and verify both replies.
+**Acceptance tests.** Run the [configuration and record checks](../evals/README.md#configuration-record-writes-and-lookup) using just the five operations above. Import edits and deletions through `record_events`. Use `fetch` for all lookups and retries. Send a malformed line followed by a valid call and verify both replies.
 
 | Exercise | Required result |
 | --- | --- |

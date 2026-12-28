@@ -1,4 +1,4 @@
-"""Cross-check the published Core API exchanges. These checks never open a store."""
+"""Check the configuration, record update and fetch examples. These checks never open a store."""
 
 from copy import deepcopy
 

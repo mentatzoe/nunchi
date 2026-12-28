@@ -4,10 +4,10 @@
 
 | Stage | Cases and checks |
 | --- | --- |
-| [Core API](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | [Writes and failure cases](#core-api) · [Fetch retries](#fetch-retries) · [Configuration](#start-up-and-store-paths) |
-| [Settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
+| [Configuration, record writes and lookup](../docs/Nunchi-Plan.md#configuration-record-writes-and-lookup) | [Writes and failure cases](#configuration-record-writes-and-lookup) · [Fetch retries](#fetch-retries) · [Configuration](#start-up-and-store-paths) |
+| [Judge settings and excerpt windows](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [25 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
-| [Rooms and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
+| [Rooms, participants and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
 | [Single-target readings](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Context](#context-and-assessment-methods) |
 | [Classification](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | [Dimensions](#settings-and-execution) · [Direct classification and readings](#social-readings-and-classifications) |
 | [Multi-target readings](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | [Evidence and limits](#reading-evidence) · [Mixed targets](#interpretation-eligibility) |
@@ -164,7 +164,7 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 [Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Release](#release)
 
-### Core API
+### Configuration, record writes and lookup
 
 Use a fresh store per case. Send each dependent request after the preceding reply. The [fetch retries](#fetch-retries) and [configuration cases](#start-up-and-store-paths) also run at this stage. No judge or history operation is required.
 
@@ -179,7 +179,7 @@ Use a fresh store per case. Send each dependent request after the preceding repl
 | [Store unavailable](../api/examples/variants/store-unavailable.json) | Prevent the initial open, then test an incompatible schema. Expect one `1004` operation error before any writes. Malformed envelopes still fail validation first. |
 | [Missing import room](../api/examples/variants/import-room-missing.json) | With no Trivia room, expect three `failed` statuses with `not_found`. Replace one item with a malformed record. Only that item reports `invalid_input`. |
 | [Transaction failure](../api/examples/variants/import-storage-failure.json) | Fail just the second transaction. Fetch the first and third after restart. Retry all three and expect `already_present`, `recorded`, `already_present` in that order. |
-| [Event replay and references](#records-and-settings) | Run the recording, replay and reference checks with `record_events` and `fetch`. Import an edit before the original and compare outgoing links after both arrive. Defer the shortcuts and incoming link queries to Rooms and history. |
+| [Event replay and references](#records-and-settings) | Run the recording, replay and reference checks with `record_events` and `fetch`. Import an edit before the original and compare outgoing links after both arrive. Test the edit and deletion shortcuts and incoming link queries in [Rooms, participants and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval). |
 
 ### Fetch retries
 
@@ -231,7 +231,7 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 
 | Specification | Check or comparison |
 | --- | --- |
-| [Persistence](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | Fetch all three [Trivia events](../api/examples/record_events.json) by reference after restart. Verify their order with `fetch_excerpt` once available. |
+| [Persistence](../docs/Nunchi-Plan.md#configuration-record-writes-and-lookup) | Fetch all three [Trivia events](../api/examples/record_events.json) by reference after restart. Verify their order with `fetch_excerpt` once available. |
 | [Event content](../api/README.md#defaults-and-edge-cases) | Round-trip absent text, empty text, a caption and a reaction symbol. Preserve unfamiliar type, source, trigger and relation strings. |
 | [Metadata updates](../api/examples/variants/room-clear.json) | Omit a field, set it to null in metadata, then clear it. Verify sibling fields and unrelated [memberships](../api/examples/variants/remove-membership.json) survive. |
 | [Search boundaries](../api/examples/search_events.json) | Search adjacent intervals with a message on the boundary. Only the second interval includes it. Change the case of a literal filter. Check continuation with and without a page limit. |
