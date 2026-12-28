@@ -23,7 +23,7 @@ After preparing the environment, start work on configuration and records, the ev
 | [Rooms, participants and history](#room-management-and-historical-retrieval) | Stored records and lookup, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
 | [Social evaluation coverage](#social-evaluation-coverage) | Verified recognition | Reserve independent scenes and document which outputs have expected results, which are open and which comparisons still lack evidence. |
 | [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
-| [Classification](#assessment-configuration-and-classification) | Verified recognition, settings and excerpt selection | Direct classification works independently. Compare with a reading once available. |
+| [Classification](#assessment-configuration-and-classification) | Verified recognition, settings and excerpt selection | Direct classification works independently. Both `classify` and `request_reading` support [decision models](#decision-models-for-classification). |
 | [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
 | [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments and coverage for each comparison | Methods, defaults and release criteria are fixed before held-out evaluation. |
 | [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
@@ -91,7 +91,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 | Run | When | What it verifies |
 | --- | --- | --- |
-| Offline checks | Every pull request and push | Run contract checks and tests for delivered operations without provider access. Use two local Chat Completions test endpoints with distinct dummy keys to verify routing, both response formats, malformed replies, timeouts and partial failures. |
+| Offline checks | Every pull request and push | Run contract checks and tests for delivered operations without provider access. Start with two local Chat Completions endpoints and distinct dummy keys. Test routing, both response formats, malformed replies, timeouts and partial failures. Repeat the applicable checks locally for each new protocol. |
 | Development evaluation | Once the relevant operation works | Compare actual methods on the same development cases. Run local methods offline. Launch live model calls manually. |
 | Held-out evaluation | Release qualification | Run the installed candidate on reserved cases with frozen settings and criteria. Keep these results out of tuning. |
 
@@ -99,7 +99,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 For paid runs, require `max_cost_usd` as a workflow input. Check the selected cases, model, prices and limits before sending data. Reserve the maximum cost of each call before dispatch, including concurrent calls. Stop if the cost cannot be bounded or exceeds the remaining allowance.
 
-**Results.** Record the commit, dataset revision, case IDs, group assignments, method and effective settings. For model calls, include the prompt revision, endpoint name and model ID. Save per-case outcomes, timings, call and token counts, and costs where applicable. Report expected and completed counts, failures, omissions and missing outputs separately. Keep fixed responses out of quality measurements.
+**Results.** Record the commit, dataset revision, case IDs, group assignments, method and effective settings. For model calls, include the prompt or question revision, endpoint name, protocol and model ID. Save per-case outcomes, timings, call and token counts, and costs where applicable. Report expected and completed counts, failures, omissions and missing outputs separately. Keep fixed responses out of quality measurements.
 
 **Acceptance.** Use recorded responses to test a successful exchange and a failed setup offline. Verify the latter starts no assessment. Simulate a missing credential, an exhausted budget and a missing result. A blocked or incomplete run must identify the affected cases and cannot pass. Repeat the checks against delivered handlers as they become available.
 
@@ -207,6 +207,16 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Compare with a reading.** With both operations available, use identical arguments and settings. Compare a dimension only when the assessed events and scope match. Only readings add excerpt tone. Inject an [unsupported job](../api/examples/variants/unsupported-scope-reading.json) in the reading tests. Verify it makes no model call, leaves supported judgements intact and cannot affect a summary-only reading. For the [scene 24 survey](../evals/scenes/cases.jsonl#L4), teasing and a request for brevity can coexist. Verify that adding brevity preserves the evidence and settings for teasing. Record any change in judgement without requiring either answer.
 
+#### Decision models for classification
+
+**Tasks.** Support probabilistic decision models for tone, social indicators and other built-in or caller-defined dimensions. Use the same [question and allowed categories](Nunchi-Design.md#classification-without-a-reading) in `classify` and `request_reading`. Ask one question per dimension and scope. In a reading, assess target tone and excerpt tone separately. Keep recognition, addressees and summary independently configurable.
+
+**Selection.** Define how callers select a method per judge and how a trusted connection specifies the protocol. Extend the [settings contract](../api/types/settings.schema.json), examples and [provider rules](Nunchi-Technical-Design.md#running-the-judges) before implementing hosted decisions. Preserve existing Chat Completions configurations. For example, [Jev on OpenRouter](https://openrouter.ai/docs/guides/community/jev) takes typed questions through the Decisions API. The same base URL can serve both protocols.
+
+**Results.** Map each answer to the [classification contract](../api/types/assessments.schema.json). Validate the category and numeric ranges. Document how each method measures support and certainty. [Jev Choice confidence](https://docs.typesafe.ai/confidence) rescales the winning probability for a fixed set of options. Counting both as independent signals would overstate the evidence. Use `null` for an unavailable measure. Distinguish each judgement’s supporting records from the full set of records sent to judges.
+
+**Acceptance tests.** Use fixed decisions offline. Return `yes` for both teasing and brevity, then change one answer to `unclear`. Verify each category, scope and `records_used` list. Test missing confidence separately from zero. In a reading with a generative summary, omit one decision, return an invalid category and time out the decision request in separate tests. Fail only the affected assessments. Never retry with a different method.
+
 ### Multi-target social interpretation
 
 **Operation.** Complete `request_reading` and repeat the common target-selection checks for `classify`.
@@ -254,6 +264,8 @@ For [checks with expected results](../evals/scenes/expectations.jsonl), report c
 #### Comparison of assessment methods
 
 Compare separate model calls, a shared structured response for compatible jobs, deterministic rules, probabilistic decision models and hybrids on the same applicable cases. Hold the question, evidence and requested dimensions fixed. Hold recognition outcomes constant when comparing interpretation, then repeat complete readings. Respect explicit caller choices of prompt and model.
+
+Compare [decision models](#decision-models-for-classification) with generative judges on the same targets and excerpt. Change one factor at a time. First compare methods for the same dimension, then compare one overall tone category with several independent indicators using the same method. Keep the scene 24 survey out of accuracy estimates.
 
 Measure coverage, abstentions, errors, confidence at comparable scores, calls avoided and results lost to failure. In both provider response formats, corrupt one category, omit one key and fail the entire shared request separately. Only dependent results may fail.
 
