@@ -30,7 +30,8 @@
       "properties": {
         "store_path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Absolute path or a path relative to the working directory at process start. When save is true, persist the resolved absolute path."
         },
         "provider": {
           "$ref": "../types/settings.schema.json#/$defs/Provider"

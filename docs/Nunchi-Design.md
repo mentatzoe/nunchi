@@ -182,7 +182,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 #### configure
 
-Set a store path, register named connections or select a default endpoint and model. Return the effective settings without secrets. Use `save: true` to persist the supplied changes.
+Set a store path, register named connections or select a default endpoint and model. Return the absolute store path, connections without secrets and the default provider, or `null` if none is available. With `save: true`, persist only supplied changes. Save a supplied path in absolute form.
 
 #### tool_definitions
 
@@ -538,6 +538,12 @@ A stored endpoint and model override applies to every process using that store a
 The execution limit starts when the judge begins work. For a model request this is when it acquires a slot. Bound the wait separately. Report `timed_out` with the phase `queue` or `execution`. Completed parts remain available.
 
 ### Storage and provider configuration
+
+[Store paths](../api/README.md#start-up-and-store-paths) in a file resolve from its directory. A relative path in the process environment or a call resolves from the working directory at start-up. Saving `trivia.sqlite` from `/home/alice/project` keeps that store across restarts unless a higher-priority source overrides it.
+
+An absent user file is valid. An unreadable or malformed user file or malformed `NUNCHI_CONNECTIONS` stops start-up before any store is opened. Both command modes report the source on standard error, leave standard output empty and exit non-zero.
+
+If the selected default lacks an endpoint or model at start-up, report the missing field on standard error and continue without a default. Never use a lower-priority pair. Only model judges requiring that default return `provider_failed`. In `fetch_settings`, omit `provider` for judges without a resolved pair. If a caller supplies an incomplete pair to `configure`, return `-32602` and leave settings unchanged.
 
 A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection binds a base URL to an optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
 

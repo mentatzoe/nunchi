@@ -224,13 +224,17 @@ Use [named connections](../api/README.md#connections) with a base URL and option
 
 ### Scope of configuration
 
-For `NUNCHI_STORE` and the `NUNCHI_ENDPOINT` / `NUNCHI_MODEL` pair, use the environment, working directory `.env`, user file, then built-in defaults. Reject incomplete pairs. Only explicit definitions authorise destinations. Provider selections use a name or an exact, unique URL.
+**Start-up.** Validate settings before accepting input or accessing storage. An absent user file is valid. If the file exists but cannot be read or parsed, or `NUNCHI_CONNECTIONS` is malformed, identify the source on standard error without disclosing its contents. Exit non-zero with empty standard output in both CLI and RPC modes.
 
-Apply `configure` to subsequent calls. With `save: true`, atomically merge the supplied defaults and named definitions into the user file. Preserve unrelated entries. A failed update changes nothing. Never persist a key. In-flight work retains its configuration. Only judge selections are shared via the store.
+**Precedence.** Resolve `NUNCHI_STORE` and the default provider separately. Check the environment, starting directory’s `.env`, user file and built-in defaults in order. The first source supplying either `NUNCHI_ENDPOINT` or `NUNCHI_MODEL` selects the entire pair. If incomplete, name the source and missing field on standard error and continue without a default. Never fall back to a lower-priority pair. No default is required. Select only locally defined connections by name or exact, unique URL.
+
+**Store path.** Resolve a relative path in a file against that file’s directory. For a process variable or `configure`, use the working directory captured at launch. With no path, use the local application data directory. Return the effective absolute path. Persist the absolute path only when the caller supplies it with `save: true`.
+
+Reject an incomplete pair in `configure` with `-32602` before applying any change. Apply valid changes to subsequent calls. With `save: true`, atomically merge the supplied defaults and named definitions into the user file. Preserve unrelated entries. A failed update changes nothing. Never persist a key. In-flight work retains its configuration. Only judge selections are shared via the store.
 
 ### Effective settings
 
-Use one resolver for `fetch_settings` and execution. For each judge field, use the first value set for the participant in this room, the participant, the room, all rooms or the configured default. Return the source of each value. Clearing Codex’s three-second limit reveals Trivia’s five-second limit without changing the selected model. Resolve the window separately in request, room, global and built-in order. Clearing an override removes the stored field and restores inheritance.
+Use one resolver for `fetch_settings` and execution. For each judge field, use the first value set for the participant in this room, the participant, the room, all rooms or the configured default. Return the source of each value. Without an effective provider, omit the judge’s `provider` field. Keep valid overrides. Only jobs requiring an unavailable provider fail with `provider_failed`. Clearing Codex’s three-second limit reveals Trivia’s five-second limit without changing the selected model. Resolve the window separately in request, room, global and built-in order. Clearing an override removes the stored field and restores inheritance.
 
 ## Running the judges
 

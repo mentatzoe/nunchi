@@ -21,7 +21,7 @@
     "jsonrpc": "2.0",
     "id": 1,
     "result": {
-      "store_path": "trivia.sqlite",
+      "store_path": "/home/alice/project/trivia.sqlite",
       "provider": {
         "endpoint": "local-chat",
         "model": "example-model"

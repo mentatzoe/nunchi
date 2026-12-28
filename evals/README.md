@@ -4,7 +4,7 @@
 
 | Stage | Cases and checks |
 | --- | --- |
-| [Core API](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | [Identification and retries](#record-identification) · [Writes and history](#records-and-settings) |
+| [Core API](../docs/Nunchi-Plan.md#core-api-and-event-persistence) | [Start-up and store paths](#start-up-and-store-paths) · [Identification and retries](#record-identification) · [Writes and history](#records-and-settings) |
 | [Settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [25 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
 | [Rooms and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
@@ -103,6 +103,7 @@ Run `python evals/export.py build-lookup` from the repository root to print the 
 | [Settings](../docs/Nunchi-Design.md#recognise) | Apply the specified participant’s settings when `settings_for` is supplied. |
 | [Evidence](../docs/Nunchi-Design.md#conversation-recognition) | Require `method`, `evidence`, `gaps`, `contradictions`, `score` and `confidence` alongside `category` for completed assessments. Unavailable numeric values are `null`. |
 | [Inconclusive judgement](../docs/Nunchi-Design.md#conversation-recognition) | Return a completed `indeterminate` assessment. |
+| [Incomplete default](#start-up-and-store-paths) | Use model recognition with a valid room override, then clear it. Use a distinct endpoint for the override. The first assessment completes. The second returns `provider_failed` with no provider request. Confirm the lower-priority endpoint receives neither call. |
 | [Failure](../docs/Nunchi-Design.md#errors) | Report a failed attempt with its error. Check `provider_failed` for a disconnected endpoint and `invalid_result` for an invalid category. |
 | [Behavioural evaluation](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | Report each direction of error by supplied type, with a separate group for missing type. Report open controls separately from scored cases. Separate indeterminate results, failures and missing confidence. Compare errors at similar scores across confidence levels. |
 
@@ -163,6 +164,19 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 [Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Release](#release)
 
+### Start-up and store paths
+
+Run these [configuration cases](../api/README.md#start-up-and-store-paths) with `nunchi rpc` in temporary configuration and data directories. Start a fresh process for each case. At the CLI stage, repeat the start-up and persistence checks across command invocations. Use a single RPC session to verify unsaved changes.
+
+| Case | Expected result |
+| --- | --- |
+| No user file or default provider | No warning. Record and fetch an event in the platform’s local application data directory. |
+| Unreadable user file, invalid TOML, invalid JSON in `NUNCHI_CONNECTIONS` or a malformed connection definition in that variable | Test each separately with a valid request waiting on stdin. Non-zero exit, empty stdout and a diagnostic naming the source on stderr. No input accepted. No store opened, created or modified. |
+| Incomplete default | Supply only the endpoint, then only the model, above a complete lower pair. Repeat for environment, `.env` and user file where applicable. Identify the missing field and source on stderr. Record and fetch work. A store-only call reports `provider: null`. |
+| [Incomplete provider in a call](../api/examples/variants/incomplete-provider.json) | With a valid default active, reject the request with `-32602`. Check the active and saved values are unchanged. With an incomplete start-up pair, supply a complete pair in the same session. A subsequent store-only call returns the new pair. |
+| Relative path by source | Use separate directories for the user file and process. Resolve file values from their containing directories and environment or call values from the initial working directory. Verify the returned path is absolute. |
+| [Save and restart](../api/examples/variants/save-store.json) | Save `trivia.sqlite` from directory A. Check the absolute path on disk and in the response. Record an event. Restart in B without overrides, fetch the event and verify B has no new database. Repeat with a store override and verify it takes precedence without changing the saved path. |
+
 ### Record identification
 
 | Contract | Check before assessment |
@@ -204,7 +218,8 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 | Specification | Check or comparison |
 | --- | --- |
-| [Named connections](../api/examples/variants/connections.json) | Define three connections without a default by file, process environment and API. Test store-only setup and an incomplete provider pair. Change one named entry, restart and check that only explicitly saved values persist. |
+| [Named connections](../api/examples/variants/connections.json) | Define three connections without a default by file, process environment and API. Test store-only setup. Change one named entry, restart and check that only explicitly saved values persist. |
+| [Effective settings without a default](../api/examples/variants/settings-without-default.json) | Compare an absent default with an incomplete one. Check that only resolved providers appear. Keep the room override and each unaffected value with its source. |
 | [Independent credentials](../api/examples/variants/connections-by-judge.json) | Share a store across two processes. Bind the same connection to different key values, then to the same one. Check each judge’s destination and credential. Change URL without a binding. Reject unregistered destinations and missing required keys without fallback. |
 | [Process configuration](../docs/Nunchi-Technical-Design.md#scope-of-configuration) | Compare saved and process-only changes. A failed save preserves the active configuration. Verify in-flight calls keep their original store and endpoint. |
 | [Scoped settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | Compare `fetch_settings` with actual execution across all four scopes. Clear the participant timeout and restore the room timeout without replacing its model. Check sources after restart. |
@@ -247,6 +262,7 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 | [Migration failure](../docs/Nunchi-Technical-Design.md#verification) | Rollback and incompatible schema rejection |
 | [Credential isolation](../docs/Nunchi-Technical-Design.md#verification) | Two credentials and untrusted conversation content |
 | [Request IDs](../docs/Nunchi-Technical-Design.md#protocol-behaviour) | Duplicate active IDs and ignored notifications |
+| [Start-up diagnostics](#start-up-and-store-paths) | Repeat the cases in text and JSON modes. A fatal error produces no response bytes. A warning leaves normal operation output and exit status intact. |
 | [CLI formats](../api/README.md#cli-output) | For all operations compare JSON stdout with the exact result or error. Check terminal text, pipe and file JSON, both explicit overrides, UTF-8, newlines and separate diagnostics. Confirm `nunchi rpc` still returns envelopes. |
 | [Exit status](../api/examples/variants/partial-write.json) | Return zero for a result, including `null`, empty lists, partial imports and failed judges. Reject malformed input or a [missing event](../api/examples/variants/missing-event.json) with non-zero status and a bare JSON error in JSON mode. |
 | [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Check the [ten default operations](../api/README.md#records-and-updates) and explicit replacement. Test import item failures through a tool, exit status and clean standard output. |

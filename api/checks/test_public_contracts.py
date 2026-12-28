@@ -4,6 +4,7 @@ import json
 import re
 import tomllib
 from copy import deepcopy
+from pathlib import PurePosixPath
 
 from contracts import API, METHODS, ContractCase, example, load, variant
 
@@ -32,9 +33,49 @@ class Connections(ContractCase):
         snippet, = re.findall(r"\x60{3}toml\n(.*?)\n\x60{3}", GUIDE, re.S)
         cfg = tomllib.loads(snippet)
         self.params("configure", cfg)
+        self.assertEqual(cfg["store_path"], example("configure")["response"]["result"]["store_path"])
         self.assertEqual(cfg["connections"], variant("connections")["request"]["params"]["connections"])
         self.assertEqual(cfg["provider"], example("configure")["request"]["params"]["provider"])
         self.assertIn(cfg["provider"]["endpoint"], cfg["connections"])
+
+    def test_store_paths_in_requests_and_effective_settings(self):
+        folder = PurePosixPath("/home/alice/project")
+        saved = variant("save-store")
+        self.assertTrue(saved["request"]["params"]["save"])
+        for pair in (saved, example("configure")):
+            path = PurePosixPath(pair["request"]["params"]["store_path"])
+            self.assertFalse(path.is_absolute())
+            self.assertEqual(pair["response"]["result"]["store_path"], str(folder / path))
+        result = saved["response"]["result"]
+        for path in ("/data/chat.db", r"C:\data\chat.db", "D:/chat.db", r"\\host\share\chat.db"):
+            with self.subTest(absolute=path):
+                self.params("configure", {"store_path": path})
+                self.check("responses/configure#/$defs/result", dict(result, store_path=path))
+        for path in ("chat.db", "../chat.db", "C:chat.db", r"\chat.db"):
+            with self.subTest(relative=path):
+                self.check("responses/configure#/$defs/result", dict(result, store_path=path), False)
+
+    def test_provider_must_be_a_pair_even_when_saving_other_changes(self):
+        rejected = variant("incomplete-provider")
+        self.assertEqual(rejected["response"]["error"]["code"], -32602)
+        for partial in ({"endpoint": "work"}, {"model": "summary-model"}):
+            self.params("configure", {"provider": partial, "store_path": "other.db", "save": True}, False)
+        for name in ("save-store", "connections"):
+            self.assertIsNone(variant(name)["response"]["result"]["provider"])
+
+    def test_unavailable_default_preserves_independent_settings(self):
+        expected = example("fetch_settings")["response"]["result"]
+        actual = variant("settings-without-default")["response"]["result"]
+        settings = expected["settings"]
+        for judge in (settings["summary"], settings["addressees"],
+                      *settings["classifications"]["tone"].values()):
+            self.assertEqual(judge.pop("provider")["source"], "configured")
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["settings"]["recognition"]["provider"]["source"], "room")
+        for bad in (None, {"source": "configured", "value": {"endpoint": "local-chat"}}):
+            invalid = deepcopy(actual)
+            invalid["settings"]["summary"]["provider"] = bad
+            self.check("responses/fetch_settings#/$defs/result", invalid, False)
 
     def test_trusted_bindings_use_environment_names_only(self):
         name = "gateway"

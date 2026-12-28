@@ -1,0 +1,21 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 91,
+    "method": "configure",
+    "params": {
+      "provider": {
+        "endpoint": "local-chat"
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 91,
+    "error": {
+      "code": -32602,
+      "message": "A provider requires both endpoint and model."
+    }
+  }
+}

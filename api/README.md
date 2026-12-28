@@ -2,7 +2,7 @@
 
 The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
-[Connections](#connections) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -119,7 +119,7 @@ python -m pip install -r api/checks/requirements.txt
 python -m unittest discover -s api/checks -v
 ```
 
-The checks load the local schemas and match requests to replies by ID. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
+The checks load the local schemas and match requests to replies by ID. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [configuration checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
 
 To rebuild the offline review from this checkout, run `python api/review/render.py`. It writes `Nunchi-API-review.html` under `build/`. The first example link in each operation row above determines which exchange appears expanded. To check an existing copy, run `python api/checks/test_review.py path/to/Nunchi-API-review.html`.
 
@@ -249,12 +249,12 @@ Each process can define several named connections and optionally select a defaul
 | Default provider | `NUNCHI_ENDPOINT` and `NUNCHI_MODEL` together | `provider.endpoint` and `provider.model` |
 | Named connections | `NUNCHI_CONNECTIONS` as a JSON object | `connections` keyed by name, each with `url` and optional `key_env` |
 
-**Startup.** Read the store and provider from the process environment, then `.env` in the working directory, then the user file, then built-in defaults. Resolve each independently. A supplied half-pair is invalid. Never borrow its other half from another source. Resolve connections by name, with process definitions overriding file definitions as whole entries.
+**Precedence.** Resolve the store and default provider independently. Use the process environment, then `.env` in the starting directory, then the user file, then built-in defaults. The first source that supplies either endpoint or model determines the whole pair. Resolve named connections separately. Each process definition replaces the entire file entry of the same name.
 
 **User file.** Use `nunchi/config.toml` below the user configuration directory. On Linux use `$XDG_CONFIG_HOME` or `~/.config`, on macOS `~/Library/Application Support` and on Windows `%APPDATA%`. This example also selects a default.
 
 ```toml
-store_path = "trivia.sqlite"
+store_path = "/home/alice/project/trivia.sqlite"
 
 [provider]
 endpoint = "local-chat"
@@ -276,6 +276,34 @@ key_env = "WORK_CHAT_KEY"
 
 **Changes.** Apply `configure` to subsequent calls in this process. Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `key_env` drops the old binding. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
 
+## Start-up and store paths
+
+The same start-up rules apply to `nunchi rpc` and individual CLI operations. Validate configuration before accepting input or opening a store. If supplied, `NUNCHI_CONNECTIONS` must parse as a JSON object matching the [named connection definitions](types/settings.schema.json).
+
+| Condition | Observable behaviour |
+| --- | --- |
+| No user file | Continue with the other sources. |
+| No default provider specified | Continue without a warning. Recording, fetching and judges with their own providers still work. |
+| The selected source supplies only an endpoint or only a model | Name the source and missing field on standard error. Continue without a default. Ignore lower-priority pairs, even complete ones. |
+| An existing user file is unreadable, its TOML cannot be parsed or `NUNCHI_CONNECTIONS` is malformed | Identify the source on standard error without printing its contents. Exit non-zero with empty standard output. Accept no calls and leave all stores untouched. |
+
+**Without a default.** Recording and fetching remain available. A model judge that needs the default returns `provider_failed` in its assessment. Other judges run normally. [Effective settings without a default](examples/variants/settings-without-default.json) keep Trivia’s recognition override and omit `provider` wherever no pair resolves. A successful `configure` returns `provider: null` until a complete default is set. Missing credentials affect execution only. They do not erase a configured pair.
+
+**After start-up.** An [incomplete provider in a call](examples/variants/incomplete-provider.json) rejects the entire `configure` request with `-32602`. Active and saved settings stay unchanged. A complete pair can restore the default for subsequent calls.
+
+**Store paths.** Absolute paths keep their location. Resolve relative paths once, according to the source that supplied the value.
+
+| Source | Base directory |
+| --- | --- |
+| `store_path` in `config.toml` | Directory containing that file |
+| `NUNCHI_STORE` in `.env` | Directory containing that file |
+| `NUNCHI_STORE` in the process environment or `store_path` in `configure` | Working directory at process start |
+| No path supplied | Platform’s local application data directory |
+
+`configure` returns the effective absolute path. When the caller supplies `store_path` with `save: true`, persist that absolute path. Saving only connections or a provider leaves the saved path alone.
+
+For example, [save a relative path](examples/variants/save-store.json) from `/home/alice/project`. Restarting from another directory reopens `/home/alice/project/trivia.sqlite` unless a higher-priority source selects another store.
+
 ## Supporting records
 
 **Events.** In `fetch`, `related` contains the event’s room, its author when `author_id` is present and the distinct targets in `links`. Return those references even before their records arrive. Mentions and trigger actors remain on the event. [Fetching the edit](examples/variants/fetch-edit.json) points to the [original question](examples/fetch.json). Use [incoming links](examples/fetch_related_events.json) on the question to find edits, deletions and replies.
@@ -293,7 +321,7 @@ key_env = "WORK_CHAT_KEY"
 
 ## CLI output
 
-Invoke `nunchi <operation>` with the operation’s JSON params on standard input. Each invocation executes that operation and exits. Standard output defaults to text on a terminal and JSON when piped or redirected. Override it with `--format text` or `--format json`. Diagnostics go to standard error. `nunchi rpc` retains JSON-RPC framing.
+Invoke `nunchi <operation>` with the operation’s JSON params on standard input. Each invocation executes that operation and exits. Standard output defaults to text on a terminal and JSON when piped or redirected. Override it with `--format text` or `--format json`. Diagnostics go to standard error. A fatal start-up error exits before the operation and leaves standard output empty, even in JSON mode. `nunchi rpc` retains JSON-RPC framing.
 
 **JSON.** Print the complete value of `result` or the bare `error` object as UTF-8 JSON followed by a newline. Use the operation’s response schema at `$defs/result` for success. For failures use its `error` object, including the code, message and any data. Exit zero for a result, including partial writes or failed judges. Exit non-zero for a rejected call. The operation determines the number of records.
 

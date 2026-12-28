@@ -52,6 +52,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 **Tasks**
 
 - Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID. Implement [named connections](../api/README.md#connections), independent store and provider selection and atomic updates to the user file. Keep credential values outside the API and store.
+- Validate [start-up settings and store paths](../api/README.md#start-up-and-store-paths) before accepting input or opening a store. Capture the starting directory once. Return the absolute path and persist it when explicitly saved.
 - Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently.
 - Store room hierarchy, profiles, memberships, event order and links. Resolve selectors against a single snapshot.
 
@@ -66,6 +67,9 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Import [optional evidence](../api/README.md#event-evidence) | Distinguish missing content from empty text. Preserve captions, symbols, unfamiliar values and unresolved links. Replay returns `already_present`. Changing type, content, source, trigger, mentions, order or links returns `id_conflict` and leaves the original intact. |
 | Replay an undated question and reaction alongside a new undated event | Capture one `registered_at` per call for new events missing both times. Advance the clock and restart before replay. Only the new event gets the later time. Leave `timestamp` and `type` absent. For dated inputs, preserve both supplied times. |
 | Fetch a message before and after an edit | `related` is unchanged on the original. The edit references its room, supplied author and original, even if the original has yet to arrive. |
+| Run the [start-up cases](../evals/README.md#start-up-and-store-paths) | A missing user file is valid. If the file cannot be read or parsed, or `NUNCHI_CONNECTIONS` is malformed, the process exits non-zero with a diagnostic on stderr, no stdout and no store access. |
+| Start with an incomplete default above a complete pair | Identify the missing field on stderr. Record and fetch successfully. A store-only `configure` returns `provider: null`. An incomplete explicit pair returns `-32602` and changes nothing. |
+| [Save a relative path](../api/examples/variants/save-store.json), record an event and restart elsewhere | The returned and persisted paths are absolute. With no override, fetch the same event and verify that no second store was created. |
 | Configure several connections without a default | Bind recognition and summary to different names once judge settings are available. Replacing a URL never inherits a key. A second process sharing the store resolves names against its own configuration. |
 | Change process configuration and restart | Only explicitly saved non-secret defaults persist. A failed save leaves active settings unchanged. In-flight requests keep their original store and endpoint. |
 
@@ -84,6 +88,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 **Acceptance tests.** Run the [settings checks](../evals/README.md#settings-and-execution) from two processes sharing a store.
 
 - Resolve each field from participant in room, participant, room, global, then configured default. Report its source. Clear Codex’s three-second limit and recover Trivia’s five-second limit without changing the model.
+- [Inspect settings without a default](../api/examples/variants/settings-without-default.json). Preserve the room’s recognition provider and omit unresolved providers. Repeat with an incomplete start-up pair.
 - Resolve the endpoint and model together, each judge’s options together and each dimension’s question and categories together. Verify a second process reads the same stored settings.
 - Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. Reject event and time boundaries in both saved scopes with `-32602`. Verify the effective default and source are unchanged.
 
@@ -98,6 +103,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 **Acceptance tests.** Run the [recognition contract checks](../evals/README.md#recognition-contract-checks) with fixed outputs.
 
 - Compare ID, name and text lookups. Vary the history, profiles and linked records while keeping the selected event and settings fixed. The judge sees identical supplied event evidence, including unresolved links. Exclude resolved records, lookup criteria and locally generated times.
+- Start with an incomplete default. Run model recognition with and without a valid room override. Only the dependent job returns `provider_failed`. Verify no request reaches the lower-priority provider.
 - Confirm `settings_for` selects the effective override. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
 - Distinguish a completed `indeterminate` result from a failed assessment. A disconnected provider or invalid category returns `provider_failed` or `invalid_result` respectively inside `result.assessment`. Failed lookup returns an operation error and starts no judge.
 
@@ -227,7 +233,7 @@ Identify the events needed for each specified output before varying the window. 
 - Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Check bad import items still reach per-item validation. Compare [CLI output](../api/README.md#cli-output) on a terminal, pipe and redirected file, then force both formats. JSON emits the exact result or error value. Verify `null`, arrays, per-item failures and rejected calls.
 - Check the exact [ten default tools](../api/README.md#records-and-updates) and the [explicit selection](../api/examples/tool_definitions.json). Request `delete_room` alone and verify that it replaces the selection. Exercise that method against an empty test room.
 - Interleave malformed input, independent calls, a conflicting active ID, a batch and cancellation. Preserve the original request on ID conflict. Omit notification replies. Stop cancelled work, retain committed writes and return exactly one final reply to the original request.
-- Verify diagnostics stay off standard output. Drain accepted work on end of input. Cancel outstanding work on a broken output pipe. Close database and HTTP resources in both cases.
+- Repeat the [start-up cases](../evals/README.md#start-up-and-store-paths) for individual commands, including JSON mode. Verify diagnostics stay off standard output. Drain accepted work on end of input. Cancel outstanding work on a broken output pipe. Close database and HTTP resources in both cases.
 
 ## Release qualification
 

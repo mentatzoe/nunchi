@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "configure · response",
-  "description": "Effective process settings. Return the current connection definitions with variable names only. A null provider means there is no default. Failed updates leave the prior configuration intact.",
+  "description": "Return the effective absolute store path and connection definitions without secrets. A null provider means no complete default pair. Failed updates leave the prior configuration intact.",
   "oneOf": [
     {
       "type": "object",
@@ -68,7 +68,9 @@
       "properties": {
         "store_path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Resolved absolute path on the host, including when the request supplied a relative path.",
+          "pattern": "^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+)"
         },
         "provider": {
           "oneOf": [

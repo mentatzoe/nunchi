@@ -1,0 +1,20 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 90,
+    "method": "configure",
+    "params": {
+      "store_path": "trivia.sqlite",
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 90,
+    "result": {
+      "store_path": "/home/alice/project/trivia.sqlite",
+      "provider": null,
+      "connections": {}
+    }
+  }
+}
