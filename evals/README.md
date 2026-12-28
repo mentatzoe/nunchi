@@ -191,6 +191,7 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 | [Rooms and roles](../docs/Nunchi-Design.md#contract-tests) | Reject cycles and keep roles local to their room. [Profile deletion](../api/examples/delete_participant.json) removes memberships and scoped settings without changing recorded authors. |
 | [Room references](../api/examples/variants/fetch-room-hierarchy.json) | Return only the parent, direct child rooms and current members. Cross-check against the stored parent, `list_rooms` and `list_participants`. Repeat with [no parent or children](../api/examples/variants/fetch-named-room.json). |
 | [Participant references](../api/examples/variants/fetch-named-participant.json) | Fetch by ID and by name scoped to one room. Compare `related` with all current membership room IDs. [Remove the last membership](../api/examples/variants/remove-membership.json) and [fetch again](../api/examples/variants/fetch-after-leaving.json). The list is empty. The earlier message remains searchable by author in that room. |
+| [Event references](../api/examples/variants/fetch-edit.json) | Compare the [original](../api/examples/fetch.json) before and after edits, replies and deletions. Its own outgoing references stay fixed. Verify the reverse direction with [incoming links](../api/examples/fetch_related_events.json). Test absent author, author without a profile, repeated and unresolved targets, mentions and trigger actors. |
 | [Room deletion](../docs/Nunchi-Design.md#contract-tests) | Require explicit history deletion and preserve child rooms |
 | [Edits and deletions](../docs/Nunchi-Design.md#contract-tests) | Import changes before the original. Check [incoming links](../api/examples/fetch_related_events.json) once it arrives. Repeat both shortcuts and test replay conflicts. |
 | [Time and sequence](../api/README.md#event-evidence) | Check that event time takes precedence over caller registration time. With both absent, verify that new events share the call’s registration time, keep their supplied order and have no `timestamp`. Repeat for a single edit and deletion. |
@@ -203,6 +204,8 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Named connections](../api/examples/variants/connections.json) | Define three connections without a default by file, process environment and API. Test store-only setup and an incomplete provider pair. Change one named entry, restart and check that only explicitly saved values persist. |
+| [Independent credentials](../api/examples/variants/connections-by-judge.json) | Share a store across two processes. Bind the same connection to different key values, then to the same one. Check each judge’s destination and credential. Change URL without a binding. Reject unregistered destinations and missing required keys without fallback. |
 | [Process configuration](../docs/Nunchi-Technical-Design.md#scope-of-configuration) | Compare saved and process-only changes. A failed save preserves the active configuration. Verify in-flight calls keep their original store and endpoint. |
 | [Scoped settings](../docs/Nunchi-Plan.md#settings-and-inheritance) | Compare `fetch_settings` with actual execution across all four scopes. Clear the participant timeout and restore the room timeout without replacing its model. Check sources after restart. |
 | [Window inheritance](../api/examples/set_excerpt_window.json) | Compare explicit, room, global and built-in windows. Clear from the most specific stored override outwards. Verify the effective value and source. |
@@ -215,6 +218,8 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Events before profiles](../api/examples/variants/excerpt-before-profiles.json) | Store only Alice’s profile. Bob is mentioned, Charlie is the author of a reply. Compare [reading](../api/examples/variants/reading-before-profiles.json) and [classification](../api/examples/variants/classification-before-profiles.json) for Dana with the standalone excerpt. Only the former two also list Dana. Omit the viewpoint in classification and retest. |
+| [Missing references](../api/README.md#supporting-records) | Repeat the same ID across author, mention and viewpoint. Expect one entry. Shorten away its sole event and omit the viewpoint. Expect none. Add a sparse profile, omit an author ID and include a name only in text. None creates a missing reference. Inject a lookup failure and check `errors`. Compare absent and out-of-window links. |
 | [Latest event](../api/examples/request_reading.json) | Check the final target at zero, a [later arrival](../api/examples/variants/later-message.json) and an [unavailable count](../api/examples/variants/room-replaced.json). |
 | [Duplicate targets](../api/README.md#ambiguity-and-retries) | Select the same event by ID and text out of sequence. Resolve first, deduplicate by reference, then check each result in room order. |
 | [Shared excerpt](../api/examples/variants/shortened.json) | Compare `fetch_excerpt` with the reading before input limits. Reduce one limit and verify every interpreting judge receives the exact shortened excerpt reported. |
@@ -242,7 +247,9 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 | [Migration failure](../docs/Nunchi-Technical-Design.md#verification) | Rollback and incompatible schema rejection |
 | [Credential isolation](../docs/Nunchi-Technical-Design.md#verification) | Two credentials and untrusted conversation content |
 | [Request IDs](../docs/Nunchi-Technical-Design.md#protocol-behaviour) | Duplicate active IDs and ignored notifications |
-| [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Check the [ten default operations](../api/README.md#records-and-updates) and explicit replacement. Test import item failures through a tool, one-shot exit status and clean standard output. |
+| [CLI formats](../api/README.md#cli-output) | For all operations compare JSON stdout with the exact result or error. Check terminal text, pipe and file JSON, both explicit overrides, UTF-8, newlines and separate diagnostics. Confirm `nunchi rpc` still returns envelopes. |
+| [Exit status](../api/examples/variants/partial-write.json) | Return zero for a result, including `null`, empty lists, partial imports and failed judges. Reject malformed input or a [missing event](../api/examples/variants/missing-event.json) with non-zero status and a bare JSON error in JSON mode. |
+| [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Check the [ten default operations](../api/README.md#records-and-updates) and explicit replacement. Test import item failures through a tool, exit status and clean standard output. |
 | [Protocol](../docs/Nunchi-Plan.md#cli-and-tool-integration) | Malformed input, batches and cancellation during other calls |
 
 [Back to index](#nunchi-evaluation-index)

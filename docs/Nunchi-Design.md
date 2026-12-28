@@ -102,7 +102,7 @@ A **judge** answers one question about the evidence. The recognition judge sees 
 
 ## Public interface
 
-Applications use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) over standard input and output. The caller starts Nunchi and can keep the process open across requests. A one-shot command runs one operation. A tool definition describes the method and its arguments so the host can invoke it through the same API.
+Applications use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) over standard input and output. The caller starts Nunchi and can keep the process open across requests. Each CLI invocation runs the selected operation and exits. A tool definition describes the method and its arguments so the host can invoke it through the same API.
 
 The three interfaces cover the same 21 operations. Each name links to its inputs, result and effects.
 
@@ -119,7 +119,7 @@ The three interfaces cover the same 21 operations. Each name links to its inputs
 
 ### Calling the API
 
-Send one UTF-8 JSON value per line. Use an operation name as `method`, named arguments in `params` and a unique string or integer `id` for each outstanding request. Match replies by ID. Standard output carries only protocol messages. Diagnostics go to standard error.
+For `nunchi rpc`, send one UTF-8 JSON value per line. Use named parameters and a unique string or integer ID per outstanding call. For a [CLI operation](../api/README.md#cli-output), supply its params on standard input. JSON output is the bare result or error. Text is the terminal default. Diagnostics use standard error.
 
 For example, to retrieve Alice’s question, send this request on one line. The layout here shows the fields.
 
@@ -182,7 +182,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 #### configure
 
-Set the store path, select a model and its endpoint, or do both. An optional `save` flag persists non-secret defaults for later processes. Return the effective configuration with credentials hidden.
+Set a store path, register named connections or select a default endpoint and model. Return the effective settings without secrets. Use `save: true` to persist the supplied changes.
 
 #### tool_definitions
 
@@ -222,7 +222,7 @@ Supply the original reference and a new event ID. Include the time and actor whe
 
 #### fetch
 
-Return the selected record and its related references. For a room, include its parent if present, direct children and current members. For a participant, include only their current rooms. Use `search_events` for messages. Fetching Alice’s question returns references to Alice, Trivia and any linked events.
+Return the record and distinct references. For rooms, include the parent, direct children and members. For participants, include current rooms. For events, include the room, supplied author and outgoing link targets, even if unresolved. Use `fetch_related_events` for incoming links.
 
 #### list_rooms
 
@@ -476,7 +476,7 @@ Select by count, duration, inclusive endpoint or all recorded history in the cho
 
 “Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent event explicitly typed `message` before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards.
 
-Return events chronologically with available authors, times and links. Report where recorded history begins, which references are missing and which reads failed. A link outside the window still identifies the original when it exists.
+Return events chronologically and identify history start. In `missing`, list each absent link target or profile once. Check the returned events’ author and explicit mention IDs, plus any viewpoint ID. An absent author ID or optional field adds nothing. Report lookup failures in `errors` and known links beyond the window in `outside`.
 
 **Replies outside the window.** A reply link can point to an event beyond the selected excerpt. Distinguish a known original outside the window from a missing original. Use the link alone as the evaluation baseline. Keep the caller’s window intact. Report any additional evidence supplied for interpretation separately. Recognition never follows the link.
 
@@ -539,9 +539,9 @@ The execution limit starts when the judge begins work. For a model request this 
 
 ### Storage and provider configuration
 
-`configure` updates this process. Specify a store path or select an endpoint and model as a pair. A host can configure a direct provider or a gateway. `save` defaults to false. When true, write only non-secret defaults to the user configuration file.
+A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection binds a base URL to an optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
 
-On first use, resolve ordinary settings from the environment, local `.env`, user configuration and built-in defaults, in that order. Resolve endpoint and model together. Bind each credential to its authorised destination. A URL override can never inherit an unrelated key.
+Choose a provider by connection name or exact, unique base URL and model. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
 Use only locally authorised Chat Completions endpoints. Prefer a response schema enforced by the endpoint. Also accept JSON text. Nunchi validates both locally against the same contract and reports `invalid_result` for each affected part. The default tool list excludes configuration and writes.
 

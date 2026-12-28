@@ -788,9 +788,17 @@
         "missing": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Reference"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/EventRef"
+              },
+              {
+                "$ref": "#/$defs/ParticipantRef"
+              }
+            ]
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Distinct unresolved references in the returned excerpt. Include missing targets of outgoing links and absent profiles for supplied author IDs, explicit mention IDs and the viewpoint ID if supplied. Omitted attributes, unknown identities and lookup failures do not count. Report failures in errors."
         },
         "errors": {
           "type": "array",

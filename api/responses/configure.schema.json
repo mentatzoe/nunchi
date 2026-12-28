@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "configure · response",
-  "description": "Effective configuration for subsequent calls in this process. A failed save leaves it unchanged. A null provider means none is configured.",
+  "description": "Effective process settings. Return the current connection definitions with variable names only. A null provider means there is no default. Failed updates leave the prior configuration intact.",
   "oneOf": [
     {
       "type": "object",
@@ -79,11 +79,15 @@
               "type": "null"
             }
           ]
+        },
+        "connections": {
+          "$ref": "../types/settings.schema.json#/$defs/Connections"
         }
       },
       "required": [
         "store_path",
-        "provider"
+        "provider",
+        "connections"
       ],
       "additionalProperties": false
     }

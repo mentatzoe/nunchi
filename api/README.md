@@ -2,7 +2,7 @@
 
 The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
-[Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Connections](#connections) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -12,7 +12,7 @@ The first example for each record operation uses Discord’s Games Night server 
 
 | Operation | JSON Schema | Example |
 | --- | --- | --- |
-| [`configure`](../docs/Nunchi-Design.md#configure) | [Request](requests/configure.schema.json) · [Response](responses/configure.schema.json) | [JSON](examples/configure.json) |
+| [`configure`](../docs/Nunchi-Design.md#configure) | [Request](requests/configure.schema.json) · [Response](responses/configure.schema.json) | [Local connection](examples/configure.json) · [Several connections without a default](examples/variants/connections.json) |
 | [`tool_definitions`](../docs/Nunchi-Design.md#tool_definitions) | [Request](requests/tool_definitions.schema.json) · [Response](responses/tool_definitions.schema.json) | [JSON](examples/tool_definitions.json) |
 
 ### Rooms and participants
@@ -231,11 +231,80 @@ When a read already accepts `room_id`, `participant_id`, `parent_id` or `author_
 | --- | --- | --- |
 | [Missing times](examples/variants/import-without-type.json) | If both times are absent, Nunchi automatically captures `registered_at` once per call for new undated events. | The [question and reaction](examples/variants/excerpt-without-type.json) share a registration time. Their `order` preserves the sequence. [Replay](examples/variants/replay-without-type.json) keeps that time. |
 | [Event content](types/records.schema.json) | `content` is optional text. Preserve unfamiliar types, sources, relations and triggers as supplied. | Omit missing text. Preserve an empty string, a caption or a reaction symbol exactly as supplied. |
-| [Missing profile](examples/variants/missing-profile.json) | A participant ID can identify the viewpoint without a profile. Report the missing reference in `excerpt.missing`. | A reading for the ID `Codex` can proceed. A name or account that matches no profile returns `not_found`. |
+| [Missing profile](examples/variants/missing-profile.json) | List absent author, explicit mention and viewpoint profiles once per ID in `missing`. Keep the events. A profile with optional fields absent still exists. | A reading for the ID `Codex` can proceed. A name or account that matches no profile returns `not_found`. |
 | [Updating metadata](examples/variants/room-clear.json) | Omission preserves a field. Use `clear` with literal field paths to remove values. Use `remove_memberships` to remove room memberships. | `clear: [["metadata", "topic"]]` removes only the topic. Setting the topic to JSON `null` stores that value. |
 | [Searching events](examples/search_events.json) | Match literal, case-sensitive text. Include `from_time` and exclude `to_time`. A positive `limit` caps each page. | An event at 10:00 belongs to the interval starting at 10:00. Follow the [cursor](examples/variants/next-page.json) even when the first request omitted `limit`. |
 | [Failed assessment](examples/variants/recognition-failed.json) | Report each failed judge inside `result`, even if every judge fails. Reserve a top-level `error` for a failed operation. | A provider failure preserves the target and reports `failed`. A missing required target fails the call before assessment. |
 | [Selecting results](examples/variants/recognition-only.json) | Omit `parts` for all three interpretation parts. Supply `parts: []` for recognition and records only. Explicit `dimensions` must contain at least one entry. | With `parts: ["summary"]`, the summary runs for eligible targets. Addressees and classifications report `unrequested`. |
+
+## Connections
+
+Each process can define several named connections and optionally select a default endpoint and model. The [connection example](examples/variants/connections.json) registers three destinations without choosing a default. [Judge overrides](examples/variants/connections-by-judge.json) use a local model for recognition and the work gateway for summaries. Another caller using the same store can supply its own credentials for those names.
+
+**Connection definitions.** Define connections in the user file, the process environment or a trusted `configure` call. A definition authorises its base URL for that process. The caller chooses names and destinations. Callers can supply connections at runtime without a file. Only trusted callers should be able to define connections. An ordinary provider selection, a shared store or a local `.env` file cannot authorise a destination.
+
+| Setting | Process environment | User file or `configure` |
+| --- | --- | --- |
+| Store | `NUNCHI_STORE` | `store_path` |
+| Default provider | `NUNCHI_ENDPOINT` and `NUNCHI_MODEL` together | `provider.endpoint` and `provider.model` |
+| Named connections | `NUNCHI_CONNECTIONS` as a JSON object | `connections` keyed by name, each with `url` and optional `key_env` |
+
+**Startup.** Read the store and provider from the process environment, then `.env` in the working directory, then the user file, then built-in defaults. Resolve each independently. A supplied half-pair is invalid. Never borrow its other half from another source. Resolve connections by name, with process definitions overriding file definitions as whole entries.
+
+**User file.** Use `nunchi/config.toml` below the user configuration directory. On Linux use `$XDG_CONFIG_HOME` or `~/.config`, on macOS `~/Library/Application Support` and on Windows `%APPDATA%`. This example also selects a default.
+
+```toml
+store_path = "trivia.sqlite"
+
+[provider]
+endpoint = "local-chat"
+model = "example-model"
+
+[connections.local-chat]
+url = "http://localhost:11434/v1"
+
+[connections.personal]
+url = "https://gateway.example/v1"
+key_env = "PERSONAL_CHAT_KEY"
+
+[connections.work]
+url = "https://proxy.example/team/v1"
+key_env = "WORK_CHAT_KEY"
+```
+
+**Credentials.** Resolve `key_env` only in the calling process environment. Omit it for a connection without a key. Select by name or by an exact, unique base URL. Use a name if several connections share a URL. An unavailable binding or missing required key fails the affected judge with `provider_failed`, without sending data elsewhere. A bare URL never acquires another destination’s credential.
+
+**Changes.** Apply `configure` to subsequent calls in this process. Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `key_env` drops the old binding. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
+
+## Supporting records
+
+**Events.** In `fetch`, `related` contains the event’s room, its author when `author_id` is present and the distinct targets in `links`. Return those references even before their records arrive. Mentions and trigger actors remain on the event. [Fetching the edit](examples/variants/fetch-edit.json) points to the [original question](examples/fetch.json). Use [incoming links](examples/fetch_related_events.json) on the question to find edits, deletions and replies.
+
+**Excerpts.** `fetch_excerpt` returns the excerpt directly. `request_reading` and `classify` return it under `excerpt`. Build `missing` from the final returned events and the supplied viewpoint in the same snapshot. Report each unresolved reference once. No profile data is embedded.
+
+| Evidence | Result |
+| --- | --- |
+| Linked event | Put an unrecorded target in `missing`. A known target beyond the window belongs in `outside`. |
+| Participant ID | Check each `author_id`, each ID in `mentions` and the viewpoint ID when supplied. Include a participant reference in `missing` only if its profile is absent. |
+| Absent attributes or identity | An existing profile may lack names, roles or other details. Omitted author IDs and text alone provide no reference to check. |
+| Failed lookup | Report it in `errors`. A failed lookup cannot establish absence. A required selector that fails to resolve still fails the call. |
+
+**Example.** Alice is the only participant with a profile. She mentions Bob and Charlie replies. The [excerpt](examples/variants/excerpt-before-profiles.json) lists Bob and Charlie as missing. The [reading](examples/variants/reading-before-profiles.json) and [classification](examples/variants/classification-before-profiles.json) for Dana also list Dana. A missing profile never counts as a record supplied to a judge.
+
+## CLI output
+
+Invoke `nunchi <operation>` with the operation’s JSON params on standard input. Each invocation executes that operation and exits. Standard output defaults to text on a terminal and JSON when piped or redirected. Override it with `--format text` or `--format json`. Diagnostics go to standard error. `nunchi rpc` retains JSON-RPC framing.
+
+**JSON.** Print the complete value of `result` or the bare `error` object as UTF-8 JSON followed by a newline. Use the operation’s response schema at `$defs/result` for success. For failures use its `error` object, including the code, message and any data. Exit zero for a result, including partial writes or failed judges. Exit non-zero for a rejected call. The operation determines the number of records.
+
+| Example input | JSON stdout | Exit |
+| --- | --- | --- |
+| [list_rooms](examples/variants/list-by-parent.json) | `[]` | 0 |
+| [record_events](examples/variants/record-lookup.json) | `[{"event":{"kind":"event","room_id":"Builds","event_id":"build"},"status":"recorded"}]` | 0 |
+| [delete_room](examples/variants/delete-channel.json) | `null` | 0 |
+| [fetch](examples/variants/missing-event.json) | `{"code":1002,"message":"Event not found","data":{"code":"not_found","part":"fetch","path":"/params/reference"}}` | Non-zero |
+
+**Text.** Present the same outcome for a human reader. Show excerpt events in order, identify failed import items and distinguish incomplete readings from rejected calls. For example, the [partial import](examples/variants/partial-write.json) can report “Recorded offer and question. Item 2 failed because event_id is missing.” The JSON form preserves all three item statuses.
 
 ## Records and updates
 
@@ -281,7 +350,7 @@ An [excerpt](examples/fetch_excerpt.json) reports the first recorded event indep
 
 Omitting `parts` requests all three interpretation parts. With `parts: []`, return recognition and records and mark interpretation parts `unrequested`. An explicit non-empty `dimensions` list replaces the defaults. Return the configured categories for each dimension. Unknown dimensions, empty target lists and mixed rooms are domain errors. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
 
-[Configure](examples/configure.json) selects a store or an authorised endpoint and model together. Credentials stay in local host configuration. With `save: false` changes last for this process. [Judge overrides](examples/set_judge_settings.json) persist in the store. Scope `{}` means global. Supply a room, participant or both to narrow it. A clear removes an override. Resolve each field from participant in room, participant, room, global, then configured settings. Resolve the provider pair, each dimension definition and each judge’s options as whole values. A custom dimension supplies its question and categories together. Only tone has an excerpt assessment.
+[Configure](examples/configure.json) sets a store, defines connections or selects an endpoint and model together. Credentials stay in local host configuration. With `save: false` changes last for this process. [Judge overrides](examples/set_judge_settings.json) persist in the store. Scope `{}` means global. Supply a room, participant or both to narrow it. A clear removes an override. Resolve each field from participant in room, participant, room, global, then configured settings. Resolve the provider pair, each dimension definition and each judge’s options as whole values. A custom dimension supplies its question and categories together. Only tone has an excerpt assessment.
 
 [Effective settings](examples/fetch_settings.json) include a source per value. Timeout fields count milliseconds. The input limit counts bytes in the shared UTF-8 JSON encoding, with the model’s own allowance checked separately. Window selection uses request, room, global, then built-in precedence. Scores and judgements in these examples are illustrative. Numerical settings, tone categories and provider names are sample inputs. The [evaluation plan](../docs/Nunchi-Plan.md#assessment-evaluation-and-default-selection) determines release defaults.
 

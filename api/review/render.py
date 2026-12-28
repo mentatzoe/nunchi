@@ -189,7 +189,11 @@ def documentation(title):
     source = README.split("# " + title + "\n", 1)[1].strip()
     source = re.split(r"\n#{1,3} ", source, 1)[0]
     output = []
-    for part in source.strip().split("\n\n"):
+    for part in re.findall(r"\x60{3}.*?\x60{3}|[^\n]+(?:\n[^\n]+)*", source.strip(), re.S):
+        if part.startswith("\x60\x60\x60toml"):
+            snippet = "\n".join(part.splitlines()[1:-1])
+            output.append(f'<code style="display:block;white-space:pre-wrap">{escape(snippet)}</code>')
+            continue
         if part.startswith("\x60\x60\x60"):
             continue
         if part.startswith("For example, these are"):
@@ -218,7 +222,9 @@ def navigation(groups):
                    ("evidence", "Event evidence"), ("identification", "Identifying records"),
                    ("ambiguity", "Ambiguity and retries"), ("decisions", "Defaults and edge cases")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
-        "Reference": [("protocol", "Batch and cancellation"), ("definitions", "Shared schemas")],
+        "Reference": [("connections", "Connections"), ("supporting", "Supporting records"),
+                      ("cli", "CLI output"), ("protocol", "Batch and cancellation"),
+                      ("definitions", "Shared schemas")],
     }
     sidebar, menu = [], []
     for title, links in sections.items():
@@ -317,6 +323,9 @@ def render():
                 '<section id="decisions"><h2>Defaults and edge cases</h2>'
                 + documentation("Defaults and edge cases") + '</section>'
             )
+    for key, title in (("connections", "Connections"), ("supporting", "Supporting records"),
+                       ("cli", "CLI output")):
+        body.append(f'<section id="{key}"><h2>{title}</h2>' + documentation(title) + '</section>')
     body.append('<section id="protocol"><h2>Batch and cancellation</h2>'
                 '<p class="desc">Match replies by request ID. Cancellation receives no separate reply.</p>'
                 + "".join(variants[None]) + '</section>')

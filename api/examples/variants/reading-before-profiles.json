@@ -1,0 +1,177 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 87,
+    "method": "request_reading",
+    "params": {
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Review",
+          "event_id": "reply"
+        }
+      ],
+      "participant": "Dana",
+      "window": 2,
+      "parts": []
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 87,
+    "result": {
+      "room_id": "Review",
+      "participant": "Dana",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Review",
+          "event_id": "reply"
+        }
+      ],
+      "excerpt": {
+        "window": 2,
+        "events": [
+          {
+            "room_id": "Review",
+            "event_id": "ask",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "Alice",
+            "type": "message",
+            "mentions": [
+              "Bob"
+            ],
+            "content": "@Bob, could you take a look?"
+          },
+          {
+            "room_id": "Review",
+            "event_id": "reply",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "type": "message",
+            "author_id": "Charlie",
+            "content": "I think he’s away today."
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Review",
+          "event_id": "ask"
+        },
+        "outside": [],
+        "missing": [
+          {
+            "kind": "participant",
+            "participant_id": "Bob"
+          },
+          {
+            "kind": "participant",
+            "participant_id": "Charlie"
+          },
+          {
+            "kind": "participant",
+            "participant_id": "Dana"
+          }
+        ],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "event",
+          "room_id": "Review",
+          "event_id": "reply"
+        }
+      ],
+      "additional_evidence": [],
+      "omissions": [],
+      "interpreted_events": [
+        {
+          "kind": "event",
+          "room_id": "Review",
+          "event_id": "reply"
+        }
+      ],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Review",
+            "event_id": "reply"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "conversational",
+              "method": "model",
+              "evidence": [
+                "The author expresses a belief about someone’s availability."
+              ],
+              "gaps": [],
+              "contradictions": [],
+              "score": 0.96,
+              "confidence": 0.92
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Review",
+            "event_id": "reply"
+          },
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "dimension": "tone",
+          "scope": "targets",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Review",
+              "event_id": "reply"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        },
+        {
+          "dimension": "tone",
+          "scope": "excerpt",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Review",
+              "event_id": "ask"
+            },
+            {
+              "kind": "event",
+              "room_id": "Review",
+              "event_id": "reply"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "summary": {
+        "status": "unrequested"
+      },
+      "newer_events": {
+        "count": 0,
+        "latest": {
+          "kind": "event",
+          "room_id": "Review",
+          "event_id": "reply"
+        }
+      }
+    }
+  }
+}

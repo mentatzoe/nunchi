@@ -1,0 +1,44 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 83,
+    "method": "configure",
+    "params": {
+      "connections": {
+        "local-chat": {
+          "url": "http://localhost:11434/v1"
+        },
+        "personal": {
+          "url": "https://gateway.example/v1",
+          "key_env": "PERSONAL_CHAT_KEY"
+        },
+        "work": {
+          "url": "https://proxy.example/team/v1",
+          "key_env": "WORK_CHAT_KEY"
+        }
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 83,
+    "result": {
+      "store_path": "trivia.sqlite",
+      "provider": null,
+      "connections": {
+        "local-chat": {
+          "url": "http://localhost:11434/v1"
+        },
+        "personal": {
+          "url": "https://gateway.example/v1",
+          "key_env": "PERSONAL_CHAT_KEY"
+        },
+        "work": {
+          "url": "https://proxy.example/team/v1",
+          "key_env": "WORK_CHAT_KEY"
+        }
+      }
+    }
+  }
+}

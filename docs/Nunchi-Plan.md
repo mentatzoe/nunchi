@@ -51,7 +51,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 **Tasks**
 
-- Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID.
+- Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID. Implement [named connections](../api/README.md#connections), independent store and provider selection and atomic updates to the user file. Keep credential values outside the API and store.
 - Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently.
 - Store room hierarchy, profiles, memberships, event order and links. Resolve selectors against a single snapshot.
 
@@ -65,6 +65,8 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Submit malformed input | A rejected envelope writes nothing. A [bad middle item](../api/examples/variants/partial-write.json) gives `recorded`, `failed` with `invalid_input`, then `recorded`. Fetch both successful writes. |
 | Import [optional evidence](../api/README.md#event-evidence) | Distinguish missing content from empty text. Preserve captions, symbols, unfamiliar values and unresolved links. Replay returns `already_present`. Changing type, content, source, trigger, mentions, order or links returns `id_conflict` and leaves the original intact. |
 | Replay an undated question and reaction alongside a new undated event | Capture one `registered_at` per call for new events missing both times. Advance the clock and restart before replay. Only the new event gets the later time. Leave `timestamp` and `type` absent. For dated inputs, preserve both supplied times. |
+| Fetch a message before and after an edit | `related` is unchanged on the original. The edit references its room, supplied author and original, even if the original has yet to arrive. |
+| Configure several connections without a default | Bind recognition and summary to different names once judge settings are available. Replacing a URL never inherits a key. A second process sharing the store resolves names against its own configuration. |
 | Change process configuration and restart | Only explicitly saved non-secret defaults persist. A failed save leaves active settings unchanged. In-flight requests keep their original store and endpoint. |
 
 ### Recognition dataset
@@ -119,6 +121,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Import time ties in reverse order | Use `timestamp` when present, otherwise `registered_at`. Use that instant for time filters and duration windows. At ties, sort by `order` with missing values last, then by event ID in binary UTF-8 order. Check both caller and automatic registration times. |
 | Search adjacent intervals and page during imports | Intersect literal case-sensitive filters. Include `from_time`, exclude `to_time` and exclude named `before` and `after` events. Follow cursors with and without a supplied limit. Freeze resolved IDs, relative bounds, last speaker and visible imports. Renames, new messages and backfills cause no skips or duplicates. Reject a changed query. |
 | Fetch the three Trivia messages after restart | Test count, duration, inclusive endpoints and all history. Include the anchor when looking backwards and exclude it when looking forwards. Apply caps from the anchor and return chronological events. Identify history start separately from the window. Distinguish outside, missing and failed lookups. Test `through` by event and timestamp on `fetch_excerpt`, then on `request_reading` and `classify` as each becomes available. A request override leaves defaults unchanged. |
+| [Import events before profiles](../api/README.md#supporting-records) | List absent author and mention profiles once. Check the viewpoint separately in readings and classifications. Exclude trimmed events and distinguish lookup errors from absence. Keep the same seven excerpt fields. |
 | Fetch since a participant last spoke | Only an explicit `message` before the anchor sets the exclusive lower bound. Fall back to history start. Reject forward use. Untyped events occupy positions but cannot match a type filter or reset this boundary. |
 
 ### Single-target social interpretation
@@ -217,11 +220,11 @@ Identify the events needed for each specified output before varying the window. 
 
 **Operation.** `tool_definitions`.
 
-**Tasks.** Generate one-shot commands and tool definitions from the shared registry. Invoke returned methods through a test host. Run the [interface and protocol checks](../evals/README.md#execution) with fixed judge outputs.
+**Tasks.** Generate CLI commands and tool definitions from the shared registry. Invoke returned methods through a test host. Run the [interface and protocol checks](../evals/README.md#execution) with fixed judge outputs.
 
 **Acceptance tests.**
 
-- Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Check bad import items still reach per-item validation. A rejected one-shot operation exits non-zero.
+- Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Check bad import items still reach per-item validation. Compare [CLI output](../api/README.md#cli-output) on a terminal, pipe and redirected file, then force both formats. JSON emits the exact result or error value. Verify `null`, arrays, per-item failures and rejected calls.
 - Check the exact [ten default tools](../api/README.md#records-and-updates) and the [explicit selection](../api/examples/tool_definitions.json). Request `delete_room` alone and verify that it replaces the selection. Exercise that method against an empty test room.
 - Interleave malformed input, independent calls, a conflicting active ID, a batch and cancellation. Preserve the original request on ID conflict. Omit notification replies. Stop cancelled work, retain committed writes and return exactly one final reply to the original request.
 - Verify diagnostics stay off standard output. Drain accepted work on end of input. Cancel outstanding work on a broken output pipe. Close database and HTTP resources in both cases.

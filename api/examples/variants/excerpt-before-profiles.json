@@ -1,0 +1,61 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 86,
+    "method": "fetch_excerpt",
+    "params": {
+      "anchor": {
+        "kind": "event",
+        "room_id": "Review",
+        "event_id": "reply"
+      },
+      "window": 2
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 86,
+    "result": {
+      "window": 2,
+      "events": [
+        {
+          "room_id": "Review",
+          "event_id": "ask",
+          "timestamp": "2026-12-01T18:00:00Z",
+          "author_id": "Alice",
+          "type": "message",
+          "mentions": [
+            "Bob"
+          ],
+          "content": "@Bob, could you take a look?"
+        },
+        {
+          "room_id": "Review",
+          "event_id": "reply",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "type": "message",
+          "author_id": "Charlie",
+          "content": "I think he’s away today."
+        }
+      ],
+      "history_start": {
+        "kind": "event",
+        "room_id": "Review",
+        "event_id": "ask"
+      },
+      "outside": [],
+      "missing": [
+        {
+          "kind": "participant",
+          "participant_id": "Bob"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Charlie"
+        }
+      ],
+      "errors": [],
+      "shortened": false
+    }
+  }
+}

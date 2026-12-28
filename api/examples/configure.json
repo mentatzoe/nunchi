@@ -9,7 +9,12 @@
         "endpoint": "local-chat",
         "model": "example-model"
       },
-      "save": false
+      "save": false,
+      "connections": {
+        "local-chat": {
+          "url": "http://localhost:11434/v1"
+        }
+      }
     }
   },
   "response": {
@@ -20,6 +25,11 @@
       "provider": {
         "endpoint": "local-chat",
         "model": "example-model"
+      },
+      "connections": {
+        "local-chat": {
+          "url": "http://localhost:11434/v1"
+        }
       }
     }
   }

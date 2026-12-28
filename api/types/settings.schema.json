@@ -9,7 +9,7 @@
         "endpoint": {
           "type": "string",
           "minLength": 1,
-          "description": "Locally authorised endpoint identifier or base URL. Never include credentials."
+          "description": "Name of a locally configured connection or its exact base URL. Selecting a provider never registers a destination or transfers a credential."
         },
         "model": {
           "type": "string",
@@ -586,6 +586,41 @@
         "default_dimensions"
       ],
       "additionalProperties": false
+    },
+    "Connection": {
+      "description": "Trusted host binding. Replacing a name replaces the whole entry, including its credential binding. Omit key_env for a destination that needs no key.",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$",
+          "description": "HTTP(S) base URL including any path prefix. Never embed credentials."
+        },
+        "key_env": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "Name of a variable in this process environment. Never supply its value here."
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "Connections": {
+      "type": "object",
+      "description": "Connection names chosen by the caller. Registering destinations and selecting a default model are independent.",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "not": {
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Connection"
+      }
     }
   }
 }

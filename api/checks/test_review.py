@@ -113,6 +113,11 @@ class ReviewTests(unittest.TestCase):
             self.assertIn(target["author"]["name"], profile["names"])
             self.assertTrue(target["text"])
 
+    def test_host_and_record_contracts_are_navigable(self):
+        for section in ("connections", "supporting", "cli"):
+            self.assertIn(section, self.page.links)
+            self.assertEqual(self.page.ids[section], 1)
+
     def test_navigation_and_schema_links(self):
         self.assertTrue(self.page.links)
         self.assertFalse(self.page.links - self.page.ids.keys())

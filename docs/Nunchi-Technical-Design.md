@@ -74,10 +74,10 @@ Room manages records. Settings resolves overrides. Social reading coordinates th
 | Entry point | How the caller uses it |
 | --- | --- |
 | JSON-RPC | Start `nunchi rpc`. Send UTF-8 requests, one JSON value per line. Match replies to outstanding IDs. Diagnostics use standard error. |
-| Command line | Run `nunchi fetch` or another operation. Send its params object on standard input. Read one result or error on standard output. The process exits after that call. |
+| Command line | Invoke `nunchi <operation>` with JSON params on standard input. Use `--format text` or `--format json`. Default to text on a terminal and JSON on a pipe or redirect. |
 | Tools | Ask `tool_definitions` for schemas. Register selected definitions in the host. Send tool arguments to the matching JSON-RPC method. |
 
-One-shot commands exit with a non-zero status for a rejected operation. A returned batch or reading can include failed parts. Inspect those statuses even on a successful command.
+The command exits after the operation. [JSON output](../api/README.md#cli-output) is the bare result or error followed by a newline. A result exits zero, even for `null`, failed writes within a batch or failed judges. A rejected call exits non-zero. Keep diagnostics on standard error.
 
 Use a kind tag and string IDs for references in JSON. A caller can copy this reference from a tool result into a command line request for `fetch` against the same store.
 
@@ -172,13 +172,13 @@ Return an opaque cursor only if another page exists. Bind it to the store and ro
 
 Resolve `through` only on individual reads. Reject it in `set_excerpt_window` during parameter validation. Scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest explicit `message` before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
 
-For `fetch`, read the record and `related` in one snapshot. For rooms, include the parent, direct children and current members. For participants, return only the rooms in their current memberships. Use `search_events` for history. Find the first recorded event independently of the window. Resolve explicit links by room and event ID within the same snapshot. Distinguish an existing event outside the excerpt, a missing event and a failed lookup. Return an empty list for a successful search with no matches.
+For `fetch`, read the record and `related` together. Rooms return their parent, direct children and members. Participants return their current rooms. Events return the room, supplied author and distinct outgoing link targets, including unresolved IDs. Query incoming links with `fetch_related_events`. Find history start independently of the excerpt. Return an empty list for a successful search with no matches.
 
 ## Preparing a reading
 
 Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets and unknown dimensions with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
 
-Include room purpose and norms, the named participant, authors, participants explicitly mentioned and their memberships in this room. Preserve missing profile references. Share the same immutable evidence across interpreting judges. Close the read transaction before assessment. Judges have no database or tool access.
+Include room purpose and norms, viewpoint, authors, explicitly mentioned participants and their memberships in this room for interpretation. Close the read transaction before assessment. Judges share immutable evidence without database or tool access. For all three excerpt operations, compute `missing` against the final returned events. Deduplicate absent outgoing targets and absent profiles for author, mention and viewpoint IDs. Distinguish known targets outside the window, lookup errors and absent optional data.
 
 ### Selecting the assessments
 
@@ -220,13 +220,13 @@ Before returning, begin a fresh read against the pinned store. Check schema comp
 
 ## Configuration and model endpoints
 
-Resolve settings from the environment, local `.env`, user configuration and built-in defaults, in that order. Treat each endpoint and model pair as one value. A process keeps its authorised destinations and credentials separate from the store. The caller can set up a direct provider or a compatible gateway.
+Use [named connections](../api/README.md#connections) with a base URL and optional `key_env`. Load `nunchi/config.toml` from the user configuration directory. Overlay `NUNCHI_CONNECTIONS` from the process environment by name. Each definition replaces the entire entry. Resolve the key from this process only. No file is required.
 
 ### Scope of configuration
 
-Apply `configure` to subsequent requests in the same process. A successful call with `save: true` also writes non-secret defaults to the user configuration file. Write atomically. A failed save leaves the active configuration unchanged. Never persist a key.
+For `NUNCHI_STORE` and the `NUNCHI_ENDPOINT` / `NUNCHI_MODEL` pair, use the environment, working directory `.env`, user file, then built-in defaults. Reject incomplete pairs. Only explicit definitions authorise destinations. Provider selections use a name or an exact, unique URL.
 
-Wait for the configuration reply before sending dependent calls. In-flight work keeps its original store and endpoint. A one-shot command loses process-local changes at exit. Stored judge overrides, including endpoint identifiers and model names, are shared by all processes using that store.
+Apply `configure` to subsequent calls. With `save: true`, atomically merge the supplied defaults and named definitions into the user file. Preserve unrelated entries. A failed update changes nothing. Never persist a key. In-flight work retains its configuration. Only judge selections are shared via the store.
 
 ### Effective settings
 

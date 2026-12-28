@@ -1,0 +1,172 @@
+"""Cross-check public examples against their source records and method schemas."""
+
+import json
+import re
+import tomllib
+from copy import deepcopy
+
+from contracts import API, METHODS, ContractCase, example, load, variant
+
+GUIDE = (API / "README.md").read_text(encoding="utf-8")
+
+
+class Connections(ContractCase):
+    def test_connections_and_default_provider_are_independent(self):
+        setup = variant("connections")
+        connections = setup["request"]["params"]["connections"]
+        self.assertEqual(setup["response"]["result"]["connections"], connections)
+        self.assertIsNone(setup["response"]["result"]["provider"])
+        self.params("configure", {"connections": connections})
+        self.params("configure", {"store_path": "new.sqlite"})
+        provider = example("configure")["request"]["params"]["provider"]
+        self.params("configure", {"provider": provider})
+        self.params("configure", {"provider": {"endpoint": "work"}}, False)
+        choices = variant("connections-by-judge")["request"]["params"]["set"]
+        selected = {v["provider"]["endpoint"] for v in choices.values()}
+        self.assertGreater(len(selected), 1)
+        self.assertLessEqual(selected, connections.keys())
+        self.assertNotIn("key_env", connections["local-chat"])
+        self.assertIn("key_env", connections["work"])
+
+    def test_file_and_api_use_the_same_definitions(self):
+        snippet, = re.findall(r"\x60{3}toml\n(.*?)\n\x60{3}", GUIDE, re.S)
+        cfg = tomllib.loads(snippet)
+        self.params("configure", cfg)
+        self.assertEqual(cfg["connections"], variant("connections")["request"]["params"]["connections"])
+        self.assertEqual(cfg["provider"], example("configure")["request"]["params"]["provider"])
+        self.assertIn(cfg["provider"]["endpoint"], cfg["connections"])
+
+    def test_trusted_bindings_use_environment_names_only(self):
+        name = "gateway"
+        url = "https://gateway.example/team/v1"
+        self.params("configure", {"connections": {}}, False)
+        self.params("configure", {"connections": {"": {"url": url}}}, False)
+        for bad in ({"key_env": "KEY"}, {"url": url, "key": "literal"},
+                    {"url": url, "key_env": "invalid name"}, {"url": url + "?key=literal"},
+                    {"url": "https://name:secret@gateway.example/v1"}, {"url": "relative/path"}):
+            with self.subTest(entry=bad):
+                self.params("configure", {"connections": {name: bad}}, False)
+                result = example("configure")["response"]["result"]
+                result["connections"] = {name: bad}
+                self.check("responses/configure#/$defs/result", result, False)
+        self.params("set_judge_settings", {"scope": {}, "set": {
+            "summary": {"provider": {"endpoint": name, "model": "m", "key_env": "KEY"}}}}, False)
+
+
+class Evidence(ContractCase):
+    def test_every_event_fetch_has_exactly_the_direct_references(self):
+        count = 0
+        for path in (API / "examples").rglob("*.json"):
+            obj = load(path)
+            req = obj.get("request")
+            if not isinstance(req, dict) or req.get("method") != "fetch":
+                continue
+            result = obj["response"].get("result", {})
+            if result.get("reference", {}).get("kind") != "event":
+                continue
+            count += 1
+            record = result["record"]
+            refs = [dict(kind="room", room_id=record["room_id"])]
+            if "author_id" in record:
+                refs.append(dict(kind="participant", participant_id=record["author_id"]))
+            for link in record.get("links", []):
+                if link["target"] not in refs:
+                    refs.append(link["target"])
+            self.assertCountEqual(result["related"], refs, str(path))
+        self.assertGreater(count, 0)
+        incoming = example("fetch_related_events")
+        original = example("fetch")["response"]["result"]
+        edit = variant("fetch-edit")["response"]["result"]
+        self.assertIn(edit["record"], incoming["response"]["result"]["events"])
+        self.assertNotIn(edit["reference"], original["related"])
+        self.assertIn(original["reference"], edit["related"])
+
+    def test_event_reference_types_and_cardinality(self):
+        name = "responses/fetch#/$defs/result"
+        result = variant("fetch-edit")["response"]["result"]
+        for ref in result["related"]:
+            self.check(name, dict(result, related=[r for r in result["related"] if r != ref]), False)
+            self.check(name, dict(result, related=result["related"] + [ref]), False)
+        record = result["record"]
+        record.pop("author_id")
+        self.check(name, result, False)
+        result["related"] = [r for r in result["related"] if r["kind"] != "participant"]
+        record["mentions"] = ["Codex"]
+        record["links"].append(deepcopy(record["links"][0]))
+        self.check(name, result)
+        original = example("fetch")["response"]["result"]
+        original["related"].append(result["reference"])
+        self.check(name, original, False)
+
+    def test_missing_profiles_use_the_returned_excerpt_and_viewpoint(self):
+        excerpt = variant("excerpt-before-profiles")["response"]["result"]
+        self.assertEqual(set(excerpt), {"window", "events", "history_start", "outside",
+                                        "missing", "errors", "shortened"})
+        for kind in ["excerpt", "reading", "classification"]:
+            call = variant(kind + "-before-profiles")
+            result = call["response"]["result"]
+            actual = result.get("excerpt", result)
+            self.assertEqual(actual["events"], excerpt["events"])
+            people = set()
+            for event in actual["events"]:
+                if "author_id" in event:
+                    people.add(event["author_id"])
+                people.update(event.get("mentions", []))
+            if "participant" in call["request"]["params"]:
+                people.add(call["request"]["params"]["participant"])
+            missing = [dict(kind="participant", participant_id=p) for p in people - {"Alice"}]
+            self.assertCountEqual(actual["missing"], missing)
+            for ref in missing:
+                self.assertNotIn(ref, result.get("records_used", []))
+        # Codex is both the author of the reply and the viewpoint in this case.
+        overlap = variant("missing-profile")["response"]["result"]["excerpt"]
+        self.assertEqual(overlap["missing"], [dict(kind="participant", participant_id="Codex")])
+
+    def test_missing_is_distinct_from_absent_fields_and_read_failures(self):
+        name = "types/records#/$defs/Excerpt"
+        excerpt = variant("excerpt-before-profiles")["response"]["result"]
+        ref = excerpt["missing"][0]
+        for bad in ([ref, ref], [dict(kind="room", room_id="Review")], [None], ["Bob"]):
+            self.check(name, dict(excerpt, missing=bad), False)
+        self.check(name, dict(excerpt, profiles=[]), False)
+        self.check(name, dict(excerpt, missing=[dict(kind="event", room_id="Review", event_id="late")]))
+        self.check("types/records#/$defs/Participant", dict(participant_id="Alice", memberships=[]))
+        failure = dict(reference=ref, error=dict(code="storage_unavailable", part="excerpt",
+                                                message="Profile lookup failed."))
+        self.check(name, dict(excerpt, missing=excerpt["missing"][1:], errors=[failure]))
+        self.check(name, dict(excerpt, missing=[failure]), False)
+        unknown = dict(excerpt["events"][0], content="Can Bob check this?")
+        del unknown["author_id"], unknown["mentions"]
+        self.check(name, dict(excerpt, events=[unknown], missing=[]))
+
+
+class CommandOutput(ContractCase):
+    def test_bare_results_for_every_operation(self):
+        for method in METHODS:
+            with self.subTest(method=method):
+                response = example(method)["response"]
+                schema = f"responses/{method}#/$defs/result"
+                self.check(schema, response["result"])
+                self.check(schema, response, False)
+        for case in ("partial-write", "partial-reading", "recognition-failed"):
+            exchange = variant(case)
+            method = exchange["request"]["method"]
+            self.check(f"responses/{method}#/$defs/result", exchange["response"]["result"])
+
+    def test_cli_stdout_and_status_examples(self):
+        table = GUIDE.split("| Example input | JSON stdout | Exit |")[1].strip().split("\n\n")[0]
+        rows = table.splitlines()[1:]
+        self.assertGreaterEqual(len(rows), 3)
+        for row in rows:
+            link, value, status = row.strip("| ").split(" | ")
+            path = re.search(r"\((examples/.+?\.json)\)", link)[1]
+            pair = load(API / path)
+            method = pair["request"]["method"]
+            self.assertEqual(link.split("]")[0], "[" + method)
+            response = pair["response"]
+            field = "error" if "error" in response else "result"
+            self.assertEqual(status, "Non-zero" if field == "error" else "0")
+            raw = json.loads(value.strip(chr(96)))
+            self.assertEqual(raw, response[field])
+            self.check("types/rpc#/$defs/ApplicationError" if field == "error" else
+                       f"responses/{method}#/$defs/result", raw)

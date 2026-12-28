@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fetch · response",
-  "description": "Return the record and related references. For a room, include its parent if present, direct children and current members. For a participant, include only their current rooms. Retrieve messages with search_events. A missing reference returns not_found with the unresolved path.",
+  "description": "Return the record and related references. Rooms list their parent if present, direct children and current members. Participants list only current rooms. Events list their room, author if supplied and distinct outgoing event targets, even if unresolved. Use fetch_related_events for incoming links.",
   "oneOf": [
     {
       "type": "object",
@@ -179,7 +179,13 @@
               "items": {
                 "$ref": "../types/records.schema.json#/$defs/Reference"
               },
-              "uniqueItems": true
+              "uniqueItems": true,
+              "description": "Include the room once, the supplied author once and each distinct links[].target once. Exclude incoming links, mentions and trigger actors.",
+              "contains": {
+                "$ref": "../types/records.schema.json#/$defs/RoomRef"
+              },
+              "minContains": 1,
+              "maxContains": 1
             }
           },
           "required": [
@@ -187,7 +193,79 @@
             "record",
             "related"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "record": {
+                    "required": [
+                      "author_id"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "related": {
+                    "contains": {
+                      "$ref": "../types/records.schema.json#/$defs/ParticipantRef"
+                    },
+                    "minContains": 1,
+                    "maxContains": 1
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "related": {
+                    "contains": {
+                      "$ref": "../types/records.schema.json#/$defs/ParticipantRef"
+                    },
+                    "minContains": 0,
+                    "maxContains": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "record": {
+                    "required": [
+                      "links"
+                    ],
+                    "properties": {
+                      "links": {
+                        "minItems": 1
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "related": {
+                    "contains": {
+                      "$ref": "../types/records.schema.json#/$defs/EventRef"
+                    },
+                    "minContains": 1
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "related": {
+                    "contains": {
+                      "$ref": "../types/records.schema.json#/$defs/EventRef"
+                    },
+                    "minContains": 0,
+                    "maxContains": 0
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     }

@@ -1,0 +1,58 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 85,
+    "method": "fetch",
+    "params": {
+      "reference": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "edit"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 85,
+    "result": {
+      "reference": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "edit"
+      },
+      "record": {
+        "room_id": "Trivia",
+        "type": "edit",
+        "links": [
+          {
+            "relation": "edits",
+            "target": {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "question"
+            }
+          }
+        ],
+        "event_id": "edit",
+        "timestamp": "2026-12-01T18:01:00Z",
+        "author_id": "Alice",
+        "content": "Who’s hosting the first round?"
+      },
+      "related": [
+        {
+          "kind": "room",
+          "room_id": "Trivia"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Alice"
+        },
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ]
+    }
+  }
+}
