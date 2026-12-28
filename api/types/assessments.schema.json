@@ -432,7 +432,30 @@
         "events",
         "assessment"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "For an unknown requested name, keep the supplied dimension and report a failed target classification with error.reason unknown_dimension and error.available_dimensions. No judge runs for that name.",
+      "allOf": [
+        {
+          "if": {
+            "$ref": "#/$defs/UnknownDimension"
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "const": "targets"
+              },
+              "dimension": {
+                "not": {
+                  "const": "tone"
+                }
+              },
+              "events": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
     },
     "ReadingClassification": {
       "type": "object",
@@ -592,8 +615,29 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "$ref": "#/$defs/UnknownDimension"
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "const": "targets"
+              },
+              "dimension": {
+                "not": {
+                  "const": "tone"
+                }
+              },
+              "events": {
+                "minItems": 1
+              }
+            }
+          }
         }
-      ]
+      ],
+      "description": "For an unknown requested name, keep the supplied dimension and report a failed target classification with error.reason unknown_dimension and error.available_dimensions. No judge runs for that name."
     },
     "ReplyEvidence": {
       "type": "object",
@@ -901,7 +945,45 @@
         "additional_evidence",
         "classifications"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "classifications": {
+            "items": {
+              "$ref": "#/$defs/UnknownDimension"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "records_used": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    "UnknownDimension": {
+      "description": "A failed classification for an explicitly requested name that has no definition at this scope.",
+      "properties": {
+        "assessment": {
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "required": [
+                "reason"
+              ],
+              "properties": {
+                "reason": {
+                  "const": "unknown_dimension"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

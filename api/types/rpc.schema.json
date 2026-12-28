@@ -150,6 +150,13 @@
             "additionalProperties": false
           },
           "description": "Stored defaults that would lose their definition, by source scope and dimension."
+        },
+        "processed": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/RecordingStatus"
+          },
+          "description": "On cancellation of record_events, one final status per processed input in order, including failures and conflicts. The length is the index of the first unprocessed event. An empty array means none were processed."
         }
       },
       "required": [
@@ -351,6 +358,46 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "code",
+              "part"
+            ],
+            "properties": {
+              "code": {
+                "const": "cancelled"
+              },
+              "part": {
+                "const": "record_events"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "processed"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "processed"
+              ]
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "unknown_dimension"
+              }
+            }
+          }
         }
       ]
     },
@@ -547,6 +594,19 @@
         },
         "path": {
           "$ref": "#/$defs/InputPath"
+        },
+        "available_dimensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1,
+          "description": "All dimension names available in the effective settings for this request, including tone and custom definitions outside the default list. Order carries no preference.",
+          "contains": {
+            "const": "tone"
+          }
         }
       },
       "required": [
@@ -610,6 +670,42 @@
               "code": {
                 "const": "provider_failed"
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "unknown_dimension"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "available_dimensions",
+              "path"
+            ],
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "path": {
+                "pattern": "^/params/dimensions/(0|[1-9][0-9]*)$"
+              },
+              "part": {
+                "pattern": "^classifications[.]targets[.][\\s\\S]+$"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "available_dimensions"
+              ]
             }
           }
         }

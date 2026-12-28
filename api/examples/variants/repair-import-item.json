@@ -1,0 +1,32 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 148,
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": [
+        {
+          "event_id": "reply",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "content": "Trivia night sounds great!"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 148,
+    "result": [
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "reply"
+        },
+        "status": "recorded"
+      }
+    ]
+  }
+}

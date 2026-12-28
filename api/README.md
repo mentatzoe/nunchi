@@ -2,7 +2,7 @@
 
 The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
-[Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Recovery](#recovering-from-errors) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Classification dimensions](#selecting-classification-dimensions) · [Recovery](#recovering-from-errors) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -185,6 +185,16 @@ The room and author locate Alice’s message. The participant selects Codex’s 
 **People.** Match a name literally against stored names. Within a room, consider current members and recorded authors with profiles. Outside a room, match across stored profiles. An ID or account can specify a non-member viewpoint. A name or account requires a matching profile.
 
 **Using an ID.** A participant ID identifies a viewpoint, settings scope, event author or last speaker directly. The same applies to a typed participant reference wherever accepted. None requires membership or a profile. Report a missing viewpoint profile in `excerpt.missing`. Keep matching historical messages by author ID after profile deletion.
+
+**Settings before a room exists.** Use a room ID to set, clear or inspect judge overrides and excerpt windows at any time. For `fetch_settings`, `room_id`, a string ID in `room` and a typed room reference are equivalent. A [room name](examples/variants/settings-before-room-by-name.json) or channel match still requires a stored room.
+
+| Before registering Trivia or Codex | Effect |
+| --- | --- |
+| [Set a room provider and timeout](examples/variants/settings-before-room.json) and [save a three-event window](examples/variants/window-before-room.json) | Trivia has a five-second recognition timeout and a three-event default window. |
+| [Set a timeout for Codex in Trivia](examples/variants/settings-before-both.json) | The three-second timeout applies only to that participant in that room. |
+| [Inspect effective settings by ID](examples/variants/inspect-before-room.json) | The timeout comes from the participant-in-room override. The provider and window still come from the room. |
+
+Settings create no room, profile or membership. The room stays absent from `list_rooms`. Fetching the room, adding a membership or importing events still requires a stored room. Registering either ID later preserves overrides. Deleting a registered room removes its window, room overrides and participant-in-room overrides.
 
 **Settings before a profile.** [Set Codex’s recognition timeout](examples/variants/settings-before-profile.json) and [inspect it in Trivia](examples/variants/inspect-before-profile.json). The participant timeout overrides the room timeout. [Recognition](examples/recognise.json) with `settings_for` and a [reading for Codex](examples/variants/missing-profile.json) use the same settings. These calls create no participant or membership. Adding a profile later preserves the settings. Deleting by ID removes participant and participant-in-room settings even if the profile never existed.
 
@@ -402,13 +412,25 @@ Each example uses the same three events. The response depends on when the failur
 | [Destination room is missing](examples/variants/import-room-missing.json) | Each valid item whose transaction cannot find the room fails with `not_found`. No room is created. |
 | [Second transaction fails](examples/variants/import-storage-failure.json) | The first commit stands. The second item reports `storage_unavailable`. Attempt the third item independently. |
 
-Validate the envelope before opening the store. After processing starts, validate each event before checking the room. Keep one status per input position in submission order. A [malformed item](examples/variants/partial-write.json) reports `invalid_input`. The error’s `part` is `events[i]` with a zero-based index. On cancellation retain committed changes and return the cancellation error for the original request.
+Validate the envelope before opening the store. After processing starts, validate each event before checking the room. Keep one status per processed item in submission order. A [malformed item](examples/variants/partial-write.json) reports `invalid_input`. The error’s `part` is `events[i]` with a zero-based index. If the import completes, return the full status array.
+
+**Cancelling an import.** An import is one `record_events` call, even in a JSON-RPC batch. Send [a cancellation notification](examples/variants/cancel-import-notification.json) with the import’s request ID. A stopped import returns one `1008 cancelled` error for the original ID. Its `error.data.processed` array contains the final statuses for consecutive items starting at index zero. Include recorded events, exact replays, conflicts and failures. No status is invented for an untouched event.
+
+The first unprocessed index is the array length, including failed items. Before the first item the array is empty. Let a transaction already committing finish and include its outcome. If all items have final statuses, return the normal result. A cancellation notification receives no reply.
+
+| Example | Next action |
+| --- | --- |
+| [Cancelled after two items](examples/variants/cancelled-import.json) | The first event committed. The second lacks an ID. The third was never attempted. |
+| [Resume the import](examples/variants/resume-import.json) | Send the original events from index 2 onwards with a new request ID. |
+| [Repair the failed item](examples/variants/repair-import-item.json) | Supply the missing ID and resubmit that event separately. Retain its original timestamp. |
+
+If the reply is lost, replay the original input with the same event IDs and evidence.
 
 ## Search and context
 
 [Search](examples/search_events.json) intersects the filters. Match literal text case-sensitively. Include `from_time` and exclude `to_time`. Both `before` and `after` exclude the named event. A positive `limit` caps one page. Follow the returned cursor with the same filters and limit until no cursor remains, even if `limit` was omitted. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query returns `1001` with reason `cursor_mismatch`. Never restart a search silently. A successful empty search returns `{"events": []}`.
 
-**Saved defaults.** Use `set_excerpt_window` to save a count, duration, `all` or `since_last_spoke` for one room or globally. A saved `since_last_spoke` rule uses `participant_id`.
+**Saved defaults.** A room ID can select a window before the room is registered. Use `set_excerpt_window` to save a count, duration, `all` or `since_last_spoke` for one room or globally. A saved `since_last_spoke` rule uses `participant_id`.
 
 **Fixed boundaries.** Pass `through` directly to `fetch_excerpt`, `request_reading` or `classify`. The boundary can be an [event](examples/variants/excerpt-by-time.json) or a timestamp. Attempting to save either returns `-32602` before any lookup or change to settings.
 
@@ -438,11 +460,25 @@ An [excerpt](examples/fetch_excerpt.json) reports the first recorded event indep
 | `summary` | The social meaning of the exchange for the named participant, including uncertainty. |
 | `newer_events` | Count events after the last target in room order. Always return the room’s latest event reference on success. At zero it is the final target. If unavailable, put the error in `newer_events.error` and preserve the rest of the reading. |
 
-Omitting `parts` requests all three interpretation parts. With `parts: []`, return recognition and records and mark interpretation parts `unrequested`. An explicit non-empty `dimensions` list replaces the defaults. Return the configured categories for each dimension. Explicitly requesting an unknown dimension, an empty target list or mixed rooms is a domain error before any assessment starts. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
+Omitting `parts` requests all three interpretation parts. With `parts: []`, return recognition and records and mark interpretation parts `unrequested`. An explicit non-empty `dimensions` list replaces the defaults. An empty target list or mixed rooms fail the call before any assessment starts. A name missing from the effective dimensions fails only its own requested classification. Report each selected key exactly once. Use the same excerpt for all interpreting judges. Preserve assessment results independently.
 
 [Configure](examples/configure.json) sets a store, defines connections or selects an endpoint and model together. Credentials stay in local host configuration. With `save: false` changes last for this process. [Judge overrides](examples/set_judge_settings.json) persist in the store. Scope `{}` means global. Supply a room, participant or both to narrow it. A clear removes an override. Resolve each field from participant in room, participant, room, global, then configured settings. Resolve the provider pair, each dimension definition and each judge’s options as whole values. A custom dimension supplies its question and categories together. Only tone has an excerpt assessment. The [allowed clear paths](types/settings.schema.json) stop at each indivisible value. Clearing a judge or group removes only that scope’s overrides under it. A clear may also remove a stale excerpt override. Reject overlapping set and clear paths with `1001`.
 
 [Effective settings](examples/fetch_settings.json) include a source per value. Timeout fields count milliseconds. The input limit counts bytes in the shared UTF-8 JSON encoding, with the model’s own allowance checked separately. Window selection uses request, room, global, then built-in precedence. Scores and judgements in these examples are illustrative. Numerical settings, tone categories and provider names are sample inputs. The [evaluation plan](../docs/Nunchi-Plan.md#assessment-evaluation-and-default-selection) determines release defaults.
+
+## Selecting classification dimensions
+
+In `classify` and `request_reading`, omit `dimensions` to use the effective defaults or supply a non-empty list of distinct names to replace them. An empty list returns `-32602`. Every saved default must resolve. A typo in a request never changes the saved list.
+
+| Requested dimensions | Result |
+| --- | --- |
+| [Classify with tone and tnoe](examples/variants/mixed-dimensions.json) | Tone completes. The entry for `tnoe` fails with `invalid_input` and reason `unknown_dimension`. No judge runs for the typo. |
+| [Read with the same two names](examples/variants/reading-mixed-dimensions.json) | Keep recognition, addressees, both tone assessments, summary and evidence. Report one failed entry for `tnoe`. |
+| [Classify with only an unknown name](examples/variants/unknown-dimension.json) | Return the targets, excerpt and failed entry. No judge runs, so `records_used` is empty. |
+
+Use the failed entry’s `assessment.error.path` to locate the name in the original request. Its `available_dimensions` lists every built-in and custom name defined at the effective scope, including those outside the defaults. A caller can choose a replacement or define a new dimension. Nunchi never guesses a spelling or reruns the call.
+
+In a reading, `unrequested` takes precedence when classifications are excluded. If all targets qualify for omission, requested classifications remain `omitted`. Otherwise, report each unknown name once against the eligible targets. Only tone gets a separate excerpt assessment.
 
 ## Recovering from errors
 
@@ -453,6 +489,8 @@ Check the operation outcome first, then each requested item or assessment. A suc
 | [Invalid parameter](examples/variants/invalid-params.json) or [conflicting changes](examples/variants/overlapping-patch.json) | Correct the indicated field and resubmit the request. Validation happens before any change. |
 | [Ambiguous lookup](examples/variants/multiple-targets-ambiguous.json) | Replace the indicated selector with a candidate reference. No assessment has run. Keep all other targets. |
 | [Changed search](examples/variants/cursor-mismatch.json) | Restore the original query and limit to resume. Removing the cursor starts a fresh search and can include new imports. |
+| [Cancelled import](examples/variants/cancelled-import.json) | Resume at the length of `error.data.processed`. Inspect the earlier statuses for individual failures or conflicts. |
+| [Unknown dimension in a reading](examples/variants/reading-mixed-dimensions.json) | Check the failed entry’s `available_dimensions`. Keep the valid results. |
 | [Partial import](examples/variants/partial-write.json) | Correct the failed item and submit it alone. If acknowledgement was lost, replay the original events with the same IDs and evidence. |
 | [Failed judge](examples/variants/partial-reading.json) or [unavailable event count](examples/variants/room-replaced.json) | Keep completed results. A failed count appears in `newer_events.error`. A new reading can see different evidence and incur another model call. |
 | [Option rejected by the provider](examples/variants/provider-rejects-option.json) | Inspect the judge’s effective options and source with `fetch_settings`. Only dependent jobs fail. Nunchi never drops a parameter, switches models or retries automatically. |
@@ -474,7 +512,7 @@ Check the operation outcome first, then each requested item or assessment. A suc
 | --- | --- |
 | [Protocol](types/rpc.schema.json) | `-32700` malformed JSON, `-32600` invalid request, `-32601` unknown method, `-32602` invalid parameter shape or `-32603` internal failure. |
 | [Operation](../docs/Nunchi-Design.md#errors) | `error.code` from 1001 to 1009, a safe message, the stable name in `error.data.code` and method in `error.data.part`. |
-| [Import item](examples/variants/partial-write.json) | One status per input position. A failed item has a named error. A replay conflict has status `id_conflict` and leaves the original intact. |
+| [Import item](examples/variants/partial-write.json) | One status per processed input position. A failed item has a named error. A replay conflict has status `id_conflict` and leaves the original intact. |
 | [Assessment](examples/variants/partial-reading.json) | `completed` with a value, `failed` with a named error, `omitted` with a reason, or `unrequested`. A timeout includes phase `queue` or `execution`. |
 
 [Recovery by operation](#recovering-from-errors) covers corrections and safe retries. Use the most specific documented reason. Use `invalid_parameter` for other parameter errors and `domain_rule` for other invalid input. Additional reasons may appear. Callers can always handle the numeric code. When the provider explicitly identifies an unsupported inference option, report `option_rejected` on the affected `provider_failed` part. Never infer this reason from an unknown failure.
@@ -514,7 +552,7 @@ The Trivia walkthrough uses IDs throughout. Record [Alice](examples/set_particip
 | Time and limits | [Since last spoke](examples/variants/since-last-spoke.json) · [Forward excerpt](examples/variants/future-events.json) · [Input shortened](examples/variants/shortened.json) · [Protected evidence exceeds window](examples/variants/window-too-small.json) |
 | Recognition and omission | [Judge failed](examples/variants/recognition-failed.json) · [Interpretation still attempted](examples/variants/reading-after-failure.json) · [Mixed targets](examples/variants/mixed-targets.json) · [All omitted](examples/variants/all-omitted.json) |
 | Reading | [Partial timeout](examples/variants/partial-reading.json) · [Missing profile](examples/variants/missing-profile.json) · [Later message](examples/variants/later-message.json) · [Room replaced](examples/variants/room-replaced.json) |
-| Domain errors | [Empty targets](examples/variants/empty-targets.json) · [Mixed rooms](examples/variants/mixed-rooms.json) · [Unknown dimension](examples/variants/unknown-dimension.json) |
+| Domain errors | [Empty targets](examples/variants/empty-targets.json) · [Mixed rooms](examples/variants/mixed-rooms.json) |
 | Settings | [Override](examples/variants/override.json) · [Clear](examples/variants/restore-inheritance.json) · [Effective values](examples/variants/restore-observed.json) · [Custom dimension](examples/variants/custom-dimension.json) · [Clear window](examples/variants/clear-window.json) |
 | Protocol | [Batch](examples/variants/batch.json) · [Cancellation notification](examples/variants/cancel-notification.json) · [Original call cancelled](examples/variants/cancelled.json) |
 

@@ -19,15 +19,81 @@
   "response": {
     "jsonrpc": "2.0",
     "id": 26,
-    "error": {
-      "code": 1001,
-      "message": "Check the available dimensions with fetch_settings or define this dimension before retrying.",
-      "data": {
-        "code": "invalid_input",
-        "part": "classify",
-        "reason": "unknown_dimension",
-        "path": "/params/dimensions/0"
-      }
+    "result": {
+      "room_id": "Trivia",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        }
+      ],
+      "excerpt": {
+        "window": 3,
+        "events": [
+          {
+            "room_id": "Trivia",
+            "event_id": "offer",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "Alice",
+            "content": "I can do it if nobody else wants to?"
+          },
+          {
+            "room_id": "Trivia",
+            "event_id": "reply",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:01Z",
+            "author_id": "Codex",
+            "content": "Trivia night sounds great!"
+          },
+          {
+            "room_id": "Trivia",
+            "event_id": "question",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:08Z",
+            "author_id": "Alice",
+            "content": "Codex, are you hosting the first round then? What time?"
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [],
+      "additional_evidence": [],
+      "classifications": [
+        {
+          "dimension": "unconfigured",
+          "scope": "targets",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "question"
+            }
+          ],
+          "assessment": {
+            "status": "failed",
+            "error": {
+              "code": "invalid_input",
+              "part": "classifications.targets.unconfigured",
+              "message": "Unknown dimension. Choose an available name or define it with set_judge_settings.",
+              "reason": "unknown_dimension",
+              "path": "/params/dimensions/0",
+              "available_dimensions": [
+                "tone"
+              ]
+            }
+          }
+        }
+      ]
     }
   }
 }

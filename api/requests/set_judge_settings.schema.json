@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_judge_settings · request",
-  "description": "Apply set and clear together at one scope. Use {} for global settings. A rejected patch changes nothing. Only tone supports excerpt settings.",
+  "description": "Apply set and clear together at one scope. Use {} for global settings. A rejected patch changes nothing. Only tone supports excerpt settings. A room ID can select settings before registration without creating a room.",
   "type": "object",
   "properties": {
     "jsonrpc": {

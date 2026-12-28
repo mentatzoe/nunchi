@@ -1,0 +1,33 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 147,
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": [
+        {
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 147,
+    "result": [
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "status": "recorded"
+      }
+    ]
+  }
+}

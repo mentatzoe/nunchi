@@ -48,7 +48,8 @@
             "minLength": 1
           },
           "minItems": 1,
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Replace defaults with these distinct names. Unknown names fail individually and return the available dimensions. Never substitute another dimension."
         },
         "room": {
           "$ref": "../types/selectors.schema.json#/$defs/Room"

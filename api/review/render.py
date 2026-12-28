@@ -221,7 +221,7 @@ def navigation(groups):
         "Review": [("top", "Compare the calls"), ("capabilities", "Capability contracts"),
                    ("evidence", "Event evidence"), ("identification", "Identifying records"),
                    ("ambiguity", "Ambiguity and retries"), ("decisions", "Defaults and edge cases"),
-                   ("recovery", "Recovering from errors")],
+                   ("dimensions", "Selecting classification dimensions"), ("recovery", "Recovering from errors")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
         "Reference": [("connections", "Connections"), ("startup", "Start-up and store paths"),
                       ("supporting", "Supporting records"), ("updates", "Updating rooms and participants"),
@@ -325,12 +325,13 @@ def render():
                 '<section id="decisions"><h2>Defaults and edge cases</h2>'
                 + documentation("Defaults and edge cases") + '</section>'
             )
-    for key, title in (("recovery", "Recovering from errors"), ("connections", "Connections"), ("startup", "Start-up and store paths"),
+    for key, title in (("dimensions", "Selecting classification dimensions"),
+                       ("recovery", "Recovering from errors"), ("connections", "Connections"), ("startup", "Start-up and store paths"),
                        ("supporting", "Supporting records"), ("updates", "Updating rooms and participants"),
                        ("imports", "Import failures"), ("cli", "CLI output")):
         body.append(f'<section id="{key}"><h2>{title}</h2>' + documentation(title) + '</section>')
     body.append('<section id="protocol"><h2>Batch and cancellation</h2>'
-                '<p class="desc">Match replies by request ID. Cancellation receives no separate reply.</p>'
+                '<p class="desc">Match replies by request ID. Cancellation receives no separate reply. For a stopped import, <a href="#imports">inspect the processed items</a> before resuming.</p>'
                 + "".join(variants[None]) + '</section>')
     body.append('<section id="definitions"><h2>Shared schemas</h2>'
                 '<p class="desc">Select a <code>$ref</code> to open its definition.</p>')

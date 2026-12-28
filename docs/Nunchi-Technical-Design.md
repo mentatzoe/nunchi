@@ -108,7 +108,7 @@ Check the SQLite version actually loaded by APSW before opening a store for shar
 | Rooms and participants | Separate tables keyed by the room ID or participant ID supplied by the caller. Store name, platform, server name and ID, and channel ID as optional room fields. Keep the parent reference separate. Memberships use the pair of room and participant IDs. Store extensible metadata as JSON. |
 | Events | Key by room and event ID. Preserve supplied fields, including optional type and times. Track whether registration time was assigned locally. Index room order and explicit messages by author. Keep a monotonic import sequence for paging. |
 | Links | Store one row per supplied link with its source event, position, relation and target key. Index both directions. Enforce a foreign key only on the source so that a target may arrive later. |
-| Settings | Store overrides by scope, judge and field. Use an explicit scope key for global, room, participant and participant-in-room values. Store window overrides separately at global and room scope. |
+| Settings | Store overrides by scope, judge and field. Use an explicit scope key for global, room, participant and participant-in-room values. Key window overrides by room ID or global scope. Neither settings table requires a room or participant row. |
 
 ### Recording the exchange
 
@@ -180,7 +180,7 @@ For `fetch`, resolve a supplied room before the profile. A name, even with an ac
 
 ## Preparing a reading
 
-Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets and unknown dimensions with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
+Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
 
 Include room purpose and norms, viewpoint, authors, explicitly mentioned participants and their memberships in this room for interpretation. Close the read transaction before assessment. Judges share immutable evidence without database or tool access. For all three excerpt operations, compute `missing` against the final returned events. Deduplicate absent outgoing targets and absent profiles for author, mention and viewpoint IDs. Distinguish known targets outside the window, lookup errors and absent optional data.
 
@@ -188,9 +188,9 @@ Include room purpose and norms, viewpoint, authors, explicitly mentioned partici
 
 Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Omit a target only for an evidence-supported non-conversational finding with confidence at or above the minimum. Compare the minimum with confidence alone. The score measures support for the category. A missing confidence, indeterminate finding or failure leaves the target eligible.
 
-Create one job per requested assessment. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested.
+Create one job per requested, eligible assessment with a defined question. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested.
 
-Explicit dimensions replace defaults. Keep notices in the excerpt. If all targets qualify for omission, return recognition, records and reasons without invoking interpretation. Standalone classification uses all supplied targets, including notices.
+Standalone classification includes notices. Readings retain notices as context. Apply unrequested and omitted statuses first. Resolve explicit names against the settings snapshot. For each [unknown dimension](../api/README.md#selecting-classification-dimensions), emit a failed target entry with its request index and all effective names. Schedule no job for it. Preserve other results.
 
 ## Shared evidence and input limits
 
@@ -238,7 +238,7 @@ Use [named connections](../api/README.md#connections) with a base URL and option
 
 ### Effective settings
 
-Key participant overrides by ID independently of profiles and membership. Reading or writing overrides never creates either record. Use one resolver for `fetch_settings`, `recognise.settings_for`, readings and classification. For each judge field, use the first value set for the participant in this room, the participant, the room, all rooms or the configured default. Return the source of each value. Without an effective provider, omit the judge’s `provider` field. Keep valid overrides. Only jobs requiring an unavailable provider fail with `provider_failed`. Clearing Codex’s three-second limit reveals Trivia’s five-second limit without changing the selected model. Resolve the window separately in request, room, global and built-in order. In one write transaction, apply set and clear to a candidate state. Stop clears at whole values. Check defaults at every affected scope after inheritance. Reject unresolved names with their source scopes. Commit once or leave all values intact. Clearing an absent override succeeds.
+Use room and participant IDs directly for settings. Resolve names against stored records. Registration preserves existing overrides and windows. Settings never create records for rooms, people or memberships. Use one resolver for `fetch_settings`, `recognise.settings_for`, readings and classification. For each judge field, use the first value set for the participant in this room, the participant, the room, all rooms or the configured default. Return the source of each value. Without an effective provider, omit the judge’s `provider` field. Keep valid overrides. Only jobs requiring an unavailable provider fail with `provider_failed`. Clearing Codex’s three-second limit reveals Trivia’s five-second limit without changing the selected model. Resolve the window separately in request, room, global and built-in order. In one write transaction, apply set and clear to a candidate state. Stop clears at whole values. Check defaults at every affected scope, including unregistered IDs, after inheritance. Reject unresolved names with their source scopes. Commit once or leave all values intact. Clearing an absent override succeeds.
 
 ## Running the judges
 
@@ -260,7 +260,7 @@ Limit in-flight model calls with one configurable `asyncio.Semaphore` per proces
 
 Bound time in the queue separately from execution. Start the execution clock when work begins. Keep jobs with different queue or execution limits separate. Report `timed_out` with phase `queue` or `execution`. Use a monotonic clock, release any slot on every exit and ignore late replies. The endpoint may still finish its own work.
 
-Track active requests by ID. On cancellation stop scheduling further work and cancel outstanding HTTP tasks. A database worker finishes a transaction already committing. Check for cancellation before the next batch item. Return `cancelled` for a stopped request, preserve committed records and ignore a late cancellation.
+Cancel pending work and HTTP calls by request ID. For imports, check before each item. Finish an active commit and capture its status. Stop before the next item. Return `1008` with [processed statuses](../api/README.md#import-failures) in order, including failures and conflicts. If all items finished, return the normal result. Ignore late cancellation.
 
 **Validation.** Keep trusted instructions separate from conversation evidence. Validate requested keys, categories, audience alternatives and evidence references. Accept scores and confidence in the range zero to one or an explicit unavailable value. Nunchi supplies event identities and scope. Never execute returned text.
 
@@ -330,7 +330,7 @@ Measure process startup separately from a warm request. Record end-to-end latenc
 | Import history while another process reads | Committed events per second, lock waits and the 95th percentile of fetch latency. Verify replay adds no duplicates. |
 | Fetch 20 events from a growing room | Median and 95th percentile latency, with the same history, indexes and cache state. Include a million-event case. |
 | Read Alice’s question | With fixed local replies, separate evidence selection, queue time and result assembly. Repeat through the same proxy and report network and model time separately. |
-| Interrupt imports and cancel readings | Check stored records after replay. Check that tasks and connections return to their idle counts and late replies leave results unchanged. |
+| Interrupt imports and cancel readings | Resume after the reported items. Replay if the reply was lost. Verify committed records, idle resources and no effect from late replies. |
 
 **Concurrency.** Start with one reading, then repeat with several simultaneous readings. For the same jobs, compare limits of 1, 4, 16 and 32 model calls per process. Hold the hardware, data, endpoint, model and workload fixed. Record provider limits, throttling, timeouts and the effect on independent record queries and cancellation.
 

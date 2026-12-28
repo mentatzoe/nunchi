@@ -155,7 +155,7 @@ Success returns `result`. If the event has never been recorded, the reply carrie
 
 Calls on separate lines can overlap. A JSON-RPC batch guarantees neither order nor atomicity. Wait for success before sending a dependent call. For example, wait for `configure` before writing to a new store and for `record_events` before reading those events. Each accepted call keeps its original configuration until it finishes.
 
-**Cancellation.** All 21 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` signals cancellation of a pending request and receives no response. Send one final reply for the original ID. Ignore cancellation after completion. Stop unscheduled work and retain committed changes.
+**Cancellation.** All 21 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` signals cancellation of a pending request and receives no response. Send one final reply for the original ID. Ignore cancellation after completion. Retain committed changes. A stopped import reports [processed items](../api/README.md#import-failures) in the original error.
 
 ### Shared conventions
 
@@ -208,7 +208,7 @@ Delete by ID even without a profile. Remove the profile, memberships and all par
 
 #### record_events
 
-Supply a room and one or more [event records](#record-keys-and-fields), new or historical. Each item needs an event ID. Include the type, time and other [evidence](#event-evidence) when known. Return one [recording status](#edits-deletions-and-replay) per event in submission order. Process each event independently. A conflict or failure leaves other successful writes intact.
+Supply a room and one or more [event records](#record-keys-and-fields), new or historical. Each item needs an event ID. Include the type, time and other [evidence](#event-evidence) when known. Return one [recording status](#edits-deletions-and-replay) per processed event in submission order. Process each event independently. A conflict or failure leaves other successful writes intact.
 
 #### record_edit
 
@@ -248,7 +248,7 @@ Identify one event or supply a room and time. Optionally choose the direction an
 
 #### set_excerpt_window
 
-Set or clear a room or global default. Accept a count, duration, `all` or `since_last_spoke`. Return the effective window and its source. Reserve `through` for individual reads.
+Set or clear a room or global default. A room ID is sufficient before registration. Accept a count, duration, `all` or `since_last_spoke`. Return the effective window and its source. Reserve `through` for individual reads.
 
 ### Social reading and judge settings
 
@@ -266,11 +266,11 @@ Supply one or more targets from one room and optionally a window, dimensions and
 
 #### set_judge_settings
 
-Set or clear [judge settings](#judge-settings) globally, for a room, for a participant or for a participant in a specific room. Return the values stored at that scope.
+Set or clear [judge settings](#judge-settings) globally or by room ID, participant ID or both. Neither ID requires registration. Return the values stored at that scope.
 
 #### fetch_settings
 
-Optionally supply a room and participant, together or separately. Return the [effective judge settings](#judge-settings) and excerpt window, including the source of each value.
+Supply either ID, both or neither. Names require registered records. Return [effective judge settings](#judge-settings), the excerpt window and each source.
 
 ### Four requests about Alice’s question
 
@@ -452,7 +452,7 @@ Result
 
 To assess just the tone of Alice’s question, call `classify([question], window=3)`. The judge sees the three messages and returns one tone assessment for the question.
 
-`classify` assesses all supplied targets together, including notices. It skips recognition. Each classification, standalone or within a reading, identifies the dimension, category, score, confidence, events assessed, records used and participant if supplied.
+`classify` assesses all supplied targets together, including notices. It skips recognition. Each entry identifies the dimension, scope, events and status. A completed assessment includes category, score, confidence and records used. The result identifies the participant if supplied.
 
 ### Target and dimension selection
 
@@ -462,9 +462,9 @@ A **dimension** defines one question and its allowed answers. Tone is included b
 
 **Multiple dimensions.** “Are we getting the director’s cut again?” might sound playful and irritated at once. Separate indicators for playfulness and irritation can both apply. A caller could add “Is the speaker asking for a shorter explanation?” with answers `yes`, `no` and `unclear`.
 
-Return one category per dimension and scope, with its own score and confidence when available. For example, a judge can be confident that the evidence for irritation is weak. The scene evaluations determine which indicators to include as standard.
+Return one category per completed assessment, with its own score and confidence when available. For example, a judge can be confident that the evidence for irritation is weak. The scene evaluations determine which indicators to include as standard.
 
-Reject empty target sets, mixed rooms or unknown dimensions with `invalid_input`. Identify missing targets with `not_found`. A missing author profile or linked event leaves the request valid.
+Reject empty or mixed-room targets with `invalid_input` and missing targets with `not_found`. Missing profiles or linked events are allowed. An [unknown dimension](../api/README.md#selecting-classification-dimensions) fails only its requested assessment. Return the field path and available names. Keep other results. Omitted and unrequested parts retain their status.
 
 ### Excerpt selection
 
@@ -504,7 +504,7 @@ Interpretation requires the targets, intervening events and relevant metadata. A
 
 Nunchi preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
 
-**Import failures.** Reject a malformed envelope before opening the store. If the store cannot open or pass its initial compatibility check, return `1004 storage_unavailable` for the call. Once processing begins, report [one status per item](../api/README.md#import-failures) in submission order. A missing destination room fails that item with `not_found`. Preserve committed writes and continue after a failed item.
+**Import failures.** Reject a malformed envelope before opening the store. If the store cannot open or pass its initial compatibility check, return `1004 storage_unavailable` for the call. Once processing begins, report [one status per processed item](../api/README.md#import-failures) in submission order. A missing destination room fails that item with `not_found`. Continue after failures. On cancellation, return final statuses in `error.data.processed`. Resume at its length.
 
 Compare all submitted fields on replay. Reuse the original registration time when Nunchi assigned it. Adding a previously absent type changes the event. Later edits and incoming links leave the original unchanged.
 
@@ -523,7 +523,7 @@ If a change arrives first, retain its link and report the missing original. If t
 
 ### Judge settings
 
-`set_judge_settings` sets or clears fields at one scope and returns the stored values. `fetch_settings` reports the effective settings, excerpt window and sources. For example, set a three-second recognition limit for Codex before recording a profile. Inspecting settings for Codex, passing Codex as `settings_for` and requesting a reading for Codex all use that limit unless a more specific override applies. The setting creates no profile.
+`set_judge_settings` sets or clears fields at one scope and returns the stored values. `fetch_settings` reports the effective settings, excerpt window and sources. For example, set a three-second recognition limit for Codex before recording a profile. Inspecting settings for Codex, passing Codex as `settings_for` and requesting a reading for Codex all use that limit unless a more specific override applies. IDs can also select a room window or participant-in-room overrides before registration. These settings create no room, profile or membership and survive registration.
 
 Resolve each judge field independently, taking the first value present in the order shown.
 

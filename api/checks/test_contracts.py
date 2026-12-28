@@ -287,6 +287,8 @@ class Protocol(ContractCase):
                         data.update(reason="domain_rule", path="/params")
                     if code == 1002 and method in lookup_paths:
                         data["path"] = lookup_paths[method]
+                    if code == 1008 and method == "record_events":
+                        data["processed"] = []
                     if code == 1007:
                         data["phase"] = "queue"
                     err = {"code": code, "message": "Test failure", "data": data}

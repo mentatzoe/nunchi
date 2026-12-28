@@ -41,7 +41,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "An empty object means global. Use room_id, participant_id or both. The participant ID is a settings key even without a profile or membership. Saving settings creates neither."
+      "description": "An empty object means global. Room and participant IDs are settings keys, alone or together. Saving overrides requires and creates no room, profile or membership. Subsequent registration preserves those overrides."
     },
     "Dimension": {
       "type": "object",

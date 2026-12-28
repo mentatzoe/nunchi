@@ -1,0 +1,33 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 144,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "Trivia",
+        "participant_id": "Codex"
+      },
+      "set": {
+        "recognition": {
+          "execution_timeout_ms": 3000
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 144,
+    "result": {
+      "scope": {
+        "room_id": "Trivia",
+        "participant_id": "Codex"
+      },
+      "settings": {
+        "recognition": {
+          "execution_timeout_ms": 3000
+        }
+      }
+    }
+  }
+}

@@ -596,7 +596,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "For record_events return one status per item in submission order. Report an individual failure at events[i] with its zero-based index. A missing destination room yields not_found. A storage failure after processing starts yields storage_unavailable for the affected item."
+      "description": "For record_events return one status per processed item in submission order. Cancellation reports the completed prefix in error.data.processed. Report an individual failure at events[i] with its zero-based index. A missing destination room yields not_found. A storage failure after processing starts yields storage_unavailable for the affected item."
     },
     "LookupError": {
       "type": "object",

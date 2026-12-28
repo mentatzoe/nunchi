@@ -1,0 +1,25 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 149,
+    "method": "fetch_settings",
+    "params": {
+      "room": {
+        "name": "Trivia"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 149,
+    "error": {
+      "code": 1002,
+      "message": "No registered room matches this name. Use its ID to inspect settings before registration.",
+      "data": {
+        "code": "not_found",
+        "part": "fetch_settings",
+        "path": "/params/room"
+      }
+    }
+  }
+}
