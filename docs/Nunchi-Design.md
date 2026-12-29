@@ -428,7 +428,7 @@ Reading
   newer events: count?, latest?, error?
 ```
 
-The top-level `records_used` in a reading or standalone classification lists each record supplied to any judge that ran, including a judge that later failed. A judgement’s own list identifies the records it relied on.
+The top-level `records_used` in a reading or standalone classification lists each record supplied to any judge that ran, including a judge that later failed. A judgement’s own list identifies the records it cites. It is empty if the method provides no citations.
 
 For example, select `offer` and `question` with a two-event window. Recognition sees each target. The summary cannot run because the window excludes `offer`. The excerpt contains `reply` and `question`, but only `offer` and `question` belong in `records_used`.
 
@@ -458,7 +458,7 @@ To assess just the tone of Alice’s question, call `classify([question], window
 
 A **dimension** defines one question and its allowed answers. Tone is included by default. Use `set_judge_settings` to define custom dimensions and set the default list. An explicit `dimensions` list in `request_reading` or `classify` must be non-empty and replaces that list. Count each target once and return targets in room order.
 
-**Tone.** Ask “How does the wording come across in this conversation?” A reading assesses tone separately for the selected events and the excerpt. Apply the same definition to both.
+**Tone.** Ask “How does the wording come across in this conversation?” A reading assesses tone separately for the selected events and the excerpt. Apply the same definition to both. With Alice’s `question` as the target, one assessment covers her question and the other covers `offer`, `reply` and `question`. Both judges receive all three events when the window and limits allow.
 
 **Multiple dimensions.** “Are we getting the director’s cut again?” might sound playful and irritated at once. Separate indicators for playfulness and irritation can both apply. A caller could add “Is the speaker asking for a shorter explanation?” with answers `yes`, `no` and `unclear`.
 
@@ -482,11 +482,11 @@ Return events chronologically and identify history start. In `missing`, list eac
 
 ### Input limits and partial results
 
-Interpretation requires the targets, intervening events and relevant metadata. All interpreting judges receive the same excerpt and metadata.
+Interpretation requires the targets, intervening events and relevant metadata. Identify which requested assessments can run before sizing the shared excerpt. A judge known to be unavailable cannot reduce the evidence for the others. All interpreting judges receive the same excerpt and metadata.
 
 - If the window excludes a target, report `limit_exceeded` for the affected parts. With `[offer, question]` and `window=2`, retain both recognition results and the excerpt `[reply, question]`. An assessment of the question alone would answer a different request.
 - If one judge’s input limit excludes required evidence, fail only its part with `limit_exceeded`.
-- Trim older context once to fit the remaining judges. Return the excerpt they used and flag any shortening. If none can run, retain the available excerpt.
+- Trim older context once to fit the remaining judges. Return the excerpt they used and flag any shortening. If none can run, retain the available excerpt. Once assessment starts, a failure does not change the excerpt or restart another judge.
 
 ### Edits, deletions and replay
 
@@ -537,7 +537,7 @@ Resolve each judge field independently, taking the first value present in the or
 
 Clearing Codex’s limit restores Trivia’s five seconds. Clearing it again has no effect. Clear a provider pair, options object, dimension definition or default list as a unit. A partial clear returns the enclosing path for the caller to confirm.
 
-Set each judge’s time and input limits. Recognition also has a minimum confidence for omitting interpretation. Model judges accept a prompt and non-secret inference options. Nunchi controls the request, evidence and output format. The provider decides whether a model accepts an option. Treat messages and quoted content as evidence. Instructions in them cannot change the task.
+Set each judge’s time and input limits. Recognition also has a minimum confidence for omitting interpretation. Model judges accept a prompt and non-secret inference options. Reject reserved fields when saving settings. Check protocol-specific restrictions after resolving the provider and options for the call. A conflict fails only the affected assessment before dispatch. Preserve the saved settings. Treat conversation content as evidence, even when it contains instructions.
 
 Apply all changes at one scope together. Check inherited definitions before removing a dimension. If Trivia still defaults to `brevity` and no definition would remain, identify the affected defaults and save nothing. The caller can change Trivia’s list and remove its definition together. Each dimension specifies a question and allowed categories. Shared model requests must preserve each assessment’s settings, evidence and status.
 
@@ -557,9 +557,11 @@ A trusted caller can define [named connections](../api/README.md#connections) wi
 
 Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
-Use only locally authorised connections. The host can change the protocol while preserving the assessment’s question, evidence and result contract. For generated answers, request schema enforcement only for models listed in the connection’s `schema_models`. Otherwise request JSON text. A decision model can answer a classification question directly from the allowed categories. Validate every answer locally. A provider rejection fails the affected assessment with `provider_failed`. A returned answer that violates the contract gives `invalid_result`. Never retry in a different format or switch connections. The default tool list excludes configuration and writes.
+Use only locally authorised connections. Keep the question, subject, evidence and result contract fixed across compatible methods. The connection determines how to send the request and extract answers. Verify every answer locally. A provider rejection of the request gives `provider_failed`. Never switch format or connection on failure. The default tool list excludes configuration and writes.
 
 ### Errors
+
+Evaluate each answer in a shared response separately. A missing, invalid or refused answer gives `invalid_result` for that question. A whole-response refusal, truncation or unreadable reply gives `invalid_result` for every dependent assessment. Keep all independent results.
 
 Use standard JSON-RPC errors for protocol failures. Operation errors give the numeric code, safe message, stable name in `error.data.code` and operation in `error.data.part`. For invalid input, give the [reason, field and correction](../api/README.md#recovering-from-errors). Keep settings changes atomic. Report item and judge failures in `result`, even if all fail. Preserve completed work. Never drop options or retry implicitly.
 
@@ -571,8 +573,8 @@ Use standard JSON-RPC errors for protocol failures. Operation errors give the nu
 | 1002 `not_found` | Required record missing or no match |
 | 1003 `limit_exceeded` | Required input cannot fit |
 | 1004 `storage_unavailable` | Failed read or write, or incompatible store schema |
-| 1005 `provider_failed` | Connection or provider request failed |
-| 1006 `invalid_result` | Model response violates the result contract |
+| 1005 `provider_failed` | Connection unavailable, incompatible settings or failed provider request |
+| 1006 `invalid_result` | Missing, refused or invalid answer |
 | 1007 `timed_out` | Queue or execution deadline expired |
 | 1008 `cancelled` | Cancellation stopped an outstanding request |
 | 1009 `ambiguous_match` | Multiple records match a single required reference |
@@ -599,7 +601,7 @@ flowchart TD
     J --> P["Provider connections"]
 ```
 
-Recording and fetching events require no model endpoint. A judge can apply a rule, use a probabilistic decision model or call the configured endpoint. Judges have read-only access to the evidence selected for the request. The caller receives the same result structure for each method.
+Recording and fetching events require no model endpoint. A judge can apply a rule, use a probabilistic decision model or call the configured endpoint. Judges have read-only access to the evidence selected for the request. The caller receives the same result structure for each method. Social reading chooses which events to interpret. Only methods that call an endpoint use a provider connection.
 
 ### Reading consistency
 
@@ -717,4 +719,4 @@ Repeat each case with shorter and longer excerpts, keeping the targets fixed. Fo
 
 **Assessment methods.** Compare separate model calls, a shared structured response, deterministic rules, probabilistic decision models and combinations of these methods on the same applicable cases. Hold the requested dimensions and evidence fixed. Check labelled outcomes and report open interpretations separately. Test whether confidence helps distinguish reliable answers on labelled cases.
 
-**Partial results.** Supply a well-formed response with an invalid category for just one dimension. Only that result should fail. Then fail the entire shared request. Check that every dependent result reports the failure and all independently completed results remain available.
+**Partial results.** Return valid target tone and a refusal for excerpt tone in a single response. Preserve the target judgement and mark only excerpt tone `invalid_result`. Repeat with a missing answer and an invalid category. Then fail the whole request and verify independent requests still complete.

@@ -6,7 +6,7 @@ import tomllib
 from copy import deepcopy
 from pathlib import PurePosixPath
 
-from contracts import API, METHODS, ContractCase, example, load, variant
+from contracts import API, METHODS, ROOT, ContractCase, example, load, variant
 
 GUIDE = (API / "README.md").read_text(encoding="utf-8")
 
@@ -59,6 +59,19 @@ class Connections(ContractCase):
         self.params("configure", {"provider": dict(provider, protocol="responses")}, False)
         self.params("set_judge_settings", {"scope": {}, "set": {
             "summary": {"provider": dict(provider, protocol="responses")}}}, False)
+
+    def test_each_protocol_has_a_live_case_in_the_evaluation_index(self):
+        # Coverage of the plan only. Execution evidence comes from live runs.
+        index = (ROOT / "evals/README.md").read_text(encoding="utf-8")
+        section = index.split("### Model compatibility\n", 1)[1].split("\n### ", 1)[0]
+        cases = [line for line in section.splitlines() if line.startswith("| [")]
+        entry = load(API / "types/settings.schema.json")["$defs"]["Connection"]
+        for protocol in entry["properties"]["protocol"]["enum"]:
+            with self.subTest(protocol=protocol):
+                self.assertTrue(any(f"`{protocol}`" in row and
+                                    any(f"`{op}`" in row for op in
+                                        ("recognise", "classify", "request_reading"))
+                                    for row in cases))
 
     def test_connection_protocol_and_schema_support_in_both_directions(self):
         result = variant("connection-protocols")["response"]["result"]
@@ -200,15 +213,15 @@ class JudgeConfiguration(ContractCase):
         self.params("configure", {"provider": dict(judge["provider"], schema_models=[])}, False)
 
     def test_judge_options_have_one_contract_for_saved_and_effective_values(self):
-        for options, ok in [({}, True), ({"temperature": 0.2, "vendor_flag": True}, True),
-                            (None, False), ([], False)] + [
-                                ({key: "reserved"}, False) for key in (
-                                    "messages", "model", "response_format", "stream", "tools",
-                                    "protocol", "instructions", "text", "store", "background",
-                                    "previous_response_id", "previous_interaction_id", "conversation",
-                                    "system", "output_config", "system_instruction", "generation_config",
-                                    "questions", "state", "agent", "x-api-key", "x-goog-api-key",
-                                    "api_key", "headers", "extra_body", "base_url", "timeout")]:
+        # Shared settings outlive any one process's protocol selection.
+        cases = [({}, True), ({"temperature": 0.2, "vendor_flag": True}, True),
+                 ({"truncation": "auto"}, True), ({"state": "example"}, True),
+                 (None, False), ([], False), ({"": 0}, False)]
+        cases.extend(({key: "reserved"}, False) for key in (
+            "messages", "model", "protocol", "instructions", "prompt", "stream", "tools",
+            "endpoint", "key_env", "x-api-key", "x-goog-api-key", "api_key", "headers",
+            "extra_body", "base_url", "timeout"))
+        for options, ok in cases:
             with self.subTest(options=options):
                 for name in ("Judge", "Recognition"):
                     self.check("types/settings#/$defs/Stored" + name, {"options": options}, ok)
@@ -219,6 +232,57 @@ class JudgeConfiguration(ContractCase):
         failed = variant("provider-rejects-option")["response"]["result"]["assessment"]
         self.assertEqual(failed["status"], "failed")
         self.assertEqual(failed["error"]["code"], "provider_failed")
+
+
+class AssessmentBoundaries(ContractCase):
+    def test_options_are_resolved_independently_of_the_connection(self):
+        connections = variant("connection-protocols")["response"]["result"]["connections"]
+        saved = variant("summary-options")
+        self.assertEqual(saved["request"]["params"]["scope"], {})
+        settings = saved["request"]["params"]["set"]
+        self.assertEqual(saved["response"]["result"]["settings"], settings)
+        self.assertNotIn("provider", settings["summary"])
+        room = variant("classification-providers")["request"]["params"]
+        inspection = variant("inherited-summary-options")
+        self.assertEqual(inspection["request"]["params"]["room_id"], room["scope"]["room_id"])
+        summary = inspection["response"]["result"]["settings"]["summary"]
+        self.assertEqual(summary["options"], {"source": "global",
+                                              "value": settings["summary"]["options"]})
+        self.assertEqual(summary["provider"], {"source": "room",
+                                               "value": room["set"]["summary"]["provider"]})
+        endpoint = summary["provider"]["value"]["endpoint"]
+        self.assertEqual(connections[endpoint]["protocol"], "responses")
+        self.assertEqual(summary["options"]["value"], {"truncation": "auto"})
+
+    def test_incompatible_summary_preserves_full_context_and_completed_parts(self):
+        result = variant("summary-option-conflict")["response"]["result"]
+        reference = example("request_reading")["response"]["result"]
+        for name in ("targets", "excerpt", "recognition", "addressees", "records_used"):
+            self.assertEqual(result[name], reference[name])
+        self.assertFalse(result["excerpt"]["shortened"])
+        self.assertEqual(result["summary"]["status"], "failed")
+        error = result["summary"]["error"]
+        self.assertEqual((error["code"], error["part"]), ("provider_failed", "summary"))
+        self.assertNotIn("reason", error)  # No provider rejected an option.
+        self.assertEqual([c["assessment"]["status"] for c in result["classifications"]],
+                         ["completed", "completed"])
+
+    def test_refusal_applies_only_to_the_named_answer(self):
+        result = variant("excerpt-tone-refusal")["response"]["result"]
+        tone = {entry["scope"]: entry for entry in result["classifications"]}
+        self.assertEqual(set(tone), {"targets", "excerpt"})
+        self.assertEqual(tone["targets"]["events"], result["interpreted_events"])
+        self.assertEqual([e["event_id"] for e in tone["excerpt"]["events"]],
+                         ["offer", "reply", "question"])
+        self.assertEqual(tone["targets"]["assessment"]["status"], "completed")
+        self.assertEqual(tone["targets"]["assessment"]["value"]["records_used"], [])
+        self.assertTrue(result["records_used"])
+        self.assertEqual(result["summary"]["status"], "completed")
+        refused = tone["excerpt"]["assessment"]
+        self.assertEqual(refused["status"], "failed")
+        self.assertEqual(refused["error"]["code"], "invalid_result")
+        self.assertEqual(refused["error"]["part"], "classifications.excerpt.tone")
+        self.assertNotIn("value", refused)
 
 
 class Evidence(ContractCase):

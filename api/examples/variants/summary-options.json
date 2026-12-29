@@ -1,0 +1,31 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 162,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {},
+      "set": {
+        "summary": {
+          "options": {
+            "truncation": "auto"
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 162,
+    "result": {
+      "scope": {},
+      "settings": {
+        "summary": {
+          "options": {
+            "truncation": "auto"
+          }
+        }
+      }
+    }
+  }
+}

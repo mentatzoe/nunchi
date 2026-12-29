@@ -20,7 +20,7 @@ After preparing the environment, start work on configuration and records, the ev
 | [Recognition dataset](#recognition-dataset) | Environment | Independent groups cover conversations and notices in both sets. Inputs and answer keys are separate. |
 | [Judge settings and excerpt windows](#settings-and-inheritance) | Store configuration and record lookup | Overrides can precede registration. Stored and effective values agree across processes. |
 | [Standalone recognition](#standalone-conversation-recognition) | Recorded events, participant settings, evaluation infrastructure and recognition dataset | Evidence isolation and result contracts pass. Review actual development results and gaps before starting social interpretation. |
-| [Model protocols](#model-protocols) | First working recognition request | Replay the same judge through all four generative protocols. Verify each new assessment as it becomes available. |
+| [Model protocols](#model-protocols) | First working recognition request | Exercise all four generative protocols. Verify each supported feature live as its assessment becomes available. |
 | [Rooms, participants and history](#room-management-and-historical-retrieval) | Stored records and lookup, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
 | [Social evaluation coverage](#social-evaluation-coverage) | Verified recognition | Reserve independent scenes and document which outputs have expected results, which are open and which comparisons still lack evidence. |
 | [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
@@ -28,7 +28,7 @@ After preparing the environment, start work on configuration and records, the ev
 | [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
 | [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments and coverage for each comparison | Methods, defaults and release criteria are fixed before held-out evaluation. |
 | [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
-| [Release qualification](#release-qualification) | Selected defaults, verified interfaces and model protocols | Verify all 21 operations and seven capabilities in the installed package. Pass recovery, isolation and held-out checks on supported platforms. |
+| [Release qualification](#release-qualification) | Selected defaults, verified interfaces and model protocols | Verify all 21 operations and seven capabilities in the installed package. Pass recovery, isolation, live compatibility and held-out checks. |
 
 ## Verification across stages
 
@@ -40,6 +40,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | --- | --- |
 | [Offline contracts](../api/README.md#validating-the-contracts) | The schemas, examples, evaluation inputs and documentation agree. These checks run without the library or a model. |
 | [Running library](../evals/README.md#verification-checks) | Exercise each handler with the published requests. Validate responses, stored effects and failures. Use a controlled clock and fixed judge outputs where needed. Check the registry’s generated request and response schemas against both contracts. |
+| [Model compatibility](../evals/README.md#model-compatibility) | Exercise each advertised protocol and feature against a real endpoint. Record configurations and outcomes. A replay alone cannot establish compatibility. |
 | [Behaviour](../evals/README.md#recognition-cases) | Run actual assessments with recorded settings. Score only cases with an answer key. Report open surveys separately. Example scores, confidence values and settings are illustrative. |
 
 **Identification applies to all [ten reads](../api/README.md#identification-by-operation).** Compare stable IDs and unique selectors in the same store. Resolve the room, people and events in one snapshot. Check [missing and ambiguous matches](../evals/README.md#record-identification) before any judge runs. Mutations, stored links and saved windows use IDs. Test those restrictions when each operation is introduced.
@@ -95,16 +96,17 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Run | When | What it verifies |
 | --- | --- | --- |
 | Offline checks | Every pull request and push | Run contract checks and tests for delivered operations without provider access. Use local test endpoints and distinct dummy keys. Replay fixed answers and errors for each implemented protocol. Verify routing, validation, timeouts and partial failures. |
+| Live compatibility | When a protocol or feature becomes available | Use the public operation with a real endpoint. Recheck affected cases after changes to the adapter or configuration. |
 | Development evaluation | Once the relevant operation works | Compare actual methods on the same development cases. Run local methods offline. Launch live model calls manually. |
 | Held-out evaluation | Release qualification | Run the installed candidate on reserved cases with frozen settings and criteria. Keep these results out of tuning. |
 
-**Live model access.** Run live evaluations manually from reviewed `main` commits in GitHub Actions. Keep pull request jobs offline and outside the live environment. In the `live-evals` environment, set [connection variables](../api/README.md#connections) `NUNCHI_CONNECTIONS`, `NUNCHI_ENDPOINT` and `NUNCHI_MODEL`. Bind the selected connection’s `key_env` to the secret `NUNCHI_EVAL_API_KEY` for the model step only. Keep credentials out of logs and reports.
+**Live model access.** Run live evaluations manually from reviewed `main` commits in GitHub Actions. Keep pull request jobs offline and outside the live environment. In the `live-evals` environment, set [connection variables](../api/README.md#connections) `NUNCHI_CONNECTIONS`, `NUNCHI_ENDPOINT` and `NUNCHI_MODEL`. Bind the selected connection’s `key_env` to the secret `NUNCHI_EVAL_API_KEY` for the model step only. Keep credentials out of logs and reports. When testing another endpoint, use only the credential authorised for that connection. Missing access blocks its live check. Never reuse the baseline credential for another destination.
 
 For paid runs, require `max_cost_usd` as a workflow input. Check the selected cases, protocols, models, prices and limits before sending data. Include every judge and any separately billed questions. Reserve the maximum cost of each call before dispatch, including concurrent calls. Stop if the cost cannot be bounded or exceeds the remaining allowance.
 
-**Results.** Record the commit, dataset revision, case IDs, group assignments, method and effective settings. For model calls, include the prompt or question revision, endpoint name, protocol and model ID. Save per-case outcomes, timings, call and token counts, and costs where applicable. Report expected and completed counts, failures, omissions and missing outputs separately. Keep fixed responses out of quality measurements.
+**Results.** Record the commit, dataset revision, case IDs, groups, method, effective settings, prompt or question revision and requested connection, protocol and model. In the evaluation client or test gateway, capture the serving provider and model when reported. Mark unavailable details as unknown. Keep these observations out of public reading results. Record timings, calls, usage, costs, omissions, failures and missing outputs per case. Reconcile completed and expected counts. Exclude fixed answers from quality measures.
 
-**Acceptance.** Use recorded responses to test a successful exchange and a failed setup offline. Verify the latter starts no assessment. Simulate a missing credential, an exhausted budget and a missing result. A blocked or incomplete run must identify the affected cases and cannot pass. Repeat the checks against delivered handlers as they become available.
+**Acceptance.** Use recorded responses to test a successful exchange and a failed setup offline. Verify the latter starts no assessment. Simulate a missing credential, an exhausted budget and a missing result. A blocked or incomplete run must identify the affected cases and cannot pass. Verify that a replay cannot satisfy a live check. Compare a requested model alias with a different reported model and with absent provider metadata. Repeat against delivered handlers as they become available.
 
 ### Recognition dataset
 
@@ -128,6 +130,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 - [Inspect settings without a default](../api/examples/variants/settings-without-default.json). Preserve the room’s recognition provider and omit unresolved providers. Repeat with an incomplete start-up pair.
 - Apply the same URL validation to stored judge overrides. Verify an unsafe selector changes nothing and never appears in diagnostics or saved values.
 - Validate the combined patch under the write lock. Check inherited definitions across affected scopes. Compare a [blocked removal](../api/examples/variants/dimension-in-use.json) with the [combined correction](../api/examples/variants/remove-dimension.json). A second process sees only the previous or the corrected settings.
+- [Inspect inherited options](../api/examples/variants/inherited-summary-options.json) with and without the named connection. Confirm the stored values and sources survive changing the protocol. Check reserved fields at save time and protocol compatibility only on use.
 - Set and clear the provider pair, judge options, default list and dimension definition as whole values. Check the suggested path for partial clears. Clear twice and inspect inherited sources. Prevent custom excerpt settings and verify rejected changes leave unrelated values intact.
 - Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. Reject event and time boundaries in both saved scopes with `-32602`. Verify the effective default and source are unchanged.
 
@@ -137,12 +140,13 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 
 **Operation.** `recognise`.
 
-**Tasks.** Resolve one event and optional `settings_for` in a snapshot. Close the transaction before assessment. Start with sequential calls through HTTPX to an authorised Chat Completions endpoint. Run the first development evaluation with the selected Gemma 4 31B recognition baseline on OpenRouter. Keep that selection in the evaluation environment. Bind credentials to that connection. Validate schema-enforced responses and JSON text locally. Enforce input limits, queue and execution deadlines, and cancellation from the first model call.
+**Tasks.** Resolve one event and optional `settings_for` in a snapshot. Close the transaction before assessment. Define the [private assessment contract](Nunchi-Technical-Design.md#assessment-responsibilities) for recognition. Use it for a local test rule and the first generative method. Start with sequential calls through HTTPX to an authorised Chat Completions endpoint. Run the first development evaluation with the selected Gemma 4 31B recognition baseline on OpenRouter. Keep that selection in the evaluation environment. Bind credentials to that connection. Validate schema-enforced responses and JSON text locally. Enforce input limits, queue and execution deadlines, and cancellation from the first model call.
 
 **Acceptance tests.** Run the [recognition contract checks](../evals/README.md#recognition-contract-checks) with fixed outputs.
 
 - Compare ID, name and text lookups. Vary the history, profiles and linked records while keeping the selected event and settings fixed. The judge sees identical supplied event evidence, including unresolved links. Exclude resolved records, lookup criteria and locally generated times.
 - Start with an incomplete default. Run model recognition with and without a valid room override. Only the dependent job returns `provider_failed`. Verify no request reaches the lower-priority provider.
+- Run the local test rule with no configured provider. Compare the event and result shape with the model path. Ensure the rule needs no HTTP resources and cannot replace an explicit model choice or rescue a failed model call.
 - Check model requests against the [connection and option rules](../api/README.md#connections). Compare listed and unlisted models, then change connections. Distinguish a reserved option, a provider rejection and an invalid answer. Verify zero retries.
 - Confirm `settings_for` selects the effective override even without a profile. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
 - Distinguish a completed `indeterminate` result from a failed assessment. A disconnected provider or invalid category returns `provider_failed` or `invalid_result` respectively inside `result.assessment`. Failed lookup returns an operation error and starts no judge.
@@ -155,11 +159,13 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 
 **Goal.** A caller can change how a model is reached while preserving the question, evidence and public result contract. Start with the recognition request above. Work on the remaining protocols can proceed alongside the first behavioural evaluation and the development of readings.
 
-**Tasks.** Implement the [generative protocols](Nunchi-Technical-Design.md#generative-protocols) for Chat Completions, OpenAI Responses, Anthropic Messages and Google Gemini Interactions. Give each its own request encoding, authentication and response parsing. Share evidence selection, validation, deadlines, cancellation and error handling. Add [typed decisions](#decision-models-for-classification) when classification is available.
+**Tasks.** Implement [adapters](Nunchi-Technical-Design.md#generative-protocols) for Chat Completions, OpenAI Responses, Anthropic Messages and Google Gemini Interactions. Keep native option checks, request encoding, authentication format and response parsing with each adapter. Share model access, deadlines and cancellation. Keep evidence selection and assessment semantics independent of protocols. Add [typed decisions](#decision-models-for-classification) during classification.
 
 **Acceptance tests.** Use the same event and fixed answer for all four. Capture the path, headers and body at the local test endpoint with dummy credentials. Verify the selected connection, native options, stateless request and exact evidence. Exercise schema enforcement and JSON text separately. Replace the connection with a different protocol on the same gateway. Omit the key and schema list. Verify that neither carries over.
 
-Repeat with readings and classifications as they become available. Return reasoning before the answer, then a refusal, truncated output and a malformed answer in separate cases. Check that only valid answer content reaches the result. Reject redirects and verify zero retries or switches. Record live compatibility separately for each endpoint and model actually exercised.
+Repeat with readings and classifications as they become available. Return reasoning before the answer, then a refusal, truncated output and a malformed answer in separate cases. Check that only valid answer content reaches the result. Reject redirects and verify zero retries or switches. Compare a refusal for one key with a refusal of the entire response.
+
+**Live acceptance.** Run the [compatibility cases](../evals/README.md#model-compatibility) for each supported protocol through the installed package. Start with recognition, then add interpretation and classification as delivered. Use real requests for each advertised output mode and shared execution where supported. Check the returned assessments and their scopes, including individual failures. A successful HTTP exchange alone is insufficient. Missing access or an untested feature leaves the corresponding check open.
 
 ### Room management and historical retrieval
 
@@ -205,6 +211,7 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 - Omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, absent support, missing confidence, indeterminacy and failure. Preserve the event in the excerpt.
 - Replay [`greeting`, `agent-message` and `reply-self`](../evals/README.md#messages-and-notices) with conversational recognition fixed. Request a reading for someone outside the exchange as well as the author. Have the test endpoint return each audience in turn (the viewpoint participant, another participant, the room, unknown). Verify the target remains in `interpreted_events` and requested tone and summary still run. Repeat without requesting addressees.
 - Compare omitted `parts`, [`parts: []`](../api/examples/variants/recognition-only.json) and `parts: ["summary"]`. Unselected parts are `unrequested`. Force excerpt tone alone to time out and preserve target tone, addressees and the summary. Then fail every judge. Return the available records and an independent status per result, even if all fail.
+- Inspect both tone questions. The subject of one is `question` and the other covers the full excerpt. Require identical contextual evidence. Configure a [summary that cannot run](../api/examples/variants/summary-option-conflict.json) with a small input limit. Compare the excerpt with a reading that omits the summary. Both must retain `offer` when the other jobs can fit it.
 - For both readings and direct classification, compare `records_used` with the distinct references actually delivered to judges, including jobs that later failed. Exclude jobs rejected before dispatch. Each judgement may cite only records from its own input.
 - At zero newer events return the final target as `latest`. Verify recording and reading cause no agent turn or message delivery.
 
@@ -224,11 +231,13 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Tasks.** Support probabilistic decision models for tone, social indicators and other built-in or caller-defined dimensions. Use the same [question and allowed categories](Nunchi-Design.md#classification-without-a-reading) in `classify` and `request_reading`. Ask one question per dimension and scope. In a reading, assess target tone and excerpt tone separately. Keep recognition, addressees and summary independently configurable.
 
-**Selection.** Use the existing [per-judge provider pair](../api/examples/variants/classification-providers.json). A connection with `protocol: "openrouter_decisions"` selects [typed questions](Nunchi-Technical-Design.md#typed-decisions) for the chosen dimensions and scopes. [Jev on OpenRouter](https://openrouter.ai/docs/guides/community/jev) is one example. Test the same gateway with separate names for generation and decisions. Verify that selecting Decisions for recognition, addressees or summary fails only that job before dispatch.
+**Selection.** Use the existing [per-judge provider pair](../api/examples/variants/classification-providers.json). Support [typed choices](Nunchi-Technical-Design.md#typed-decisions) via `openrouter_decisions`. Keep question construction, allowed categories and evidence independent of the transport. Test distinct names on the same gateway. An unsupported task such as a summary on Decisions fails before dispatch and cannot constrain the other jobs.
 
 **Results.** Map each answer to the [classification contract](../api/types/assessments.schema.json). Validate the category and numeric ranges. Document how each method measures support and certainty. [Jev Choice confidence](https://docs.typesafe.ai/confidence) rescales the winning probability for a fixed set of options. Counting both as independent signals would overstate the evidence. Use `null` for an unavailable measure. Distinguish each judgement’s supporting records from the full set of records sent to judges.
 
-**Acceptance tests.** Use fixed decisions offline. Return `yes` for both teasing and brevity, then change one answer to `unclear`. Verify each category, scope and `records_used` list. Test missing confidence separately from zero. In a reading with a generative summary, omit one decision, return an invalid category and time out the decision request in separate tests. Fail only the affected assessments. Never retry with a different method.
+**Acceptance tests.** Use fixed decisions offline. Return `yes` for both teasing and brevity, then change one answer to `unclear`. Verify each category, scope and `records_used` list. Test missing confidence separately from zero. In a reading with a generative summary, omit one decision, return an invalid category and time out the decision request in separate tests. Also [refuse only excerpt tone](../api/examples/variants/excerpt-tone-refusal.json). Keep valid target tone. Fail only the affected assessments. Never retry with a different method.
+
+**Live acceptance.** Verify Decisions on both `classify` and `request_reading` using the [classification cases](../evals/README.md#model-compatibility). Keep the same subjects and categories as the generative comparison. Score only approved expectations.
 
 ### Multi-target social interpretation
 
@@ -278,7 +287,7 @@ For [checks with expected results](../evals/scenes/expectations.jsonl), report c
 
 Compare separate model calls, a shared structured response for compatible jobs, deterministic rules, probabilistic decision models and hybrids on the same applicable cases. Hold the question, evidence and requested dimensions fixed. Hold recognition outcomes constant when comparing interpretation, then repeat complete readings. Respect explicit caller choices of prompt and model.
 
-Compare [decision models](#decision-models-for-classification) with generative judges on the same targets and excerpt. Change one factor at a time. First compare methods for the same dimension, then compare one overall tone category with several independent indicators using the same method. Keep the scene 24 survey out of accuracy estimates.
+Compare [decision models](#decision-models-for-classification) with generative judges on the same targets and excerpt. Change one factor at a time. Hold routing fixed where possible. Report differences or unknowns in the serving provider and model before attributing a change to the method. First compare methods for the same dimension, then compare one overall tone category with several independent indicators using the same method. Keep the scene 24 survey out of accuracy estimates.
 
 Measure coverage, abstentions, errors, confidence at comparable scores, calls avoided and results lost to failure. For both generative formats and for typed decisions, corrupt one category, omit one key and fail the entire shared request separately. Only dependent results may fail.
 
@@ -313,6 +322,12 @@ Identify the events needed for each specified output before varying the window. 
 
 Use the installed package with the frozen defaults. Repeat the [release checks](../evals/README.md#release) and the contract tests for all seven capabilities.
 
+### Live compatibility
+
+Match every supported protocol and advertised feature to a passing [live case](../evals/README.md#model-compatibility) for the release candidate. Record the endpoint name, model, operation, mode, outcome and limitations. Cover each distinct behaviour with representative configurations. Do not extrapolate a pass to every model on a gateway. Record blocked, failed and untested cases separately. A missing required result keeps qualification open.
+
+Use development inputs for compatibility checks. Evaluate the chosen defaults on held-out data separately. An additional adapter requires its own compatibility evidence. Repeat affected behavioural comparisons when the method, evidence, selected model or defaults change.
+
 ### Recovery and isolation
 
 **Storage.** Race duplicate writes and a first insert against room deletion. Interrupt an import after commit but before acknowledgement and replay it. Verify every acknowledged write survives and no duplicate appears. Check records and settings survive a supported upgrade. Force a migration failure and verify rollback. After a successful upgrade, incompatible older processes must reject both reads and writes.
@@ -331,7 +346,7 @@ Use the installed package with the frozen defaults. Repeat the [release checks](
 
 **Social readings.** Repeat the window and reply-evidence comparisons on reserved cases. Check evidence coverage and keyed social outputs. Report open interpretations without grading them. If the reserved data lacks a required comparison, report the gap and obtain independent cases before claiming coverage.
 
-**Release decision.** Confirm the contract, recovery, isolation and behavioural criteria. Document supported environments, measured performance, defaults, upgrades, interface or behaviour changes and limitations. Keep any failed criterion open until it passes on independent verification.
+**Release decision.** Confirm the contract, recovery, isolation, live compatibility and behavioural criteria. Document supported environments, measured performance, defaults, upgrades, interface or behaviour changes and limitations. Keep any failed criterion open until it passes on independent verification.
 
 [capability model]: Nunchi-Capability-Model.md
 [design]: Nunchi-Design.md

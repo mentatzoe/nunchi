@@ -69,7 +69,7 @@ Use one `asyncio` event loop per process. A reader decodes lines. At admission t
 
 Register each operation with its name, request and result types, effects and handler. Check strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models against the [request and response schemas](../api/README.md) for all 21 operations. Derive tool descriptions and command help from the same contracts. Version the wire contract independently of the store.
 
-Room manages records. Settings resolves overrides. Social reading coordinates the judges and assembles results. Only storage workers access SQLite. Only judges call the model endpoint.
+Room manages records. Settings resolves overrides. Social reading coordinates assessments and assembles results. Only storage workers access SQLite. Only the model access code sends requests to model endpoints.
 
 | Entry point | How the caller uses it |
 | --- | --- |
@@ -178,6 +178,31 @@ Resolve `through` only on individual reads. Reject it in `set_excerpt_window` du
 
 For `fetch`, resolve a supplied room before the profile. A name, even with an account, scopes the search to current members and recorded authors with profiles. An ID or account alone selects across profiles. Read the record and `related` together. Rooms return their parent, direct children and members. Participants return their current rooms. Events return the room, supplied author and distinct outgoing link targets, including unresolved IDs. Query incoming links with `fetch_related_events`. Find history start independently of the excerpt. Return an empty list for a successful search with no matches.
 
+## Assessment responsibilities
+
+An assessment method answers a question. A protocol defines how to exchange data with an endpoint. Keep these dependencies private to the Python package.
+
+```mermaid
+flowchart TD
+    R[Social reading] --> A[Assessment contract]
+    L[Local rule] -. implements .-> A
+    M[Model-based method] -. implements .-> A
+    M --> C[Model access]
+    C --> P[Protocol contract]
+    D[Protocol adapter] -. implements .-> P
+```
+
+| Responsibility | Contract |
+| --- | --- |
+| Social reading | Select subjects and common context. Apply omissions and assemble independent results. |
+| Assessment method | Given a question, subject references, evidence and settings, return a typed judgement or failure for that question. |
+| Model access | Resolve the authorised connection, bind credentials and enforce limits, deadlines and cancellation. |
+| Protocol adapter | Check compatibility, encode the request and map each answer or refusal to its question. |
+
+For example, a rule can recognise a join notice locally. A generative method can answer the same question through model access. Both return a recognition result. For tone, a local decision, a generated answer and a remote typed choice all return a classification result.
+
+Use the same private interfaces for individual and combined requests. The adapter reports whether it can represent the task, how much input fits when known and which answers it received. Social reading owns evidence selection and result assembly.
+
 ## Preparing a reading
 
 Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
@@ -192,13 +217,17 @@ Create one job per requested, eligible assessment with a defined question. A job
 
 Standalone classification includes notices. Readings retain notices as context. Apply unrequested and omitted statuses first. Resolve explicit names against the settings snapshot. For each [unknown dimension](../api/README.md#selecting-classification-dimensions), emit a failed target entry with its request index and all effective names. Schedule no job for it. Preserve other results.
 
+**Before sizing the common excerpt**, check which jobs can run. Resolve each method and its effective settings. For a model request, check the connection, required credential, supported task and native options locally. Exclude failed jobs from the input limits and retain their errors. This step sends no requests.
+
+For example, a summary configured on a classification-only connection fails with `provider_failed`. Its small input limit cannot remove Alice’s earlier offer from the tone assessment.
+
 ## Shared evidence and input limits
 
-The reading window selects events from the room. Resolve an explicit reply by its indexed key. Keep any author or text fetched beyond the window separate from the excerpt and include it in the evidence budget. Apply each judge’s input limit separately, counting the metadata and messages in the same deterministic UTF-8 JSON encoding. For model requests, also check the model’s context allowance when known, including instructions and space for the response.
+Resolve an explicit reply by its indexed key. Keep evidence fetched beyond the window separate and include it in the input budget. Count metadata and messages in the same deterministic UTF-8 JSON encoding for each judge. Model access checks any known context limit for the encoded request, allowing space for instructions and a response. Only social reading can shorten the excerpt.
 
 1. Protect the entire interval from the earliest target to the last, including intervening events and required metadata. If the window excludes a target, fail the affected jobs with `limit_exceeded`. For `[offer, question]` and a window of two, return both recognitions and the excerpt `[reply, question]`.
 2. Check the protected interval against each job’s limits. Remove only jobs that cannot fit it and report their failures. A recognition job checks its single event independently.
-3. Extend the interval backwards one whole event at a time, including associated metadata, while it fits every remaining job. Freeze the resulting evidence for all interpretation jobs. Return the exact excerpt sent and flag shortening. Retain the selected excerpt if no job can run.
+3. Extend the interval backwards one whole event at a time, including associated metadata, while it fits every remaining job. Freeze the resulting evidence for all interpretation jobs. Return the exact excerpt sent and flag shortening. Retain the selected excerpt if no job can run. Failures after dispatch leave the evidence fixed.
 
 With both of Alice’s messages selected, a full reading with tone as its only dimension returns five interpretation results. It identifies the audience for each message, assesses target tone and excerpt tone, and summarises the exchange. Codex’s reply informs the reading even though the caller selected only Alice’s messages.
 
@@ -208,7 +237,9 @@ Select the method for each question from the evaluation results. Candidates incl
 
 **Separate requests.** Use distinct calls for incompatible settings. For example, a summary configured for a different model from tone needs its own call.
 
-**Shared request.** Within one reading, jobs can share a request when they use the same authorised connection, protocol, model, options and evidence, and their instructions and time limits can all be honoured. Give each result its own key and schema. If the model cannot accommodate the combined prompt and response, split the request and retain the original evidence.
+**Shared request.** Combine jobs only when they share a connection, model, options, evidence and time limits and the adapter can preserve each question and result. If the combined request cannot fit, separate the jobs before dispatch. Keep the frozen evidence. Never truncate it to enable batching.
+
+**Subject and context.** Encode the subject in each question, even in a shared request. For target tone in Trivia, ask about `question` alone. For excerpt tone, ask about `offer`, `reply` and `question` together. Both use the same three events as context. Keep the mapping from answer key to subject locally. A key alone cannot tell a judge which events to assess.
 
 **Local decisions.** Rules and models running in the process use the same evidence and result contracts without consuming HTTP slots. A decision over HTTP uses a slot like any other model request. Preserve any explicit caller choice of model or prompt when selecting an execution method. Never substitute a different method after an endpoint failure.
 
@@ -242,15 +273,19 @@ Use room and participant IDs directly for settings. Resolve names against stored
 
 ## Running the judges
 
-Nunchi fixes each job’s question, evidence and result contract before encoding the model request. Resolve its provider pair and options separately. Each is one value at its winning scope. Select the connection by name or exact, unique base URL. Its protocol determines how to encode the request and extract the answer. Never guess from the model ID or the host.
+Use the same assessment contract for local and remote methods. For model calls, resolve the provider pair and options separately at their winning scopes. Select the connection by name or exact, unique base URL. The connection selects an adapter. Check that it can represent the requested assessment. Never infer a protocol from a model ID or host.
 
-**Before dispatch.** Skip unused settings. An unsupported excerpt job fails locally with `invalid_input` and `unsupported_scope`. An ambiguous or unauthorised endpoint, missing required key or protocol incompatible with the job gives `provider_failed`. Send nothing for that job and preserve independent results.
+**Compatibility.** Skip unused settings. An unsupported excerpt job gives `invalid_input` with `unsupported_scope`. An ambiguous or unauthorised endpoint, missing required key or unsupported task on the selected connection gives `provider_failed`. Fail that job before sizing the common excerpt. Local methods require no connection.
 
 **HTTP.** Pool HTTPX connections per trusted binding. Append the protocol path once, preserving the base path and version prefix. Send one non-streaming POST with the exact model ID. Each request stands alone. Keep conversation history in Nunchi and send only the selected evidence. Never link a previous response or interaction, start an agent or invoke tools.
 
-**Options.** Validate [option keys](../api/README.md#connections) before saving. Reject reserved fields across all protocols with `-32602`. Pass native inference parameters unchanged in the JSON body, inside `generation_config` for Gemini Interactions and at the top level otherwise. Never interpret them as HTTP client settings. Report explicit option rejection with reason `option_rejected`. Keep the original settings.
+**Stored options.** At save time, check [ModelOptions](../api/types/settings.schema.json). A reserved key rejects the change with `-32602`. Keep this check independent of installed adapters. Callers may save options before defining a connection and inspect them after replacing it.
 
-**Failures.** A transport error or rejected request gives `provider_failed`. An invalid or missing answer gives `invalid_result` for that key. A refusal, truncated reply or unreadable envelope gives `invalid_result` for every job sharing the response. Never recover a judgement from reasoning, tool calls or an echoed input. Preserve independent results.
+**Effective options.** The adapter checks the resolved options before encoding. Construct the request from trusted fields. Check for collisions with the adapter’s request fields, including nested controls. Options cannot alter evidence, instructions, tools, history, output structure, routing or transport. Reject conflicts locally with `provider_failed` for the affected job. For example, block automatic truncation on Responses, replacement of `state` on Decisions and presets that can inject instructions or tools. Keep the settings intact.
+
+Pass non-conflicting native inference values unchanged, inside `generation_config` for Gemini Interactions and at the top level otherwise. Leave model-specific acceptance to the endpoint. Use `option_rejected` only for an explicit rejection of an option by the provider. Do not silently drop or translate parameters.
+
+**Failures.** A transport error or request rejection gives `provider_failed` to each dependent job. For a complete response, map answers by key. A missing, invalid or refused answer gives `invalid_result` only for its question. A whole-response refusal, truncated reply or unreadable envelope gives `invalid_result` to every dependent job. Never extract a judgement from reasoning, tool calls or echoed input. Independent results stand.
 
 **Recognition.** Use the same routine for `recognise` and the recognition stage of `request_reading`. Each target is assessed in isolation. Include supplied source, trigger and link fields without resolving links. A method can return `indeterminate`. The omission rule applies equally to all methods.
 
@@ -270,7 +305,7 @@ For all four protocols, separate trusted instructions from the supplied records.
 
 ### Typed decisions
 
-For classification, the caller can select a connection with `openrouter_decisions`. [OpenRouter Decisions](https://openrouter.ai/docs/guides/community/jev) takes a bearer-authenticated POST to `/decisions`. Send the selected evidence in `state`. Build one Choice entry in `questions` per dimension and scope. Put the judge’s prompt and question in `instructions` and the allowed categories in `criteria`. Bind each key to its job locally. Omit `schema_models` from this connection.
+For classification, the caller can select a connection with `openrouter_decisions`. [OpenRouter Decisions](https://openrouter.ai/docs/guides/community/jev) takes a bearer-authenticated POST to `/decisions`. Send the selected evidence in `state`. Build one Choice entry in `questions` per dimension and scope. Include the judge’s prompt, question and subject references in `instructions`. Map the allowed categories to `criteria`. Use distinct local keys for each job and translate the winning key back to its exact category. Omit `schema_models` from this connection.
 
 Teasing and a request for brevity can both be present. Ask two independent questions about the targets. In a reading, target tone and excerpt tone also have distinct keys. Direct classification assesses only the targets. Use the same job limits, cancellation and failure handling as for generated answers.
 
@@ -341,9 +376,11 @@ Compare coverage of relevant messages against excerpt size. For explicit replies
 
 Run identical cases with individual requests, compatible jobs sharing a response, deterministic rules, probabilistic models and hybrid methods. Use fixed results first to verify evidence, result keys and status handling. Then compare actual judgements on labelled events and social scenes.
 
-For a shared response, corrupt one category, omit one key and fail the whole response in separate tests. Verify the affected results in each case. Repeat with schema enforcement, JSON text and typed decisions. Change only the summary’s endpoint and check that its evidence and credentials go solely to that endpoint.
+With fixed answers, compare separate and combined requests. Inspect the encoded subjects and evidence for target tone and excerpt tone. Refuse one question, corrupt one category, omit one key and fail the entire response in separate tests. Repeat with schema enforcement, JSON text and typed decisions. Verify the results by question. Isolate credentials and evidence when the summary alone changes endpoint.
 
 Replay the same fixed judgement across the four generative protocols. Check the path, authentication, request fields, selected evidence and result for each. Bind two protocols to one gateway and require selection by name. Replace a connection with another protocol and omit the key and schema list. Check that neither carries over. Confirm that using Decisions for a summary sends no request.
+
+Before claiming support, run the [live compatibility checks](../evals/README.md#model-compatibility) against each advertised protocol and feature. Record the requested and observed model and provider separately in evaluation reports when available. Fixed replies test the adapter. Assess quality on the approved events and scenes.
 
 Compare the same jobs sequentially and concurrently. Exercise timeouts while queued and while executing. Cancel one reading while another continues. Verify that every slot is released and the surviving request retains its own results.
 

@@ -7,6 +7,7 @@
 | [Configuration, record writes and lookup](../docs/Nunchi-Plan.md#configuration-record-writes-and-lookup) | [Writes and failure cases](#configuration-record-writes-and-lookup) · [Fetch retries](#fetch-retries) · [Configuration](#start-up-and-store-paths) |
 | [Judge settings and excerpt windows](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [25 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
+| [Model protocols](../docs/Nunchi-Plan.md#model-protocols) | [Live compatibility by operation](#model-compatibility) · [Failure isolation](#execution) |
 | [Rooms, participants and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
 | [Single-target readings](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Context](#context-and-assessment-methods) |
 | [Classification](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | [Dimensions](#settings-and-execution) · [Direct classification and readings](#social-readings-and-classifications) |
@@ -162,7 +163,7 @@ Only `07-address` has an audience key. Keep all variants of that exchange in the
 
 ## Verification checks
 
-[Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Recovery](#recovery-across-interfaces) · [Release](#release)
+[Identification](#record-identification) · [Records](#records-and-settings) · [Settings](#settings-and-execution) · [Reading evidence](#reading-evidence) · [Execution](#execution) · [Model compatibility](#model-compatibility) · [Recovery](#recovery-across-interfaces) · [Release](#release)
 
 ### Configuration, record writes and lookup
 
@@ -268,7 +269,11 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Settings without a profile](../api/examples/variants/settings-before-profile.json) | Set a timeout and model options for Codex with no profile. [Inspect the effective values](../api/examples/variants/inspect-before-profile.json) by ID and typed reference. Fetching the profile and matching by name still fail. Confirm that adding the profile preserves the overrides. Repeat at participant-in-room scope without membership. |
 | [Recognition without a profile](../api/examples/recognise.json) | Use the same event and settings before and after adding the profile. Compare the judge input and timeout with recognition inside a [reading](../api/examples/variants/missing-profile.json). Only the reading reports the missing viewpoint. |
 | Author ID and last speaker | Search by author ID and use that ID in a last-speaker window before adding a profile, after adding it and after deletion. Require the same historical matches and boundary throughout. |
-| [Model options](../api/examples/variants/reserved-option.json) | Reject reserved keys before changing saved settings. Pass ordinary inference values through unchanged. Simulate the [provider rejecting one](../api/examples/variants/provider-rejects-option.json). Check affected assessments, no retry and preservation of independent results. |
+| [Reserved option](../api/examples/variants/reserved-option.json) | Reject `model` inside `options` with `-32602`. Verify the path and unchanged settings. Store non-secret inference values independently of a connection. |
+| [Inherited options](../api/examples/variants/inherited-summary-options.json) | Apply the [connections](../api/examples/variants/connection-protocols.json), [room overrides](../api/examples/variants/classification-providers.json) and [global options](../api/examples/variants/summary-options.json). Inspect the provider and options with their sources. Repeat with a different host connection and after restart. |
+| [Local conflict](../api/examples/variants/summary-option-conflict.json) | Responses cannot use automatic truncation. Expect `provider_failed` on the summary, zero summary calls and no change to the stored options. Override with `{}` in Trivia and verify the next reading can run. |
+| Native request fields | Save `state` as an option without a provider. Select Decisions for that dimension in a room. Reject replacement of its evidence before dispatch. On a generative connection, repeat with a preset that can inject instructions or tools and a nested option that changes output format. Check unrelated jobs and saved settings. |
+| [Provider rejection](../api/examples/variants/provider-rejects-option.json) | Pass a non-conflicting inference option unchanged. Return an explicit option rejection, then an unrelated provider error. Only the former has reason `option_rejected`. No retry, substitution or lost independent result. |
 | [Schema support](../api/examples/variants/connections.json) | Capture requests for listed and unlisted models on one connection, then the same model on another connection. Verify selection by name and URL. Replace the connection without its list and verify JSON text. Force rejection and invalid output separately. Check call counts and local response validation. |
 | [Partial clear](../api/examples/variants/partial-provider-clear.json) | Apply the [room overrides](../api/examples/set_judge_settings.json). Try clearing only the model together with a valid timeout change. Check neither changed. Retry the [suggested clear](../api/examples/variants/clear-provider.json) twice. Check the inherited pair and unchanged timeout. Repeat for options, a dimension and a default list. |
 | [Definition removal](../api/examples/variants/dimension-in-use.json) | Save [Trivia’s defaults](../api/examples/variants/custom-dimension.json). Try removing brevity. Check the affected scopes, untouched settings and the [combined correction](../api/examples/variants/remove-dimension.json). Repeat with an inherited definition and verify its source. |
@@ -295,6 +300,8 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Duplicate targets](../api/README.md#ambiguity-and-retries) | Select the same event by ID and text out of sequence. Resolve first, deduplicate by reference, then check each result in room order. |
 | [Shared excerpt](../api/examples/variants/shortened.json) | Compare `fetch_excerpt` with the reading before input limits. Reduce one limit and verify every interpreting judge receives the exact shortened excerpt reported. |
 | [Judge inputs](../api/examples/variants/mixed-targets.json) | Compare `records_used` with the distinct references delivered to judges. Repeat for `classify`. Check each result’s citations against its own input. Include inputs when a judge fails after starting. Exclude [unused context](../api/examples/variants/window-too-small.json) if no judge received it. |
+| [Unavailable judge](../api/examples/variants/summary-option-conflict.json) | Give the summary a limit that fits `reply` and `question` but excludes `offer`. Test a known option conflict, an absent credential and an unsupported connection separately. Compare with summary unrequested. All other jobs must retain the same three events. Then enable a compatible summary and verify shared shortening. |
+| [Tone subjects](../api/examples/request_reading.json) | Capture the actual questions in separate and combined requests. Target tone covers `question` alone. Excerpt tone covers `offer`, `reply` and `question`. Both receive all three as context. Assert the subjects even if the answers agree. |
 | [Protected context](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | Keep both targets and the intervening event or report the limit |
 
 [Back to index](#nunchi-evaluation-index)
@@ -308,6 +315,7 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Providers](../docs/Nunchi-Design.md#contract-tests) | Credentials, endpoint changes and invalid results |
 | [Selecting parts](../api/examples/variants/recognition-only.json) | Compare omitted `parts`, `parts: []` and summary alone. Check `unrequested` separately from `failed` and `omitted`. Reject `dimensions: []`. |
 | [Judge failures](../api/examples/variants/recognition-failed.json) | Simulate individual failures and total failure for `recognise`, `request_reading` and `classify`. Each operation returns `result` with individual errors even when all judges fail. An unresolved target returns a top-level error. |
+| [Individual refusal](../api/examples/variants/excerpt-tone-refusal.json) | Return a valid target answer and a refusal for excerpt tone in reverse order. Expect `invalid_result` for excerpt tone alone. Refuse the whole response next. Both fail and a separate summary succeeds. Repeat for each supported shared format. |
 | [Partial results](../docs/Nunchi-Design.md#comparing-assessments) | Invalid category vs failed shared request |
 | [Response validation](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Omitted keys, structured output, JSON text and endpoint isolation |
 | [Concurrent readings](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Queue and execution timeouts, cancellation and slot recovery |
@@ -326,6 +334,23 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 
 [Back to index](#nunchi-evaluation-index)
 
+### Model compatibility
+
+Run the [installed package](../docs/Nunchi-Plan.md#live-compatibility) against real endpoints under the [live evaluation rules](../docs/Nunchi-Plan.md#evaluation-infrastructure). Use development inputs only. If an example belongs to a held-out group, use a development case that exercises the same behaviour. Reserve scene comparisons until standalone recognition has been verified. A passing case requires an actual model call, a valid response and a completed result for each assessment under test. Verify the subject, scope, evidence references and permitted values. Track behavioural quality separately.
+
+| Protocol or feature | Cases and required observations |
+| --- | --- |
+| [Generative protocols](../docs/Nunchi-Technical-Design.md#generative-protocols) | Run [the same event](recognition/events.jsonl#L2) through `recognise` on `chat_completions`, `responses`, `anthropic_messages` and `gemini_interactions`. Verify isolation and a valid recognition result on each. |
+| [Output formats](../api/README.md#connections) | For each generative protocol, exercise JSON text and each advertised schema-enforced mode with a compatible model. Check the outgoing format, acceptance and local validation. A valid JSON answer alone cannot establish schema enforcement. |
+| [Reading](../api/examples/request_reading.json) | On each generative protocol, request addressees, target and excerpt tone, and a summary of Trivia. Check each part independently. Verify separate and shared requests where supported. |
+| [Direct classification](../api/examples/classify.json) | Exercise each classification protocol on the same eligible targets. Check one target result per dimension and no recognition or excerpt assessment. |
+| [Typed decisions](../docs/Nunchi-Technical-Design.md#typed-decisions) | Run [scene 24](scenes/cases.jsonl#L4) with `classify` and `request_reading` using `openrouter_decisions` for classification. Check both dimensions, then add tone and compare scopes. Keep other jobs on compatible connections. Check available scores, confidence and citations. This is a survey. |
+| [Routing and reporting](../docs/Nunchi-Plan.md#evaluation-infrastructure) | Record the requested endpoint name, protocol and model alongside the actual provider and model when reported. Mark absent observations unknown. Distinguish provider changes from method changes. |
+
+Record a separate outcome for every claimed combination. A replay, a blocked run or a missing assessment cannot count as a live pass. Keep raw credentials and conversation content out of compatibility reports.
+
+[Back to index](#nunchi-evaluation-index)
+
 ### Recovery across interfaces
 
 | Case | Expected result |
@@ -339,6 +364,7 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Live provider verification](#model-compatibility) | Reconcile all advertised protocols and features against the release candidate’s live results. Reject missing, failed or simulated proof. |
 | [Recovery](../docs/Nunchi-Plan.md#recovery-and-isolation) | Interrupt imports, replay and verify acknowledged writes |
 | [Isolation](../docs/Nunchi-Plan.md#recovery-and-isolation) | Check destinations, secrets, processes and ports |
 | [Installation](../docs/Nunchi-Plan.md#installation-and-performance) | Python versions, operating systems and architectures |
