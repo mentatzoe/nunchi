@@ -150,7 +150,9 @@
             "error": {
               "code": "provider_failed",
               "part": "addressees",
-              "message": "Automatic truncation could discard evidence. Inspect the effective addressee options with fetch_settings and override truncation."
+              "message": "Automatic truncation could discard evidence. Inspect the effective addressee options with fetch_settings and override truncation.",
+              "reason": "option_conflict",
+              "retryable": false
             }
           }
         }
@@ -218,7 +220,18 @@
           "room_id": "Trivia",
           "event_id": "question"
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "question"
+          },
+          "edits": [],
+          "deletions": []
+        }
+      ]
     }
   }
 }

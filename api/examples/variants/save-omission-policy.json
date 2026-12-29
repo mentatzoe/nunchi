@@ -1,0 +1,31 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 224,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {
+        "room_id": "Builds"
+      },
+      "set": {
+        "recognition": {
+          "omit_non_conversational": false
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 224,
+    "result": {
+      "scope": {
+        "room_id": "Builds"
+      },
+      "settings": {
+        "recognition": {
+          "omit_non_conversational": false
+        }
+      }
+    }
+  }
+}

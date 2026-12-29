@@ -1,0 +1,12 @@
+{"case_id":"view-neutral","kind":"perspective","roles":["member","member"],"text":"Pia, is the meeting at noon?"}
+{"case_id":"view-roles","kind":"perspective","roles":["founding member","new member"],"text":"Pia, nice of you to finally join us."}
+{"case_id":"name-case","kind":"name","names":[["Codex"]],"text":"@codex, are you hosting?"}
+{"case_id":"name-alias","kind":"name","names":[["Alexandra","Alex"]],"text":"Alex, are you hosting?"}
+{"case_id":"name-tie","kind":"name","names":[["Alexandra","Alex"],["Alexander","ALEX"]],"text":"Alex, are you hosting?"}
+{"case_id":"name-ko","kind":"name","names":[["민수"]],"text":"민수야, 오늘 시간 돼?"}
+{"case_id":"name-ko-alias","kind":"name","names":[["민수","민수야"]],"text":"민수야, 오늘 시간 돼?"}
+{"case_id":"name-ja","kind":"name","names":[["アリス"]],"text":"アリスさん、今日は来ますか？"}
+{"case_id":"name-ja-alias","kind":"name","names":[["アリス","アリスさん"]],"text":"アリスさん、今日は来ますか？"}
+{"case_id":"window-quiet","kind":"window","scene_id":"25","blocks":0}
+{"case_id":"window-busy","kind":"window","scene_id":"25","blocks":1}
+{"case_id":"window-long","kind":"window","scene_id":"25","blocks":10}

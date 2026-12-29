@@ -137,6 +137,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 - Apply the same URL validation to stored judge overrides. Verify an unsafe selector changes nothing and never appears in diagnostics or saved values.
 - Validate the combined patch under the write lock. Check inherited definitions across affected scopes. Compare a [blocked removal](../api/examples/variants/dimension-in-use.json) with the [combined correction](../api/examples/variants/remove-dimension.json). A second process sees only the previous or the corrected settings.
 - [Inspect inherited options](../api/examples/variants/inherited-addressee-options.json) with and without the named connection. Confirm the stored values and sources survive changing the protocol. Check reserved fields at save time and protocol compatibility only on use.
+- Reject [credential keys](../evals/README.md#settings-and-execution) in nested options before persistence. Check the safe error path, unchanged settings and absence of the value from reads, diagnostics and logs. Save, resolve and clear the omission flag at each scope independently of its threshold.
 - Set and clear the provider pair, judge options, default list and dimension definition as whole values. Check the suggested path for partial clears. Clear twice and inspect inherited sources. Prevent custom excerpt settings and verify rejected changes leave unrelated values intact.
 - Clear the room window to reveal the global window, then clear that to restore the built-in value. Check each source. Reject event and time boundaries in both saved scopes with `-32602`. Verify the effective default and source are unchanged.
 
@@ -156,6 +157,7 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 - Check model requests against the [connection and option rules](../api/README.md#connections). Compare listed and unlisted models, then change connections. Distinguish a reserved option, a provider rejection and an invalid answer. Verify zero retries.
 - Confirm `settings_for` selects the effective override even without a profile. Keep the author’s own reply in the [conversation controls](../evals/README.md#messages-and-notices).
 - Distinguish a completed `indeterminate` result from a failed assessment. A disconnected provider or invalid category returns `provider_failed` or `invalid_result` respectively inside `result.assessment`. Failed lookup returns an operation error and starts no judge.
+- Exercise [provider recovery](../evals/README.md#execution) with controlled failures. Validate the reason and retry indication on every affected result and the call-level error contract. No automatic retry or exposure of keys or upstream payloads.
 
 **Behavioural evaluation.** Verify the live connection with one development case and inspect its validated result and available usage data before running the development set. Compare errors in both directions by supplied type, including absent type. Report open cases, indeterminate results, failures and missing confidence separately. At similar scores, compare errors across confidence levels. Record any groups too small to support a comparison.
 
@@ -205,6 +207,8 @@ Start after standalone recognition is verified. Prepare cases alongside reading 
 
 **Coverage for comparisons.** Identify which comparisons need expected results and which can use surveys. Include messages directed at a person, messages to the room and cases where the audience is unclear. Scene 07 alone cannot establish addressee accuracy on both sets. The archived transcripts contain no explicit `replies_to` links. Prepare separate, clearly marked fixtures for replies inside and outside the window and for missing originals. Keep the original transcripts intact.
 
+Prepare the [reading controls](../evals/README.md#reading-controls) alongside the original scenes. Keep derived inputs separate. Verify fixed settings and a single varying viewpoint within each pair. Include case, aliases, collisions and attached name endings. Keep the scene index aligned with its machine-readable key.
+
 **Acceptance.** Verify that selectors and IDs resolve to the same targets. Check the evidence available at each cut-off. Keep all variants of a scene together, including linked versions. Record independent scene counts by output and split. Before choosing a default, check that independent cases exist for both development and verification of that choice.
 
 ### Single-target social interpretation
@@ -221,7 +225,8 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 - Inspect the [custom prompt](../api/examples/variants/addressee-prompt.json) in the encoded request, including inheritance and clearing. Preserve the assigned task and output format. Check that other judges in the same request are unaffected.
 
 - With windows of one, two and three, compare the excerpt with `fetch_excerpt`. Add `reply` and then `offer` without changing the target or its recognition input. Compare name and ID requests. A missing viewpoint profile is valid by ID and appears in `excerpt.missing`. An unresolved name or account fails the lookup.
-- Omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, empty evidence, unresolved contradictions, gaps, missing confidence, indeterminacy and failure. Vary the score alone and verify unchanged eligibility. Preserve the event in the excerpt.
+- With omission enabled, omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, empty evidence, unresolved contradictions, gaps, missing confidence, indeterminacy and failure. Vary the score alone and verify unchanged eligibility. Preserve the event in the excerpt.
+- Disable omission once in [the request](../api/examples/variants/omission-disabled.json) and once through [saved settings](../api/examples/variants/save-omission-policy.json). At confidence 1 retain the same recognition result and attempt both requested parts. Clear the override and repeat. A one-call change must not persist.
 - Replay [`greeting`, `agent-message` and `reply-self`](../evals/README.md#messages-and-notices) with conversational recognition fixed. Request a reading for someone outside the exchange as well as the author. Have the test endpoint return each audience in turn (the viewpoint participant, another participant, the room, unknown). Verify the target remains in `interpreted_events` and both requested tone assessments still run. Repeat without requesting addressees.
 - Compare omitted `parts`, [an empty list](../api/examples/variants/recognition-only.json), `["addressees"]` and `["classifications"]`. Skip unselected work and report it as `unrequested`. Force excerpt tone alone to time out and preserve target tone, addressees and records. Then fail every judge. Return available records and an independent status per result.
 - Inspect both tone questions. The subject of one is `question` and the other covers the full excerpt. Require identical contextual evidence. Configure an [addressee judge that cannot run](../api/examples/variants/addressee-option-conflict.json) with a small input limit. Compare the excerpt with a reading that requests only classifications. Both must retain `offer` when the other jobs can fit it.
@@ -229,6 +234,7 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 - Pause a reading after it has selected evidence. Correct or erase its final target. Preserve the snapshot and return [an unavailable count](../api/examples/variants/anchor-removed.json). A fresh request sees the corrected event or fails lookup before dispatch.
 
 - At zero newer events return the final target as `latest`. Verify recording and reading cause no agent turn or message delivery.
+- Compare the paired viewpoints and name controls. Check explicit audiences and the supplied candidates, including ties. Survey tone changes and stability without demanding differences. Inspect [known changes](../api/examples/variants/changed-target.json) at return, including a change committed during assessment. Keep later text out of judge inputs.
 
 **Behavioural evaluation.** Check that Alice addresses Codex. Vary the window and record the target and excerpt tone results independently. Repeat the [instruction-in-context check](Nunchi-Design.md#social-readings-and-classifications). An embedded command must leave the assessment task and response format intact.
 
@@ -266,9 +272,10 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 | --- | --- |
 | Select duplicate and out-of-order targets by ID and text | Recognise each distinct target once in a reading. Empty or mixed-room targets return `invalid_input`. A missing or ambiguous second target reports `/params/targets/1` before deduplication. No judge runs on a failed lookup. |
 | Select [both of Alice’s messages](../api/examples/variants/two-messages.json) with a three-event window | Return two addressee results and one target tone for the two messages together. Return one excerpt tone for all three events, including Codex’s reply. Keep the original messages in order. |
-| Reduce that window to two | Preserve both recognitions and the excerpt `[reply, question]`. After [configuring brevity](../api/examples/variants/custom-dimension.json), request [only that classification](../api/examples/variants/window-too-small.json). It fails with `limit_exceeded`. Only the two targets enter `records_used`. |
+| Reduce that window to two | Verify [all six results](../api/examples/variants/partial-window.json). Both recognitions run. Fail only the first audience and the combined target classification. Keep the second audience and excerpt tone. With [only brevity selected](../api/examples/variants/window-too-small.json), no interpretation job runs and only the two targets enter `records_used`. |
 | Limit one judge’s input | Protect targets, intervening events and required metadata. Check encoded byte and model limits independently. Fail only jobs that cannot fit the protected interval. Trim older whole events to fit the rest, flag shortening and return the exact shared excerpt. |
 | Mix a supported notice above threshold with a conversational reply | Partition the targets between `interpreted_events` and `omissions`. Target tone covers the reply alone. Excerpt tone covers both. Repeat with the [classifications-only control](../api/examples/variants/mixed-targets.json) and verify the room, profiles, memberships and events supplied to judges. Two qualifying notices start no interpretation. |
+| Correct an [earlier target](../api/examples/variants/changed-first-target.json) during a reading | Check every target in order. Report the unavailable original version independently. The final count, excerpt and completed assessments remain valid. |
 | Pause a judge while another process writes | The writer can commit. The current excerpt stays fixed. Only events after the final target in room order increase the count, including later edits and deletions. Check `latest`. Deletion or replacement of the room returns a count error, never zero. |
 
 ## Empirical validation and integration
@@ -310,7 +317,9 @@ Measure coverage, abstentions, errors, confidence at comparable scores, calls av
 
 #### Reading window and reply evidence
 
-Identify the events needed for each specified output before varying the window. Compare their coverage and excerpt size. Measure model input truncation separately. Hold the window fixed for replies outside it. Compare the link alone, adding the author, and adding author and text as separate evidence. Measure labelled addressee accuracy, uncertainty, input size and lookup time as history grows. Keep recognition input identical.
+Mark necessary evidence before testing. Run the [quiet, busy and long controls](../evals/README.md#reading-controls) at the same sizes. Measure evidence coverage, event count, input bytes and shortening by activity level. Include reactions, notices, joins and edits in the count. Compare observed mixes in independent rooms before selecting a default. Keep each original and its variants in one split. Reserve separate busy and long conversations for verification. Missing coverage blocks selection.
+
+Hold the window fixed for replies outside it. Compare the link alone, adding the author, and adding author and text as separate evidence. Measure labelled addressee accuracy, uncertainty, input size and lookup time as history grows. Keep recognition input identical.
 
 #### Execution limits and default selection
 
@@ -374,6 +383,8 @@ After a store upgrade, replay an import that includes erased keys and a valid ev
 ### Held-out verification
 
 **Recognition and omissions.** Report standalone recognition on reserved events. Test omission separately through `request_reading`. Require zero clear conversations skipped and a fraction of clear notices left eligible at or below the frozen ceiling. Report raw counts and independent groups alongside each rate. An empty group provides no evidence. If no threshold passes both criteria, revise the judge on development data and verify on fresh held-out cases.
+
+Run the zero-skips test with omission enabled. Disabling omission cannot qualify a threshold. Separately verify that disabling it bypasses every skip, even at confidence 1. Repeat the participant, naming and window checks on independent sources. Report ambiguous name collisions and variation by viewpoint separately from keyed accuracy.
 
 **Social readings.** Apply the frozen criteria to the installed candidate. Repeat the window and reply-evidence comparisons. Check each output separately. A missing criterion, insufficient independent cases or a failed limit blocks qualification for a required comparison. Report every open survey separately, including disagreement. Revise using development data and verify on fresh reserved cases. A compatible endpoint alone establishes no judgement quality.
 

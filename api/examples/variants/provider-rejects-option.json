@@ -27,7 +27,8 @@
           "code": "provider_failed",
           "part": "recognition",
           "message": "The provider rejected an inference option. Check the recognition options and their source with fetch_settings.",
-          "reason": "option_rejected"
+          "reason": "option_rejected",
+          "retryable": false
         }
       }
     }

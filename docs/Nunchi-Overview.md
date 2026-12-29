@@ -1,6 +1,6 @@
 # Nunchi overview
 
-Nunchi helps applications interpret the social dynamics of shared conversations. A **social reading** pairs the original messages with assessments of who is addressing whom, how the selected messages sound and how the conversation as a whole sounds.
+Nunchi helps applications interpret the social dynamics of shared conversations. A **social reading** pairs the original messages with likely addressees and assessments of tone for the selected messages and the conversation. The same words can come across differently to participants with different roles or relationships.
 
 The last time Hermes posted pages of logs, the group lost the thread. Now Hermes offers to explain a finding. Charlie asks, “Are we getting the director’s cut again?” An application can ask about teasing and a request for brevity separately. Both may be present.
 

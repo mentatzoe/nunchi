@@ -161,6 +161,13 @@
             "$ref": "../types/records.schema.json#/$defs/RecordingStatus"
           },
           "description": "On cancellation of record_events, one final status per processed input in order, including failures and conflicts. The length is the index of the first unprocessed event. An empty array means none were processed."
+        },
+        "retryable": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True for transient failures, false when a change is needed, null if unknown. No automatic retries."
         }
       },
       "required": [
@@ -310,11 +317,6 @@
               "anyOf": [
                 {
                   "required": [
-                    "reason"
-                  ]
-                },
-                {
-                  "required": [
                     "affected_defaults"
                   ]
                 },
@@ -400,6 +402,67 @@
               "reason": {
                 "const": "unknown_dimension"
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "enum": [
+                  "invalid_input",
+                  "provider_failed"
+                ]
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "provider_failed"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/ProviderRecovery"
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "retryable"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ],
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "service_unavailable",
+                        "rate_limited",
+                        "configuration_error",
+                        "credential_error",
+                        "unsupported_task",
+                        "option_conflict",
+                        "option_rejected",
+                        "cause_unknown"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -611,6 +674,13 @@
           "contains": {
             "const": "tone"
           }
+        },
+        "retryable": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True for transient failures, false when a change is needed, null if unknown. No automatic retries."
         }
       },
       "required": [
@@ -709,6 +779,48 @@
             "not": {
               "required": [
                 "available_dimensions"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "provider_failed"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/ProviderRecovery"
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "retryable"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ],
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "service_unavailable",
+                        "rate_limited",
+                        "configuration_error",
+                        "credential_error",
+                        "unsupported_task",
+                        "option_conflict",
+                        "option_rejected",
+                        "cause_unknown"
+                      ]
+                    }
+                  }
+                }
               ]
             }
           }
@@ -1068,6 +1180,56 @@
             "required": [
               "settings_changed"
             ]
+          }
+        }
+      ]
+    },
+    "ProviderRecovery": {
+      "description": "For provider_failed only, indicate whether a later attempt with unchanged settings might succeed. Null means undetermined. The caller controls retries.",
+      "required": [
+        "reason",
+        "retryable"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "reason": {
+              "enum": [
+                "service_unavailable",
+                "rate_limited"
+              ]
+            },
+            "retryable": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "reason": {
+              "enum": [
+                "configuration_error",
+                "credential_error",
+                "unsupported_task",
+                "option_conflict",
+                "option_rejected"
+              ]
+            },
+            "retryable": {
+              "const": false
+            }
+          }
+        },
+        {
+          "properties": {
+            "reason": {
+              "enum": [
+                "cause_unknown"
+              ]
+            },
+            "retryable": {
+              "const": null
+            }
           }
         }
       ]

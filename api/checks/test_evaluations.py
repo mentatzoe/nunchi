@@ -305,3 +305,52 @@ class EvaluationContracts(ContractCase):
         for part in ("addressees", "classifications"):
             for row in omitted[part]:
                 self.assertEqual(row["assessment"]["status"], "omitted")
+
+    def test_scene_directory_matches_the_machine_readable_keys(self):
+        import re
+        guide = (EVALS / "scenes/README.md").read_text(encoding="utf-8")
+        keys = indexed("scenes/expectations.jsonl")
+        links = re.findall(r"\[([^\]]+)\]\(expectations[.]jsonl#L([0-9]+)\)", guide)
+        self.assertEqual(len(links), len(keys))
+        for number, case in enumerate(keys, 1):
+            label, = [title for title, line in links if line == str(number)]
+            self.assertIn(case, label)
+        self.assertNotIn("two expected results", guide.lower())
+
+    def test_paired_reading_controls(self):
+        cases = indexed("controls.jsonl")
+        directory = (EVALS / "README.md").read_text(encoding="utf-8")
+        approved = indexed("scenes/inputs.jsonl", "scene_id")["25"]["events"]
+        for line, (name, case) in enumerate(cases.items(), 1):
+            with self.subTest(case=name):
+                self.assertIn(f"[{name}](controls.jsonl#L{line})", directory)
+                calls = self.calls(name)
+                reads = [c["params"] for c in calls if c["method"] == "request_reading"]
+                events, = [c["params"]["events"] for c in calls if c["method"] == "record_events"]
+                self.assertEqual(len(events), len({e["event_id"] for e in events}))
+                if case["kind"] == "perspective":
+                    first, second = reads
+                    self.assertNotEqual(first["participant"], second["participant"])
+                    self.assertEqual(dict(first, participant=second["participant"]), second)
+                    self.assertEqual([c["params"] for c in calls if c["method"] == "classify"], reads)
+                    self.assertEqual([e["author_id"] for e in events[:2]], ["p1", "p2"])
+                elif case["kind"] == "name":
+                    self.assertEqual(reads[0]["parts"], ["addressees"])
+                    self.assertNotIn("mentions", events[0])
+                    self.assertEqual([r["params"]["names"] for r in calls
+                                      if r["method"] == "set_participant"][1:], case["names"])
+                else:
+                    self.assertEqual(case["kind"], "window")
+                    self.assertEqual([e for e in events if e["event_id"].startswith("e")
+                                      and not e["event_id"].startswith("extra-")], approved)
+                    self.assertEqual(len(events), 8 + 6 * case["blocks"])
+                    self.assertEqual([r["window"] for r in reads], [5, 8, 16, 32, 64, 80])
+                    self.assertTrue(all(r["targets"] == reads[0]["targets"] for r in reads))
+                    self.assertEqual(reads[0]["targets"][0]["event_id"], "e8")
+                    self.assertEqual(events[-1], approved[-1])
+                    self.assertEqual(events, sorted(events, key=lambda event: event["timestamp"]))
+                    last = {e["event_id"] for e in events[-8:]}
+                    self.assertEqual(last & {"e3", "e4"}, set() if case["blocks"] else {"e3", "e4"})
+                    if case["blocks"]:
+                        self.assertTrue({"join", "leave", "reaction", "notice", "edit"} <=
+                                        {e["type"] for e in events})

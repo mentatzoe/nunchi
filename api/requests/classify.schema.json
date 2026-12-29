@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "classify · request",
-  "description": "Resolve all targets and any participant in one room snapshot. Classify all selected events together, including notices. A participant is optional. Skip recognition.",
+  "description": "Classify all selected events together, including notices. Apply the supplied participant’s perspective where relevant to the question. Without a participant use the exchange as observed. Skip recognition.",
   "type": "object",
   "properties": {
     "jsonrpc": {

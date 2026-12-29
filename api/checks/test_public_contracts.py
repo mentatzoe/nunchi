@@ -365,7 +365,8 @@ class AssessmentBoundaries(ContractCase):
         self.assertEqual(result["addressees"][0]["assessment"]["status"], "failed")
         error = result["addressees"][0]["assessment"]["error"]
         self.assertEqual((error["code"], error["part"]), ("provider_failed", "addressees"))
-        self.assertNotIn("reason", error)  # No provider rejected an option.
+        self.assertEqual(error["reason"], "option_conflict")
+        self.assertIs(error["retryable"], False)
         self.assertEqual([c["assessment"]["status"] for c in result["classifications"]],
                          ["completed", "completed"])
 

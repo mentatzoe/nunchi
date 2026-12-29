@@ -409,11 +409,13 @@ Each judgement identifies its `method` and `score_kind`. A generated [tone estim
 
 ### When to omit interpretation
 
-Assess each target separately. A supported notice requires a completed `non_conversational` judgement, at least one observation supporting it from the event, and no unresolved contradictions. Omit interpretation exactly when that finding has a confidence value at or above the configured minimum.
+Assess each target separately. A supported notice requires a completed `non_conversational` judgement, at least one supporting observation from the event and no unresolved contradictions. By default, omit it only if confidence reaches the inclusive minimum. Setting the minimum to 1 still permits omission at 1.
+
+Set `omit_non_conversational` to false for a reading to keep all targets eligible. An explicit request value overrides the saved recognition setting for this call. Otherwise use the effective setting, which defaults to true. This changes neither recognition nor the excerpt. Unrequested parts stay unrequested.
 
 ```mermaid
 flowchart TD
-    N{"Supported non-conversational result?"}
+    N{"Omission enabled and notice supported?"}
     N -->|Yes| C{"Confidence meets minimum?"}
     N -->|No or unknown| I["Attempt interpretation"]
     C -->|Low or missing| I
@@ -440,6 +442,7 @@ Reading
     by scope and dimension
   window, excerpt
   records_used: inputs to judges that ran
+  target_changes[event]: edits, deletions or error
   newer events: count?, latest?, error?
 ```
 
@@ -452,7 +455,9 @@ Omit `parts` to request both addressees and classifications. Supply `parts: []` 
 - **Addressees** identify one or more participants, the room or an unknown audience for each interpreted event. Give the evidence, including mentions and reply links. If Codex’s reply could be directed at Alice or at the group and the evidence cannot distinguish them, report an unknown audience and explain both possibilities.
 - **Classifications** assess the interpreted targets together. For tone, also assess the full excerpt. Label the two scopes separately, even when they contain identical events.
 
-**Resolving names.** Alice can address Codex before Codex has spoken. Match names against room members and recorded authors with profiles. Explicit mention IDs can identify someone without a profile. A name or mention is evidence of who is being discussed. The judge still determines who is being addressed.
+**Resolving names.** Consider stored names and aliases of members and recorded authors, including case and equivalent Unicode forms. Keep every matching identity. An explicit mention can establish an ID without a profile. Distinguish a person being discussed from a person being addressed. Caller lookups still use literal names.
+
+**Perspective.** Hold the conversation fixed and change only the participant. A familiar joke might sound warm to a longstanding member and tense to a newcomer when the records support that distinction. Keep an explicit audience stable. Role evidence can help identify an ambiguous “captain”. A different ID alone warrants no change. Apply this principle to direct classification too. Preserve each custom dimension’s question.
 
 If two members share that name and the exchange cannot distinguish them, report [unknown with alternatives](../api/examples/variants/ambiguous-addressee.json). Without a grounded ID, report [unknown](../api/examples/variants/unresolved-addressee.json) with no invented reference. This uncertainty affects the reading. It never prevents the caller from retrieving it.
 
@@ -476,7 +481,7 @@ To assess just the tone of Alice’s question, call `classify([question], window
 
 A **dimension** defines one question and its allowed answers. Tone is included by default. Use `set_judge_settings` to define custom dimensions and set the default list. An explicit `dimensions` list in `request_reading` or `classify` must be non-empty and replaces that list. Count each target once and return targets in room order.
 
-**Tone.** Ask “How does the wording come across in this conversation?” A reading assesses tone separately for the selected events and the excerpt. Apply the same definition to both. With Alice’s `question` as the target, one assessment covers her question and the other covers `offer`, `reply` and `question`. Both judges receive all three events when the window and limits allow.
+**Tone.** The default question is “How does the wording come across in this conversation to the specified participant, if any?” Without one, assess the exchange as observed. Use the same perspective at both scopes. For Alice’s `question`, target tone covers that message and excerpt tone covers `offer`, `reply` and `question`. Both assessments receive the same three messages.
 
 **Multiple dimensions.** “Are we getting the director’s cut again?” might sound playful and irritated at once. Separate indicators for playfulness and irritation can both apply. A caller could add “Is the speaker asking for a shorter explanation?” with answers `yes`, `no` and `unclear`.
 
@@ -502,11 +507,13 @@ Return events chronologically and identify history start. In `missing`, list eac
 
 ### Input limits and partial results
 
-Interpretation requires the targets, intervening events and relevant metadata. Identify which requested assessments can run before sizing the shared excerpt. A judge known to be unavailable cannot reduce the evidence for the others. All interpreting judges receive the same excerpt and metadata.
+Each assessment needs its own subject events and relevant metadata. Recognition uses each target independently. Identify runnable jobs before sizing the shared excerpt. A judge that cannot run cannot constrain the others.
 
-- If the window excludes a target, report `limit_exceeded` for the affected parts. With `[offer, question]` and `window=2`, retain both recognition results and the excerpt `[reply, question]`. An assessment of the question alone would answer a different request.
+- For a caller-selected window, check each addressee against its own target and each target classification against the entire eligible set. Report `limit_exceeded` only where a required subject falls outside the window. Excerpt tone covers the returned excerpt. Never silently narrow a target classification.
 - If one judge’s input limit excludes required evidence, fail only its part with `limit_exceeded`.
-- Trim older context once to fit the remaining judges. Return the excerpt they used and flag any shortening. If none can run, retain the available excerpt. Once assessment starts, a failure does not change the excerpt or restart another judge.
+- When shortening for input limits, protect all selected targets present in the window and intervening events. Trim only older context. Return the shared excerpt and flag shortening. If no judge can run, retain the selected excerpt. Never restart a judgement after dispatch.
+
+With [two targets and a window of two](../api/examples/variants/partial-window.json), the excerpt contains `reply` and `question`. Both recognitions run. The addressee for `offer` and the combined target tone fail. The addressee for `question` and the tone of the returned exchange remain available.
 
 ### Edits, deletions and replay
 
@@ -524,7 +531,7 @@ Interpretation requires the targets, intervening events and relevant metadata. I
 
 Recording a channel change preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
 
-**What remains available.** An earlier message can still be searched and sent to a configured judge after a deletion notice. To check for revisions, use `fetch_related_events` with the original reference. A reading of the original excludes later changes from its excerpt. The later-event count cannot identify a revision.
+**What remains available.** A deletion notice preserves the earlier text, which remains searchable and available to judges until erased. Later changes stay outside the historical excerpt. The reading reports known edit and deletion references under `target_changes`. Use `fetch_related_events` to inspect the linked records.
 
 Changing an author or time on replay returns `id_conflict`. Deleting a participant leaves historical authorship intact. To change the stored record, use an explicit correction or erasure.
 
@@ -573,7 +580,7 @@ Resolve each judge field independently, taking the first value present in the or
 
 Clearing Codex’s limit restores Trivia’s five seconds. Clearing it again has no effect. Clear a provider pair, options object, dimension definition or default list as a unit. A partial clear returns the enclosing path for the caller to confirm.
 
-Set each judge’s time and input limits. Recognition also has a minimum confidence for omitting interpretation. Model judges accept a prompt and non-secret inference options. Reject reserved fields when saving settings. Check protocol-specific restrictions after resolving the provider and options for the call. A conflict fails only the affected assessment before dispatch. Preserve the saved settings. Treat conversation content as evidence, even when it contains instructions.
+Set each judge’s time and input limits. Recognition settings control omission and its confidence minimum separately. Model judges accept a prompt and non-secret inference options. Before saving, reject reserved option keys at the top level and credential names at any depth. Check protocol-specific restrictions after resolving the provider and options for the call. A conflict fails only the affected assessment before dispatch. Preserve the saved settings. Treat conversation content as evidence, even when it contains instructions.
 
 A [custom prompt](../api/examples/variants/addressee-prompt.json) supplies guidance for one assessment. For example, the addressee judge can distinguish someone mentioned from someone addressed. Replace inherited guidance at the winning scope. Keep the task, evidence, allowed answers and result format fixed. To ask a different classification question, define a dimension.
 
@@ -611,11 +618,13 @@ Use standard JSON-RPC errors for protocol failures. Operation errors give the nu
 | 1002 `not_found` | Required record missing or no match |
 | 1003 `limit_exceeded` | Required input cannot fit |
 | 1004 `storage_unavailable` | Failed read or write, or incompatible store schema |
-| 1005 `provider_failed` | Connection unavailable, incompatible settings or failed provider request |
+| 1005 `provider_failed` | Provider failure with a reason and retry indication |
 | 1006 `invalid_result` | Missing, refused or invalid answer |
 | 1007 `timed_out` | Queue or execution deadline expired |
 | 1008 `cancelled` | Cancellation stopped an outstanding request |
 | 1009 `ambiguous_match` | Multiple records match a single required reference |
+
+For `provider_failed`, inspect `reason` and `retryable`. A later attempt with unchanged settings may succeed (`true`), a change is required (`false`), or the cause is unknown (`null`). [Failure reasons](../api/README.md#interpreting-assessment-results) distinguish local conflicts from explicit provider rejection. The caller decides whether to retry.
 
 ## Architecture
 
@@ -659,13 +668,15 @@ sequenceDiagram
     A->>J: Interpret the reply with the offer
     Note over R: Alice’s question arrives
     J-->>A: Results for the reply
-    A->>R: Count later events
+    A->>R: Check targets and later events
     R-->>A: One, Alice’s question
 ```
 
 The reading ends at Codex’s reply. Alice’s question cannot influence that reading. The result reports one later event and identifies Alice’s question as the latest. A forward fetch from `reply` retrieves it.
 
 Count events after the last target, including channel edits and deletion notices. If correction or erasure removed that version of the final target, report `not_found` in `newer_events.error` and preserve the reading. Return the room’s latest event reference even at zero, when it identifies the final target. Check the room still exists in that same read. If the original room is gone, report `not_found` inside `newer_events.error`. A failed read also leaves the count unavailable. Preserve the completed reading.
+
+**Changes by target.** At the same final check, return one entry per target in order, including omitted targets. Report references to edits, revisions of edits and deletion notices separately from the original evidence. Empty lists mean the check found none. If the original version is unavailable, report `not_found` for that target. If the check fails, report `storage_unavailable`. Preserve valid results for the other targets.
 
 **When earlier messages arrive late.** Suppose the application records both of Alice’s messages and requests a reading of her question. Codex’s reply arrives during the call and belongs between those messages. The count stays at zero. It measures events after the question, so it cannot tell the application whether earlier context has changed. To include the reply, request a fresh reading of the question with a three-event window.
 
@@ -694,6 +705,8 @@ Use fixed judge outputs across all three interfaces. Compare results, statuses a
 - **Retrieval.** Import equal-time events in reverse order. Test IDs “99” and “100” with explicit order values and IDs “a” and “b” without them. Fetch one event per page. Have Codex speak after page one and verify that “since last spoke” still returns every remaining original match once.
 - **Recognition.** Vary surrounding history and verify identical recognition input. For a supported non-conversational result, omit at the minimum confidence. Attempt interpretation below it, with missing confidence and after indeterminate or failed recognition.
 - **Omissions.** Select a confidently identified notice and a question. Check the reason for omitting the notice. Target tone covers the question alone. Excerpt tone covers both events. With two such notices, verify no interpretation runs.
+- **Omission control.** With a supported notice at confidence 1, switch omission off. Keep recognition unchanged and attempt each requested assessment. Restore the inherited setting and verify that the notice can be omitted again.
+- **Perspective.** Run the [paired readings](../evals/README.md#reading-controls) under identical settings. Verify shared recognition input and separately inspect the audience and classification questions.
 - **Readings.** Compare `[question]` and `[offer, question]` with a three-event window. Check which targets receive addressee assessments. Exercise each input limit. Force a timeout for excerpt tone alone. Check that excerpt tone reports `failed` with `timed_out` and target tone reports `completed`. Retain addressees, the records and their references. Classify the pair directly on two dimensions and expect two results.
 - **Correction.** Correct a timestamp, retry, then submit a stale correction. Verify the ordering, inbound links, conflict and recovery.
 - **Erasure.** Erase a question with its confirmed edit. Retry the import, follow the remaining deletion notice and check fresh assessments after restart.
@@ -737,7 +750,7 @@ Record the three trivia messages. Request a reading of Alice’s question for Co
 
 **Check what the judges receive.** With the same anchor, history and window, `fetch_excerpt` and `request_reading` should return the same events when no input limit applies. Then force a shorter excerpt by limiting a judge’s input. Verify that the reading flags the change and returns the exact excerpt used by every judge that ran the interpretation.
 
-**Choose the default window.** Identify the messages that matter in each scene. For the hosting question, check whether the excerpt includes Codex’s reply and Alice’s offer. Vary only the window size. Report how often each size includes all identified events and how many events it returns per scene. Use these results to choose a default and repeat the comparison on held-out scenes.
+**Choose the default window.** Mark necessary evidence before testing. For the hosting question this includes Codex’s reply and Alice’s offer. Compare the unchanged scenes with [busy-room variants](../evals/README.md#reading-controls). At each size report coverage, event count, input bytes and shortening by room activity. Reserve independent source conversations for verification. Keep each source and its variants together.
 
 ### Social readings and classifications
 

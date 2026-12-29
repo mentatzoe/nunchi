@@ -26,7 +26,7 @@ A **social reading** for Codex returns the exchange in order. It might identify 
 
 ## Social reading
 
-The caller names the participant and selects the events to assess. Each component that evaluates one question is called a judge. Recognition examines one event at a time. Addressee and classification judges use the surrounding messages as evidence. Judges have read-only access to records.
+The caller names a participant and selects the events. A **judge** assesses one question. Recognition examines the supplied event in isolation. Addressee and classification judges use the surrounding conversation. Judges have read-only access to the records.
 
 ### Recognise conversation
 
@@ -38,11 +38,13 @@ Report a conversational or non-conversational result when the evidence permits. 
 
 Return a reading that identifies the room, participant and target events. Combine recognition, the requested assessments and supporting records. Express uncertainty in each assessment. For recognition and classification, report scores separately from confidence.
 
+A participant’s role, relationships and involvement can change how a message comes across. Base differences on the supplied evidence. The same exchange may yield identical readings. Perspective can help resolve an ambiguous addressee, but naming a viewpoint never makes that participant the audience. Recognition is independent of perspective.
+
 #### Interpretation
 
 | Sub-capability | Result |
 | --- | --- |
-| Identify addressees | One or more participants, the whole room or an undetermined audience. Use mentions and event relationships as evidence. |
+| Identify addressees | One or more participants, the room or an undetermined audience. Consider names, aliases, mentions and event relationships. A name can refer to someone other than the addressee. |
 | Classify conversational dimensions | A category for each selected dimension, with the events assessed, records used and participant, if any. |
 
 Assess tone by default for the selected messages together and for the full excerpt. Keep the participant’s own contributions in the conversation. Callers can combine dimensions such as intent or urgency with questions they define themselves. Report a separate result for each dimension. The same message can sound playful and irritated. Callers can also request classification independently of a reading.
@@ -51,13 +53,13 @@ Assess tone by default for the selected messages together and for the full excer
 
 Include the excerpt selected under the room’s rules, with event IDs and references to further records. Base each interpretation on the same events and excerpt. Identify which records informed the reading, including relevant room norms or participant roles.
 
-When returning the reading, count the events that follow the last selected event in room order. Include a reference to the latest event in the room, if any.
+Report known edits and deletion notices for each selected event, separately from the original evidence. Identify any changes that could not be checked. Also report the number of later events and the room’s latest event reference when available.
 
 #### Partial results
 
-- Omit an event from interpretation only when the evidence supports a non-conversational result and confidence meets the configured minimum. If recognition fails, is indeterminate or lacks a confidence estimate, still attempt interpretation.
-- Identify unavailable records and distinguish them from a successful query that found no events.
-- Return completed parts and available records. Identify and explain each omission or failure. Include a machine-readable error for each failure.
+- Callers can keep every target eligible for interpretation. When omission is enabled, omit only supported non-conversational results at or above the confidence minimum. A failed or inconclusive recognition still permits interpretation.
+- Preserve each assessment that has its required evidence. Identify missing records and distinguish them from a successful lookup with no matches.
+- Return completed results and available records. Identify each omission or failure. For provider failures indicate whether retrying unchanged could help, including when that is unknown.
 
 ### Configure judges
 
@@ -65,7 +67,9 @@ Set defaults and overrides for recognition, addressees and classifications globa
 
 - Define custom dimensions by their questions and allowed categories. Choose the default dimensions. Configure each assessment independently, even when several share a model request.
 - Set prompts, endpoints, models and options for assessments that use a model. The caller configures the connection to a provider or gateway.
-- Limit the time each judge can spend running and the size of its input. Report a timeout if work waits too long to start.
+- Set time and input limits per judge. Report queue and execution timeouts separately. Configure whether supported notices can skip interpretation independently of the confidence minimum.
+
+Reject credential names in judge options before saving them, including within nested data. The host supplies credentials separately from shared settings.
 
 ## Room
 

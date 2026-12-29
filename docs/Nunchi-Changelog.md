@@ -4,6 +4,10 @@ This changelog records revisions to the capability model. Entries on the same da
 
 ## 29 December 2026
 
+### Participant perspective and caller control
+
+Clarified how perspective affects social readings and how names inform addressee selection. Callers can keep every target eligible. Readings report revisions per target and preserve assessments with sufficient evidence. Provider errors indicate whether a retry may help. Judge options reject credential names at any depth. The seven capabilities are unchanged.
+
 ### Social readings
 
 Removed the situation summary from readings, judge settings and evaluation criteria. The caller draws conclusions from the original exchange, likely addressees and selected classifications. Tone still covers both the eligible targets together and the full excerpt. The model retains seven capabilities and two interpretation sub-capabilities.

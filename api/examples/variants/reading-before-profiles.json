@@ -169,7 +169,18 @@
           "room_id": "Review",
           "event_id": "reply"
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Review",
+            "event_id": "reply"
+          },
+          "edits": [],
+          "deletions": []
+        }
+      ]
     }
   }
 }

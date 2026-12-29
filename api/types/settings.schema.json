@@ -126,7 +126,11 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Inclusive confidence minimum for a completed non_conversational finding with evidence and no unresolved contradictions. Missing confidence prevents omission."
+          "description": "When omission is enabled, the inclusive confidence minimum for a completed non_conversational finding with evidence and no unresolved contradictions. Missing confidence prevents omission."
+        },
+        "omit_non_conversational": {
+          "type": "boolean",
+          "description": "Permit omission of supported non-conversational targets at the confidence minimum. False keeps every target eligible. Recognition still runs."
         }
       },
       "additionalProperties": false,
@@ -504,7 +508,30 @@
             "source"
           ],
           "additionalProperties": false,
-          "description": "Inclusive confidence minimum for a completed non_conversational finding with evidence and no unresolved contradictions. Missing confidence prevents omission."
+          "description": "When omission is enabled, the inclusive confidence minimum for a completed non_conversational finding with evidence and no unresolved contradictions. Missing confidence prevents omission."
+        },
+        "omit_non_conversational": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "boolean"
+            },
+            "source": {
+              "enum": [
+                "participant_in_room",
+                "participant",
+                "room",
+                "global",
+                "configured"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "source"
+          ],
+          "additionalProperties": false,
+          "description": "Resolved omission policy before any per-reading override. The built-in value is true."
         }
       },
       "additionalProperties": false,
@@ -714,41 +741,46 @@
       "description": "HTTP(S) base URL with optional path. Exclude user information, query strings and fragments. Keep credentials in the process environment."
     },
     "ModelOptions": {
-      "description": "Non-secret inference parameters. Replace as a unit. Reserved keys invalidate the settings change. Store other keys unchanged. Before sending a model request, check the effective options against the selected connection. A conflict fails only dependent assessments with provider_failed. Stored values remain inspectable.",
+      "description": "Non-secret inference options, replaced as one unit. Reject reserved top-level keys and credential names at any depth before saving. Check protocol compatibility on use.",
       "type": "object",
       "propertyNames": {
         "minLength": 1,
-        "not": {
-          "enum": [
-            "model",
-            "protocol",
-            "messages",
-            "prompt",
-            "input",
-            "instructions",
-            "system",
-            "stream",
-            "tools",
-            "endpoint",
-            "provider",
-            "url",
-            "base_url",
-            "schema_models",
-            "headers",
-            "api_key",
-            "x-api-key",
-            "x-goog-api-key",
-            "key_env",
-            "authorization",
-            "extra_headers",
-            "extra_query",
-            "extra_body",
-            "timeout",
-            "max_retries",
-            "workspace_id",
-            "anthropic-workspace-id"
-          ]
-        }
+        "allOf": [
+          {
+            "$ref": "#/$defs/OptionKey"
+          },
+          {
+            "not": {
+              "enum": [
+                "model",
+                "protocol",
+                "messages",
+                "prompt",
+                "input",
+                "instructions",
+                "system",
+                "stream",
+                "tools",
+                "endpoint",
+                "provider",
+                "url",
+                "base_url",
+                "schema_models",
+                "headers",
+                "extra_headers",
+                "extra_query",
+                "extra_body",
+                "timeout",
+                "max_retries",
+                "workspace_id",
+                "anthropic-workspace-id"
+              ]
+            }
+          }
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/OptionValue"
       }
     },
     "SettingsClearPath": {
@@ -768,7 +800,8 @@
                 "execution_timeout_ms",
                 "queue_timeout_ms",
                 "input_limit_bytes",
-                "omission_min_confidence"
+                "omission_min_confidence",
+                "omit_non_conversational"
               ]
             }
           ],
@@ -850,6 +883,25 @@
           "items": false
         }
       ]
+    },
+    "OptionKey": {
+      "type": "string",
+      "description": "At every depth reject credential names by full ASCII case-insensitive match, allowing hyphen, underscore or no separator between words. Token budgets such as max_tokens are valid.",
+      "not": {
+        "pattern": "^(?:[aA][pP][iI][-_]?[kK][eE][yY]|[xX][-_]?[aA][pP][iI][-_]?[kK][eE][yY]|[xX][-_]?[gG][oO][oO][gG][-_]?[aA][pP][iI][-_]?[kK][eE][yY]|[kK][eE][yY][-_]?[eE][nN][vV]|[aA][uU][tT][hH][oO][rR][iI][zZ][aA][tT][iI][oO][nN]|[pP][rR][oO][xX][yY][-_]?[aA][uU][tT][hH][oO][rR][iI][zZ][aA][tT][iI][oO][nN]|[tT][oO][kK][eE][nN]|[aA][cC][cC][eE][sS][sS][-_]?[tT][oO][kK][eE][nN]|[rR][eE][fF][rR][eE][sS][hH][-_]?[tT][oO][kK][eE][nN]|[bB][eE][aA][rR][eE][rR][-_]?[tT][oO][kK][eE][nN]|[aA][uU][tT][hH][-_]?[tT][oO][kK][eE][nN]|[iI][dD][-_]?[tT][oO][kK][eE][nN]|[cC][lL][iI][eE][nN][tT][-_]?[sS][eE][cC][rR][eE][tT]|[aA][pP][iI][-_]?[sS][eE][cC][rR][eE][tT]|[sS][eE][cC][rR][eE][tT][-_]?[kK][eE][yY]|[pP][aA][sS][sS][wW][oO][rR][dD])$"
+      }
+    },
+    "OptionValue": {
+      "description": "Check object keys through arbitrarily nested objects and arrays. Leave native values unchanged.",
+      "propertyNames": {
+        "$ref": "#/$defs/OptionKey"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/OptionValue"
+      },
+      "items": {
+        "$ref": "#/$defs/OptionValue"
+      }
     }
   }
 }

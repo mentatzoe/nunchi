@@ -42,6 +42,10 @@
           "omission_min_confidence": {
             "value": 1.0,
             "source": "configured"
+          },
+          "omit_non_conversational": {
+            "value": true,
+            "source": "configured"
           }
         },
         "addressees": {
@@ -114,7 +118,7 @@
         "dimensions": {
           "tone": {
             "value": {
-              "question": "How does the wording come across in this conversation?",
+              "question": "How does the wording come across in this conversation to the specified participant, if any?",
               "categories": [
                 "matter_of_fact",
                 "warm",

@@ -201,7 +201,27 @@
           "room_id": "Trivia",
           "event_id": "question"
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "offer"
+          },
+          "edits": [],
+          "deletions": []
+        },
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "question"
+          },
+          "edits": [],
+          "deletions": []
+        }
+      ]
     }
   }
 }

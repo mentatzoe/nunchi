@@ -56,8 +56,8 @@ sequenceDiagram
     R->>J: Interpret with the shared excerpt
     J-->>R: Results or errors by part
     Note over R,S: Fresh read transaction
-    R->>S: Count events after the target
-    S-->>R: Count and latest reference
+    R->>S: Check targets and later events
+    S-->>R: Changes, count and latest reference
     R-->>C: Reading package
 ```
 
@@ -158,7 +158,7 @@ The target is Alice’s question. The calls that need context use a window of th
 | `fetch_excerpt` | Locate the question and scan backwards for three events. Return the offer, reply and question in order. No judge runs. |
 | `recognise` | Assess Alice’s question in isolation. Include any trigger and links without following the links. |
 | `classify` | Give the tone judge all three messages and assess the question. Skip recognition, even if the target is a notice. |
-| `request_reading` | Recognise the question. For a conversational result with default settings, assess the addressee, target tone and excerpt tone for Codex. Refresh the count and latest reference. |
+| `request_reading` | Recognise the question. For a conversational result with default settings, assess the addressee, target tone and excerpt tone for Codex. Check each target for changes and refresh later activity. |
 
 After all three writes succeed, send the following request as one line. The example is expanded for readability.
 
@@ -220,15 +220,21 @@ Use the same private interfaces for individual and combined requests. The adapte
 
 ## Preparing a reading
 
-Pin the store, room generation, endpoint configuration and effective settings for a request. Capture the final target’s version in the same snapshot as the targets. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
+Pin the store, room generation, endpoint configuration and effective settings for a request. Capture each target’s version in the same snapshot as the targets. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
 
 Include room purpose and norms, viewpoint, authors, explicitly mentioned participants and their memberships in this room for interpretation. Close the read transaction before assessment. Judges share immutable evidence without database or tool access. For all three excerpt operations, compute `missing` against the final returned events. Deduplicate absent outgoing targets and absent profiles for author, mention and viewpoint IDs. Distinguish known targets outside the window, lookup errors and absent optional data. For addressees, also supply the relevant name matches described below.
 
 ### Selecting the assessments
 
-Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Omit a target if and only if recognition completed, the category is `non_conversational`, `evidence` contains a supporting observation, `contradictions` is empty and numeric `confidence` reaches the inclusive minimum. The judge reports observations grounded in the supplied event. The coordinator tests the fields without reinterpreting the text. Score and gaps alone cannot trigger or prevent omission.
+Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Resolve `omit_non_conversational` from the call, then recognition settings, then true. Omit a target if and only if the flag is true, recognition completed, the category is `non_conversational`, `evidence` contains a supporting observation, `contradictions` is empty and numeric `confidence` reaches the inclusive minimum. The judge reports observations grounded in the supplied event. The coordinator tests the fields without reinterpreting the text. Score and gaps alone cannot trigger or prevent omission.
 
-Create one job per requested, eligible assessment with a defined question. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. For the audience job, match literal stored names at word boundaries in the selected text, including names preceded by @. Use the room’s current members and recorded authors with profiles from the same snapshot. Do not import later messages as evidence. Include IDs already established by the supplied evidence. Pass only matching identities and relevant memberships. Keep candidates separate from caller selectors and recognition.
+Identify the audience per eligible target. Classify the eligible targets together for each dimension. For tone, also assess the entire returned excerpt.
+
+**Viewpoint.** Supply the participant and relevant profile, membership and involvement as context to each interpretation method. For both tone scopes ask how the wording comes across to that participant. With no viewpoint, use the unqualified tone question. Preserve custom questions and allowed answers. Interpret explicit address from the exchange. Use perspective to resolve audience ambiguity only with supporting evidence. Never pass viewpoint data to recognition.
+
+**Audience candidates.** Use current members and recorded authors with profiles in the same room snapshot. Compare the selected text and every stored name or alias after Unicode NFC normalisation, case folding and NFC again. Match whole names with optional @ and boundaries outside letters, combining marks, numbers and connector punctuation. Preserve original text and IDs. Include identities already established by evidence. Keep every tied ID and relevant membership. Never use later messages or change literal caller selectors.
+
+Test [Korean and Japanese address forms](../evals/README.md#reading-controls) with and without stored aliases. An exact stored alias is eligible. Compare language-specific matching on separate fixtures before adopting automatic rules. A form without a supported match cannot establish an ID by itself.
 
 Standalone classification includes notices. Readings retain notices as context. Apply unrequested and omitted statuses first. Resolve explicit names against the settings snapshot. For each [unknown dimension](../api/README.md#selecting-classification-dimensions), emit a failed target entry with its request index and all effective names. Schedule no job for it. Preserve other results.
 
@@ -240,8 +246,8 @@ For example, an addressee judge configured on a classification-only connection f
 
 Resolve an explicit reply by its indexed key. Keep evidence fetched beyond the window separate and include it in the input budget. Count metadata and messages in the same deterministic UTF-8 JSON encoding for each judge. Model access checks any known context limit for the encoded request, allowing space for instructions and a response. Only social reading can shorten the excerpt. Include candidate metadata in the audience job’s budget. Recompute name matches for the retained text when shortening. Keep tied matches together. Never make a name appear unique by trimming candidates.
 
-1. Protect the entire interval from the earliest target to the last, including intervening events and required metadata. If the window excludes a target, fail the affected jobs with `limit_exceeded`. For `[offer, question]` and a window of two, return both recognitions and the excerpt `[reply, question]`.
-2. Check the protected interval against each job’s limits. Remove only jobs that cannot fit it and report their failures. A recognition job checks its single event independently.
+1. For the requested window, test each job against its subjects. An addressee job needs its own target. A target classification needs all eligible targets, or all selected targets for direct classification. A missing subject gives that job `limit_exceeded` before dispatch. Excerpt tone uses the returned excerpt. The unrequested, omitted and invalid-dimension checks take precedence.
+2. Within that window, protect the interval from the earliest included target through the last, including intervening events and required metadata. Check each remaining job’s budget independently. Fail only jobs unable to fit that interval. Recognition reads its own event independently, even outside the excerpt.
 3. Extend the interval backwards one whole event at a time, including associated metadata, while it fits every remaining job. Freeze the resulting evidence for all interpretation jobs. Return the exact excerpt sent and flag shortening. Retain the selected excerpt if no job can run. Failures after dispatch leave the evidence fixed.
 
 With both of Alice’s messages selected, a full reading with tone as its only dimension returns four interpretation results. It identifies the audience for each message and assesses target tone and excerpt tone. Codex’s reply contributes to excerpt tone and remains available as context for both messages.
@@ -262,7 +268,9 @@ Select the method for each question from the evaluation results. Candidates incl
 
 Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. For readings and direct classifications, collect the distinct record references from inputs delivered to judges that ran. Return this set in `records_used`, including inputs to judges that later failed. Exclude evidence prepared only for jobs that never started. Validate each judgement’s citations against its own input. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets. Resolve audience references only against IDs supplied to that question. With insufficient evidence return `unknown` and supported alternatives. A fabricated ID fails that answer with `invalid_result`. Include any candidate records sent in the overall evidence list.
 
-Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the room’s latest reference even at zero. Include edits and deletions. If the room was deleted or replaced, or the final target’s original version was corrected or erased, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
+Before returning, open a fresh read on the pinned store. Verify schema compatibility and the original room generation. Check each target against its captured version, including omitted targets and readings with no interpretation requested. For each surviving version, traverse incoming `edits` links with a visited set and collect incoming `deletes` links on the target and revisions. Return distinct full references, excluding the target itself, in `target_changes`. Do not follow replies or quotations. Include records already present at the first read and changes since then. Never feed the final check back into assessment.
+
+For a corrected or erased version, report `not_found` on its entry. Count events after the final target and return the latest reference in the same transaction. Only a missing final version invalidates the anchor. A replaced room makes all checks unavailable with `not_found`. A failed check reports `storage_unavailable` instead of an empty result. Preserve the original reading.
 
 **Later event.** The target is Codex’s reply. Alice’s question arrives during assessment. The count is one and the latest reference identifies her question. A forward fetch from the reply retrieves it.
 
@@ -294,13 +302,13 @@ Use the same assessment contract for local and remote methods. For model calls, 
 
 **HTTP.** Pool HTTPX connections per trusted binding. Append the protocol path once, preserving the base path and version prefix. Send one non-streaming POST with the exact model ID. Each request stands alone. Keep conversation history in Nunchi and send only the selected evidence. Never link a previous response or interaction, start an agent or invoke tools.
 
-**Stored options.** At save time, check [ModelOptions](../api/types/settings.schema.json). A reserved key rejects the change with `-32602`. Keep this check independent of installed adapters. Callers may save options before defining a connection and inspect them after replacing it.
+**Stored options.** Validate [ModelOptions](../api/types/settings.schema.json) before writing. Walk objects and arrays. At every object reject full credential names under the schema’s case and separator rules. Other reserved transport keys are checked at the top level. Reject the whole patch with `-32602`, `reserved_option` and a pointer to the first offending key. Never echo the value. Recheck before returning or dispatching stored options. Invalid existing data must not be returned, logged or sent to a provider.
 
 **Effective options.** The adapter checks the resolved options before encoding. Construct the request from trusted fields. Check for collisions with the adapter’s request fields, including nested controls. Options cannot alter evidence, instructions, tools, history, output structure, routing or transport. Reject conflicts locally with `provider_failed` for the affected job. For example, block automatic truncation on Responses, replacement of `state` on Decisions and presets that can inject instructions or tools. Keep the settings intact.
 
 Pass non-conflicting native inference values unchanged, inside `generation_config` for Gemini Interactions and at the top level otherwise. Leave model-specific acceptance to the endpoint. Use `option_rejected` only for an explicit rejection of an option by the provider. Do not silently drop or translate parameters.
 
-**Failures.** A transport error or request rejection gives `provider_failed` to each dependent job. For a complete response, map answers by key. A missing, invalid or refused answer gives `invalid_result` only for its question. A whole-response refusal, truncated reply or unreadable envelope gives `invalid_result` to every dependent job. Never extract a judgement from reasoning, tool calls or echoed input. Independent results stand.
+**Failures.** Map a transport failure or rejection to `provider_failed` on each dependent job. Attach the same [reason and retry indication](../api/README.md#interpreting-assessment-results) to each. Local validation failures send no request. Use `cause_unknown` unless there is positive evidence for a more specific reason. For a complete response, map answers by key. A missing, invalid or refused answer gives `invalid_result` only for its question. A whole-response refusal, truncated reply or unreadable envelope gives `invalid_result` to every dependent job. Never extract a judgement from reasoning, tool calls or echoed input. Independent results stand.
 
 **Recognition.** Use the same routine for `recognise` and the recognition stage of `request_reading`. Each target is assessed in isolation. Include supplied source, trigger and link fields without resolving links. A method can return `indeterminate`. The omission rule applies equally to all methods.
 
@@ -375,6 +383,7 @@ Capture each judge’s input and use fixed results. Compare the union of input r
 | Run the same requests through all three interfaces | Results, statuses and errors match. References resolve across all three. A reading starts no turn and sends no message. |
 | Pause a judge and import history from another process | The write commits while the model waits. The excerpt stays fixed. Only later events increase the count. |
 | Force a timeout on excerpt tone | Target tone, addressees and records remain available. Only excerpt tone fails. |
+| Exclude the earlier of two targets | Both recognitions run. The earlier audience and combined target tone fail. The later audience and excerpt tone remain independent. |
 | Race a correction with another correction | A stale writer cannot overwrite a committed change. Repeating the winner makes no change. |
 | Race a new revision with erasure | A committed edit changes the confirmation set. An erasure committed first blocks the edit and all replays of erased IDs. |
 | Race two writes or a deletion against a first insert | One record per event ID. A committed event survives a deletion that omitted permission to remove history. |

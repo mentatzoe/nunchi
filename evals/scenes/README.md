@@ -59,7 +59,7 @@ These scenes belong to social interpretation, after [standalone recognition](../
 
 [Transcript data](inputs.jsonl) preserves the participants, room and ordered events for each scene. The original review notes stay outside these records. Blank outcome fields remain unspecified. No scenes have been assigned to development or held-out sets.
 
-The [two expected results](expectations.jsonl) come from the design for scenes [07](transcripts.md#scene-07) and [25](transcripts.md#scene-25). They describe checks on a later reading. The participant’s decision to speak, wait or act is outside the library’s scope. The three-message Trivia walkthrough is separate from the eight events in scene 25.
+The [audience key for 07-address](expectations.jsonl#L1) applies only to Alice’s question (`e11`) in [scene 07](transcripts.md#scene-07). Both [scene 25](transcripts.md#scene-25) selections and [scene 24](transcripts.md#scene-24) are open surveys. See the [evaluation index](../README.md#social-readings-and-classifications) for the exact targets. Speaking, waiting and acting remain caller decisions. The three-message Trivia walkthrough is separate from the eight events in scene 25.
 
 - Individual scene tabs mark 42 scenes approved, matching the published count. The index still lists 49 and 52–55 as under review. The individual tabs determine inclusion. Scene 51 was discarded.
 - Scene numbers and event IDs are preserved. Each scene gets its own room so repeated channel names never join histories. The fixture names serve as participant IDs. Room descriptions omit evaluation instructions and later outcomes.

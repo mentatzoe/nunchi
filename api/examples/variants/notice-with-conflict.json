@@ -197,7 +197,18 @@
           "room_id": "Builds",
           "event_id": "reaction"
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "edits": [],
+          "deletions": []
+        }
+      ]
     }
   }
 }

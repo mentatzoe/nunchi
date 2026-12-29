@@ -126,7 +126,9 @@
             "error": {
               "code": "provider_failed",
               "part": "recognition",
-              "message": "The recognition endpoint was unavailable."
+              "message": "The provider reported a temporary service outage.",
+              "reason": "service_unavailable",
+              "retryable": true
             }
           }
         }
@@ -304,7 +306,18 @@
           "room_id": "Trivia",
           "event_id": "question"
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "question"
+          },
+          "edits": [],
+          "deletions": []
+        }
+      ]
     }
   }
 }

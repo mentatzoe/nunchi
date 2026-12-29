@@ -310,7 +310,21 @@
           "part": "newer_events",
           "message": "The original version of the final target is no longer available."
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Trivia",
+            "event_id": "question"
+          },
+          "error": {
+            "code": "not_found",
+            "part": "target_changes",
+            "message": "The original version of the final target is no longer available."
+          }
+        }
+      ]
     }
   }
 }

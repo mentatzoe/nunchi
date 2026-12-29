@@ -13,6 +13,7 @@
 | [Classification](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | [Dimensions](#settings-and-execution) · [Direct classification and readings](#social-readings-and-classifications) |
 | [Multi-target readings](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | [Evidence and limits](#reading-evidence) · [Mixed targets](#interpretation-eligibility) |
 | [Assessment evaluation](../docs/Nunchi-Plan.md#assessment-evaluation-and-default-selection) | [Methods and windows](#context-and-assessment-methods) · [Four selections](#social-readings-and-classifications) · [42 original scenes](scenes/README.md) |
+| [Participant, name and window controls](#reading-controls) | [Exportable variants](controls.jsonl) · [Reading evidence](#reading-evidence) |
 | [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | [Protocol, parity and failure handling](#execution) |
 | [Release qualification](../docs/Nunchi-Plan.md#release-qualification) | [Installation, recovery, performance and held-out checks](#release) |
 
@@ -141,12 +142,14 @@ Compare `result.recognition` with `result.interpreted_events` and `result.omissi
 | Recognition result | Expected behaviour in `request_reading` |
 | --- | --- |
 | Conversational | Attempt interpretation. |
-| [Supported notice](../api/examples/variants/all-omitted.json) with evidence, no contradictions and confidence equal to or above the minimum | Omit this target and give the reason. Keep the event in the excerpt. |
+| [Supported notice](../api/examples/variants/all-omitted.json) with evidence, no contradictions and confidence equal to or above the minimum | With omission enabled, omit this target and give the reason. Keep the event in the excerpt. |
 | [Empty evidence](../api/examples/variants/notice-without-evidence.json) or [contradictory evidence](../api/examples/variants/notice-with-conflict.json) at confidence `1` | Attempt interpretation even with a high score. |
 | Vary `score`, its basis and an immaterial gap while holding the qualifying result fixed | Eligibility stays the same. Include null score, zero and a small positive value. |
 | Low or missing confidence, indeterminate result or failed recognition | Attempt interpretation. |
 | [Mixed targets](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | Keep the notice in `result.excerpt.events`. Target tone covers the reply alone and excerpt tone covers both. [Classifications-only control](../api/examples/variants/mixed-targets.json). |
-| All targets qualify for omission | Return recognition, reasons and records without running interpretation judges. |
+| Omission enabled and all targets qualify for omission | Return recognition, reasons and records without running interpretation judges. |
+| [Omission disabled](../api/examples/variants/omission-disabled.json) | Repeat the [same notice](../api/examples/variants/all-omitted.json) at confidence 1. Verify identical recognition, no omissions and requested audience and tone jobs. Test the [saved flag](../api/examples/variants/save-omission-policy.json), both request overrides, clearing and restart. |
+| Omission enabled for release | Verify zero skipped clear conversations with the chosen threshold. Never use the disabled control to pass this check. |
 | [Threshold comparison](../docs/Nunchi-Plan.md#omission-threshold) | Compare `1.0` with lower settings. Measure conversations skipped and notices passed to interpretation by type. |
 
 ## Social readings and classifications
@@ -167,6 +170,27 @@ Begin after standalone recognition has been verified. Reserve whole scenes befor
 - **Classification.** Compare `result.classifications` for `scope: "targets"` and the same dimension only when the assessed event lists match. Record method, category, score, score kind and confidence from `assessment.value`. Only a reading includes excerpt tone. Record omissions, unrequested parts, failures and missing values separately.
 
 Only `07-address` has an audience key. Keep all variants of that exchange in the same set. Report the distribution of open interpretations and disagreements without a pass mark. The library’s assessment ends before any decision about speaking or acting.
+
+### Reading controls
+
+Export a row with `python evals/export.py view-neutral` or substitute a case ID below. Use a fresh store for each case. These are synthetic controls and derived variations, separate from the approved scene archive. They exercise the reading contract after recognition verification.
+
+| Case | What to compare |
+| --- | --- |
+| [view-neutral](controls.jsonl#L1) | Same explicit question with two viewpoints. Inspect both scopes, audience and direct classification. |
+| [view-roles](controls.jsonl#L2) | A familiar greeting for a founding member and a newcomer. Survey differences without prescribing sentiment. |
+| [name-case](controls.jsonl#L3) | Lowercase @codex should yield the stored Codex candidate. |
+| [name-alias](controls.jsonl#L4) | A silent participant is addressed by a stored alias. |
+| [name-tie](controls.jsonl#L5) | Retain both matching IDs after folding. An unresolved audience stays unknown. |
+| [name-ko](controls.jsonl#L6) · [name-ko-alias](controls.jsonl#L7) | Compare 민수야 with just 민수 stored and with the address form recorded as an alias. |
+| [name-ja](controls.jsonl#L8) · [name-ja-alias](controls.jsonl#L9) | Compare アリスさん with just アリス stored and with the full form recorded. |
+| [window-quiet](controls.jsonl#L10) · [window-busy](controls.jsonl#L11) · [window-long](controls.jsonl#L12) | Scene 25 through `e8` with 0, 6 or 60 additional events between `e7` and `e8`. |
+
+**Perspective.** Change only the participant within each pair. Fix settings, targets, excerpt and model. Verify identical recognition input and the correct viewpoint for each interpretation, including both tone scopes. Check that the explicit address to Pia stays grounded. Repeat each viewpoint to compare ordinary variation with differences between participants. Inspect unsupported changes and missed contextual differences. An ID change alone requires no change of answer. Repeat with an ambiguous role reference and with no profile. Direct classification without a participant has no assumed viewpoint.
+
+**Names.** Inspect the IDs available to the audience judge. Keep aliases and all tied candidates, preserving the literal message. Separately compare language-specific matching with the baseline on attached endings, false matches inside words and unrelated names. A surface form alone must never create an ID. Confirm literal participant lookup remains unchanged.
+
+**Windows.** Keep the target, settings and original eight messages fixed. Measure retention of `e3` and `e4` across the exported window sizes. Report results by activity level and separate provider shortening. At eight events the quiet case contains both, while the busy case contains neither. These three variants count as one source. Require further independent busy and long sources for both development and held-out runs before choosing a default.
 
 ### Context and assessment methods
 
@@ -324,6 +348,7 @@ Start each sequence with the [Trivia records](../api/examples/record_events.json
 | [Reserved option](../api/examples/variants/reserved-option.json) | Reject `model` inside `options` with `-32602`. Verify the path and unchanged settings. Store non-secret inference values independently of a connection. |
 | [Inherited options](../api/examples/variants/inherited-addressee-options.json) | Apply the [connections](../api/examples/variants/connection-protocols.json), [room overrides](../api/examples/variants/classification-providers.json) and [global options](../api/examples/variants/addressee-options.json). Inspect the provider and options with their sources. Repeat with a different host connection and after restart. |
 | [Local conflict](../api/examples/variants/addressee-option-conflict.json) | Responses cannot use automatic truncation. Expect `provider_failed` on the addressee result, zero calls to its provider and no change to the stored options. Override with `{}` in Trivia and verify the next reading can run. |
+| [Nested credential name](../api/examples/variants/nested-credential.json) | Try mixed case, alternate separators and arrays with a synthetic value. Expect `-32602`, `reserved_option` and the exact key path. No partial save, value in diagnostics or exposure through `fetch_settings`. Preserve valid non-secret options such as `max_tokens`. |
 | Native request fields | Save `state` as an option without a provider. Select Decisions for that dimension in a room. Reject replacement of its evidence before dispatch. On a generative connection, repeat with a preset that can inject instructions or tools and a nested option that changes output format. Check unrelated jobs and saved settings. |
 | [Provider rejection](../api/examples/variants/provider-rejects-option.json) | Pass a non-conflicting inference option unchanged. Return an explicit option rejection, then an unrelated provider error. Only the former has reason `option_rejected`. No retry, substitution or lost independent result. |
 | [Schema support](../api/examples/variants/connections.json) | Capture requests for listed and unlisted models on one connection, then the same model on another connection. Verify selection by name and URL. Replace the connection without its list and verify JSON text. Force rejection and invalid output separately. Check call counts and local response validation. |
@@ -352,12 +377,14 @@ Start each sequence with the [Trivia records](../api/examples/record_events.json
 | [Events before profiles](../api/examples/variants/excerpt-before-profiles.json) | Store only Alice’s profile. Bob is mentioned, Charlie is the author of a reply. Compare [reading](../api/examples/variants/reading-before-profiles.json) and [classification](../api/examples/variants/classification-before-profiles.json) for Dana with the standalone excerpt. Only the former two also list Dana. Omit the viewpoint in classification and retest. |
 | [Missing references](../api/README.md#supporting-records) | Repeat the same ID across author, mention and viewpoint. Expect one entry. Shorten away its sole event and omit the viewpoint. Expect none. Add a sparse profile, omit an author ID and include a name only in text. None creates a missing reference. Inject a lookup failure and check `errors`. Compare absent and out-of-window links. |
 | [Latest event](../api/examples/request_reading.json) | Check the final target at zero, a [later arrival](../api/examples/variants/later-message.json) and an [unavailable count](../api/examples/variants/room-replaced.json). |
+| [Edited and deleted target](../api/examples/variants/changed-target.json) | Include direct and chained edits and deletion notices before and during assessment. Check references per target, including omitted targets. Exclude replies, quotes and later payloads. Preserve the original excerpt and citations. |
+| [Changed earlier target](../api/examples/variants/changed-first-target.json) | Correct the first target while the final target is stable. Verify a per-target error and valid count. Repeat after erasure, room replacement and a storage failure. An unavailable check cannot look like empty lists. |
 | [Duplicate targets](../api/README.md#ambiguity-and-retries) | Select the same event by ID and text out of sequence. Resolve first, deduplicate by reference, then check each result in room order. |
 | [Shared excerpt](../api/examples/variants/shortened.json) | Compare `fetch_excerpt` with the reading before input limits. Reduce one limit and verify every interpreting judge receives the exact shortened excerpt reported. |
 | [Judge inputs](../api/examples/variants/mixed-targets.json) | Compare `records_used` with the distinct references delivered to judges. Repeat for `classify`. Check each result’s citations against its own input. Include inputs when a judge fails after starting. Exclude [unused context](../api/examples/variants/window-too-small.json) if no judge received it. |
 | [Unavailable judge](../api/examples/variants/addressee-option-conflict.json) | Give the addressee judge a limit that fits `reply` and `question` but excludes `offer`. Test a known option conflict, an absent credential and an unsupported connection separately. Compare with addressees unrequested. All other jobs must retain the same three events. Then enable a compatible addressee judge and verify shared shortening. |
 | [One target](../api/examples/request_reading.json) and [two targets](../api/examples/variants/two-messages.json) | Inspect separate and shared requests. Change target tone from `question` to `[offer, question]`. Excerpt tone always covers `[offer, reply, question]`. Both judges see the same three messages. Assert the event references even when the categories agree. |
-| [Protected context](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | Keep both targets and the intervening event or report the limit |
+| [Two targets and a short window](../api/examples/variants/partial-window.json) | Expect recognitions for both targets, an audience for `question` and excerpt tone over `[reply, question]`. Only the audience for `offer` and target tone over `[offer, question]` fail with `limit_exceeded`. Check no model calls for the failed jobs. |
 
 [Back to index](#nunchi-evaluation-index)
 
@@ -370,6 +397,7 @@ Start each sequence with the [Trivia records](../api/examples/record_events.json
 | [Providers](../docs/Nunchi-Design.md#contract-tests) | Credentials, endpoint changes and invalid results |
 | [Selecting parts](../api/examples/variants/recognition-only.json) | Compare omitted `parts`, `parts: []` and each of `addressees` and `classifications` alone. Check `unrequested` separately from `failed` and `omitted`. Reject `dimensions: []`. |
 | [Judge failures](../api/examples/variants/recognition-failed.json) | Simulate individual failures and total failure for `recognise`, `request_reading` and `classify`. Each operation returns `result` with individual errors even when all judges fail. An unresolved target returns a top-level error. |
+| [Temporary outage](../api/examples/variants/recognition-failed.json) · [missing credential](../api/examples/variants/missing-credential.json) · [unknown cause](../api/examples/variants/provider-unknown.json) | Check `retryable` is true, false and null respectively. Check throttling, local conflicts and explicit rejection separately. Verify the same mapping at call level, no retries and no raw upstream text. |
 | [Individual refusal](../api/examples/variants/excerpt-tone-refusal.json) | Return a valid target answer and a refusal for excerpt tone in reverse order. Expect `invalid_result` for excerpt tone alone. Refuse the whole response next. Both fail and an independent addressee assessment succeeds. Repeat for each supported shared format. |
 | [Partial results](../docs/Nunchi-Design.md#comparing-assessments) | Invalid category vs failed shared request |
 | [Response validation](../docs/Nunchi-Technical-Design.md#verifying-assessment-execution) | Omitted keys, structured output, JSON text and endpoint isolation |

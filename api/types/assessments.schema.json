@@ -721,7 +721,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Count and latest reference after the last target in room order. An erased or corrected anchor makes the original anchor version unavailable. Use fetch_related_events to inspect channel edits and deletion notices."
+      "description": "Room activity after the final target, independent of target_changes. Correcting or erasing the anchor makes the count unavailable."
     },
     "Reading": {
       "type": "object",
@@ -798,7 +798,8 @@
           "items": {
             "$ref": "#/$defs/Addressee"
           },
-          "minItems": 1
+          "minItems": 1,
+          "description": "Likely audience per target. Viewpoint evidence may resolve ambiguity but does not make the participant the audience."
         },
         "classifications": {
           "type": "array",
@@ -806,10 +807,19 @@
             "$ref": "#/$defs/ReadingClassification"
           },
           "minItems": 1,
-          "description": "Assess the eligible targets together for each selected dimension. For tone, also assess the entire excerpt, including messages by the viewpoint participant. Each result identifies its own subject events."
+          "description": "Assess eligible targets together. For tone also assess the full excerpt, including the viewpoint participant’s own contributions. Use relevant evidence about the participant for both scopes. Never infer a difference from ID alone."
         },
         "newer_events": {
           "$ref": "#/$defs/NewerEvents"
+        },
+        "target_changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TargetChange"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "One entry per distinct target in target order, including omitted targets. Checked alongside newer_events. These references never extend the excerpt or enter the original judgements."
         }
       },
       "required": [
@@ -824,7 +834,8 @@
         "recognition",
         "addressees",
         "classifications",
-        "newer_events"
+        "newer_events",
+        "target_changes"
       ],
       "additionalProperties": false,
       "description": "Recognition for each target, selected addressee and classification results, and the conversation records for the caller to interpret. The original excerpt includes the viewpoint participant’s own contributions."
@@ -1019,6 +1030,72 @@
               }
             }
           }
+        }
+      ]
+    },
+    "TargetChange": {
+      "description": "At the final check, report known edit and deletion references for the target and its revisions. Empty lists mean checked and none found. An error makes the check unavailable.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "../types/records.schema.json#/$defs/EventRef"
+            },
+            "edits": {
+              "type": "array",
+              "items": {
+                "$ref": "../types/records.schema.json#/$defs/EventRef"
+              },
+              "uniqueItems": true
+            },
+            "deletions": {
+              "type": "array",
+              "items": {
+                "$ref": "../types/records.schema.json#/$defs/EventRef"
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "event",
+            "edits",
+            "deletions"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "../types/records.schema.json#/$defs/EventRef"
+            },
+            "error": {
+              "allOf": [
+                {
+                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "storage_unavailable",
+                        "not_found"
+                      ]
+                    },
+                    "part": {
+                      "const": "target_changes"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "event",
+            "error"
+          ],
+          "additionalProperties": false
         }
       ]
     }

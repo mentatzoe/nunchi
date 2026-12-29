@@ -171,7 +171,18 @@
           "room_id": "r_42",
           "event_id": "m_104"
         }
-      }
+      },
+      "target_changes": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "r_42",
+            "event_id": "m_104"
+          },
+          "edits": [],
+          "deletions": []
+        }
+      ]
     }
   }
 }

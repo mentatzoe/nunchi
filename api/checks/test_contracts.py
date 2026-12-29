@@ -99,7 +99,7 @@ class Exchanges(ContractCase):
                 req, res = pair["request"], pair["response"]
                 valid = path.stem not in {
                     "invalid-params", "unsavable-window", "incomplete-provider", "unsafe-provider",
-                    "reserved-option", "partial-provider-clear", "unsupported-scope"
+                    "reserved-option", "nested-credential", "partial-provider-clear", "unsupported-scope"
                 }
                 self.check("requests", req, valid)
                 self.check("responses", res)
@@ -155,7 +155,7 @@ class Exchanges(ContractCase):
         if method == "classify":
             self.assertNotIn("recognition", result)
         else:
-            for key in ("recognition", "addressees"):
+            for key in ("recognition", "addressees", "target_changes"):
                 self.assertEqual([r["event"] for r in result[key]], targets)
             newer = result["newer_events"]
             self.assertEqual("count" in newer, "latest" in newer)
@@ -169,7 +169,8 @@ class Exchanges(ContractCase):
                 assessment = item["assessment"]
                 value = assessment.get("value", {})
                 minimum = settings["recognition"]["omission_min_confidence"]["value"]
-                qualifies = (assessment["status"] == "completed"
+                qualifies = (args.get("omit_non_conversational", True)
+                             and assessment["status"] == "completed"
                              and value["category"] == "non_conversational"
                              and bool(value["evidence"])
                              and not value["contradictions"]
@@ -330,6 +331,8 @@ class Protocol(ContractCase):
                         data["path"] = lookup_paths[method]
                     if code == 1008 and method == "record_events":
                         data["processed"] = []
+                    if code == 1005:
+                        data.update(reason="cause_unknown", retryable=None)
                     if code == 1007:
                         data["phase"] = "queue"
                     err = {"code": code, "message": "Test failure", "data": data}
