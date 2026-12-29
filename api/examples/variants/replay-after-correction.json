@@ -1,0 +1,49 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 182,
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": [
+        {
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        },
+        {
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:09Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 182,
+    "result": [
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "status": "id_conflict",
+        "message": "The supplied event differs from the stored record."
+      },
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "status": "already_present"
+      }
+    ]
+  }
+}

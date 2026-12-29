@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "erase_event · request",
+  "description": "Permanently remove the specified event and its confirmed revisions from this store. Keep their keys reserved against replay. Use record_deletion to preserve a channel notice instead.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "erase_event"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/records.schema.json#/$defs/EventRef"
+          },
+          "uniqueItems": true,
+          "description": "Exact set of other event references reaching this event through edits links. Use [] when there are none. Exclude deletion notices, replies and quotes unless they are themselves revisions."
+        }
+      },
+      "required": [
+        "event",
+        "revisions"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

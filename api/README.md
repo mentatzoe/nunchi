@@ -1,8 +1,8 @@
 # Nunchi API
 
-The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
+The [design](../docs/Nunchi-Design.md#public-interface) defines 23 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
-[Interpreting assessment results](#interpreting-assessment-results) · [Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Classification dimensions](#selecting-classification-dimensions) · [Recovery](#recovering-from-errors) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Interpreting assessment results](#interpreting-assessment-results) · [Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Event correction and erasure](#correcting-and-erasing-events) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Classification dimensions](#selecting-classification-dimensions) · [Recovery](#recovering-from-errors) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -31,6 +31,8 @@ The first example for each record operation uses Discord’s Games Night server 
 | [`record_events`](../docs/Nunchi-Design.md#record_events) | [Request](requests/record_events.schema.json) · [Response](responses/record_events.schema.json) | [Record messages](examples/variants/record-for-lookup.json) · [Trivia](examples/record_events.json) |
 | [`record_edit`](../docs/Nunchi-Design.md#record_edit) | [Request](requests/record_edit.schema.json) · [Response](responses/record_edit.schema.json) | [Stored message](examples/variants/edit-by-id.json) · [Trivia](examples/record_edit.json) |
 | [`record_deletion`](../docs/Nunchi-Design.md#record_deletion) | [Request](requests/record_deletion.schema.json) · [Response](responses/record_deletion.schema.json) | [Stored message](examples/variants/deletion-by-id.json) · [Trivia](examples/record_deletion.json) |
+| [`correct_event`](../docs/Nunchi-Design.md#correct_event) | [Request](requests/correct_event.schema.json) · [Response](responses/correct_event.schema.json) | [Repair the timestamp](examples/correct_event.json) |
+| [`erase_event`](../docs/Nunchi-Design.md#erase_event) | [Request](requests/erase_event.schema.json) · [Response](responses/erase_event.schema.json) | [Erase the question and its edit](examples/erase_event.json) |
 
 ### Retrieval and windows
 
@@ -70,7 +72,7 @@ The caller supplies the evidence available to it. Nunchi preserves the records a
 | Configure judges | [Set](examples/set_judge_settings.json) and [inspect](examples/fetch_settings.json) each judge’s settings globally, by room, by participant or by both. Select [dimensions](examples/variants/custom-dimension.json), prompts, model, options, input size and time limits. Queue and execution timeouts identify the phase. |
 | Manage rooms | [Store a room](examples/variants/named-room.json) by ID. Update supplied details, norms and parent independently. [Clearing metadata](examples/variants/room-clear.json) preserves history. |
 | Manage participants | [Shared names and accounts](examples/variants/named-participant.json) belong to the profile. Roles belong to individual rooms. [Removing one membership](examples/variants/remove-membership.json) leaves the other memberships intact. |
-| Manage events | [Import events](examples/variants/import-without-type.json) once per room and event ID. Preserve available evidence, sequence at tied times and unresolved links. Each [edit](examples/record_edit.json) or [deletion](examples/record_deletion.json) adds a linked event and retains earlier content. |
+| Manage events | [Import events](examples/variants/import-without-type.json) once per room and event ID. Preserve available evidence, sequence at tied times and unresolved links. Each [edit](examples/record_edit.json) or [deletion](examples/record_deletion.json) adds a linked event and retains earlier content. [Repair an import](examples/correct_event.json) or [erase stored events](examples/erase_event.json) explicitly. |
 | Fetch records | [Fetch](examples/fetch.json) returns related references. List [rooms](examples/list_rooms.json) and [participants](examples/list_participants.json), [follow links](examples/fetch_related_events.json), [page through a fixed search](examples/variants/next-page.json) or select a [window](examples/fetch_excerpt.json). Every event counts. Distinguish [empty results](examples/variants/search-empty.json) from failed lookups. |
 
 **Evidence in a result.** For `request_reading` and `classify`, top-level `records_used` lists each record supplied to any judge that ran, once. A judge that fails after receiving its input still counts. A job rejected before it starts contributes nothing. Each judgement’s own `records_used` lists the records it cites. An empty list means no individual citations. Neither list establishes what a remote model attended to.
@@ -119,7 +121,7 @@ python -m pip install -r api/checks/requirements.txt
 python -m unittest discover -s api/checks -v
 ```
 
-The checks load the local schemas and match requests to replies by ID. The [recovery checks](checks/test_recovery.py) verify error locations, suggested corrections, scope constraints and preservation of independent results in the examples. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [record and provider checks](checks/test_core.py) cover record updates, import failures, provider selectors and three successive `fetch` retries. The [path and settings checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
+The checks load the local schemas and match requests to replies by ID. The [event administration checks](checks/test_event_administration.py) cover exact identities, stale changes, confirmed revisions and replay. The [recovery checks](checks/test_recovery.py) verify error locations, suggested corrections, scope constraints and preservation of independent results in the examples. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [record and provider checks](checks/test_core.py) cover record updates, import failures, provider selectors and three successive `fetch` retries. The [path and settings checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
 
 To rebuild the offline review from this checkout, run `python api/review/render.py`. It writes `Nunchi-API-review.html` under `build/`. The first example link in each operation row above determines which exchange appears expanded. To check an existing copy, run `python api/checks/test_review.py path/to/Nunchi-API-review.html`.
 
@@ -137,7 +139,7 @@ Use JSON Schema Draft 2020-12. Load each document from its file URI, resolve rel
 | One item in an accepted import | Resolve `#/$defs/event` within [record_events](requests/record_events.schema.json). |
 | Shared definitions | [Selectors](types/selectors.schema.json) · [Records and windows](types/records.schema.json) · [Assessments](types/assessments.schema.json) · [Settings](types/settings.schema.json) · [Protocol and errors](types/rpc.schema.json) |
 
-Each of the 21 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. Separate lines and JSON-RPC batches allow concurrent execution. Wait for a successful reply before sending a dependent call, including after a store change.
+Each of the 23 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. Separate lines and JSON-RPC batches allow concurrent execution. Wait for a successful reply before sending a dependent call, including after a store change.
 
 The schemas describe shape. Check identity, ordering, field interactions and stored state using the rules below and the linked operation specifications. For example, the schema accepts two event references from different rooms so the operation can return `invalid_input` for that selection. A valid schema alone cannot establish whether either record exists.
 
@@ -410,8 +412,45 @@ Invoke `nunchi <operation>` with the operation’s JSON params on standard input
 - IDs are non-empty, case-sensitive strings supplied by the caller. Copy a typed reference into [fetch](examples/fetch.json). An event key includes its room. A membership in `records_used` identifies a participant and a room. Retrieve it through the profile or room member list.
 - [Room and participant updates](#updating-rooms-and-participants) merge only supplied fields. A missing kind stays unknown.
 - [Write events](examples/record_events.json) in one named room. An item may repeat its room ID for replay. A mismatch fails that item. Timestamps have explicit offsets and up to six fractional digits. Apply the [event ordering rules](#event-evidence). Compare ordered lists as given. Missing event lists mean empty lists.
-- An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. The original and every supplied revision remain searchable and eligible for later model requests. Use `fetch_related_events` to inspect changes to an original. A reading ends at its last target. Its `newer_events` count cannot identify which event changed. The API removes stored events only with their whole room history. An incorrect import cannot be overwritten by replay.
+- An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. Until explicitly corrected or erased, the original and every supplied revision remain searchable and eligible for later model requests. Use `fetch_related_events` to inspect changes to an original. A reading ends at its last target. Its `newer_events` count cannot identify which event changed. To repair or erase a stored record, use the event administration operations below. An ordinary replay never overwrites data.
 - The default [tool list](examples/tool_definitions.json) contains `fetch`, `list_rooms`, `list_participants`, `search_events`, `fetch_related_events`, `fetch_excerpt`, `fetch_settings`, `recognise`, `request_reading` and `classify`. An explicit list replaces it. The caller controls registration.
+
+## Correcting and erasing events
+
+| What happened? | Operation | Effect on the original |
+| --- | --- | --- |
+| Alice changed her message in the channel. | [Record an edit](examples/record_edit.json) | Keep the original and the revision. |
+| The channel reports that Alice deleted it. | [Record a deletion](examples/record_deletion.json) | Keep the original and the separate notice. |
+| The importer got the time wrong. | [Correct the event](examples/correct_event.json) | Replace the stored record under the same key. |
+| The caller wants the stored question and its revisions removed. | [Erase the event](examples/erase_event.json) | Remove the confirmed records. Reserve their IDs against replay. |
+
+**Correction.** Use [fetch](examples/fetch.json) to retrieve Alice’s question. Copy `result.record` into `expected` and `replacement`. Change just the timestamp in `replacement` from 18:00:08 to 18:00:09. Send both complete records. Omitting an optional field in the replacement removes it. Both records need at least one time. Keep any automatically supplied registration time to preserve it.
+
+| Stored state | Result of `correct_event` |
+| --- | --- |
+| Already equals the replacement, even if it also equals the expected record | [Retry](examples/variants/retry-correction.json) returns `already_current`. |
+| Equals the expected record | Return `corrected`. Preserve incoming links. Rebuild the outgoing links and update ordering and search. |
+| Differs from both | [Stale correction](examples/variants/stale-correction.json) returns `1001 event_changed`. Fetch again before deciding whether to reapply the change. |
+| Missing or erased | [Missing record](examples/variants/correction-after-erasure.json) returns `1002 not_found`. No event is created. |
+
+[Changing either ID](examples/variants/correction-key-mismatch.json) returns `1001 event_key_mismatch` before comparison. Compare complete values using the same instant and list rules as replay. [Replay after correction](examples/variants/replay-after-correction.json) returns `id_conflict` for the old record and `already_present` for the current one. A correction creates no conversation event.
+
+**Erasure.** In a fresh copy of Trivia, record Alice’s edit and deletion. Use [related events](examples/fetch_related_events.json) to inspect incoming `edits` links. Follow these links through any further edits. Supply the target’s exact reference in `event` and the complete set of other revision references in `revisions`. Use [an empty list](examples/variants/erase-single-event.json) when there are none. Order is immaterial. Each reference includes the room. Only explicitly named records can be erased. Confirmation covers the selected IDs, including their current contents at commit time.
+
+| Condition | Result of `erase_event` |
+| --- | --- |
+| Supplied set matches the stored revisions | Return `erased`. Remove the target and all confirmed revisions in one transaction. |
+| [A revision is missing or unexpected](examples/variants/unconfirmed-revision.json) | Return `1001 revision_set_mismatch`. Inspect the current links. Nothing is removed. |
+| [Repeat a completed request](examples/variants/retry-erasure.json) | Return `already_erased`. No further record is removed. |
+| Target never existed | Return `1002 not_found`. No ID is reserved. |
+
+[Fetching the erased question](examples/variants/fetch-after-erasure.json) returns `not_found`. Independent replies, quotations and deletion notices keep their own text and outgoing references. [The deletion notice](examples/variants/links-after-erasure.json) now reports the original as missing. A textual copy in another event remains until separately erased.
+
+Keep only the erased keys as replay guards for the life of this store, including after a room is recreated. [Reimporting an erased ID](examples/variants/replay-after-erasure.json) or [adding an edit to it](examples/variants/edit-after-erasure.json) fails with `invalid_input` and reason `event_erased`. Other import items proceed. The same restriction applies to a correction that would add an `edits` link to an erased key.
+
+**Concurrent reads.** Changes apply to reads started after commit. A changed room’s old [search cursor](examples/variants/cursor-after-repair.json) returns `1001 history_changed`. Start a new search. An earlier reading retains its snapshot. If its final target was corrected or erased, [the later-event check](examples/variants/anchor-removed.json) reports `not_found` for that version. No count is inferred.
+
+The guarantee covers the active Nunchi store. Already started calls can still use their snapshot. The operation cannot retract copies held by callers, providers or backups. It does not promise forensic removal from the underlying storage medium. Neither administrative write is in the default tool list.
 
 ## Updating rooms and participants
 
@@ -451,11 +490,11 @@ The first unprocessed index is the array length, including failed items. Before 
 | [Resume the import](examples/variants/resume-import.json) | Send the original events from index 2 onwards with a new request ID. |
 | [Repair the failed item](examples/variants/repair-import-item.json) | Supply the missing ID and resubmit that event separately. Retain its original timestamp. |
 
-If the reply is lost, replay the original input with the same event IDs and evidence.
+If the import reply is lost, replay the original input with the same event IDs and evidence. Inspect any conflicts or erasures before retrying further.
 
 ## Search and context
 
-[Search](examples/search_events.json) intersects the filters. Match literal text case-sensitively. Include `from_time` and exclude `to_time`. Both `before` and `after` exclude the named event. A positive `limit` caps one page. Follow the returned cursor with the same filters and limit until no cursor remains, even if `limit` was omitted. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query returns `1001` with reason `cursor_mismatch`. Never restart a search silently. A successful empty search returns `{"events": []}`.
+[Search](examples/search_events.json) intersects the filters. Match literal text case-sensitively. Include `from_time` and exclude `to_time`. Both `before` and `after` exclude the named event. A positive `limit` caps one page. Follow the returned cursor with the same filters and limit until no cursor remains, even if `limit` was omitted. Freeze resolved references, time bounds, last-spoke position and visible imports on the first page. Continuation never reinterprets a renamed participant, a relative interval or a moving latest bound. A cursor for a different query returns `1001` with reason `cursor_mismatch`. A correction or erasure in the same room invalidates an otherwise matching cursor with reason `history_changed`. Never restart a search silently. A successful empty search returns `{"events": []}`.
 
 **Saved defaults.** A room ID can select a window before the room is registered. Use `set_excerpt_window` to save a count, duration, `all` or `since_last_spoke` for one room or globally. A saved `since_last_spoke` rule uses `participant_id`.
 
@@ -548,6 +587,9 @@ Check the operation outcome first, then each requested item or assessment. A suc
 | --- | --- |
 | [Invalid parameter](examples/variants/invalid-params.json) or [conflicting changes](examples/variants/overlapping-patch.json) | Correct the indicated field and resubmit the request. Validation happens before any change. |
 | [Ambiguous lookup](examples/variants/multiple-targets-ambiguous.json) | Replace the indicated selector with a candidate reference. No assessment has run. Keep all other targets. |
+| [History changed](examples/variants/cursor-after-repair.json) | Restart without the cursor. A correction or erasure can change the results already seen. |
+| [Correction no longer current](examples/variants/stale-correction.json) | Fetch the event and compare it with the source again. |
+| [Revision set changed](examples/variants/unconfirmed-revision.json) | Inspect all incoming edits again before confirming the new set. |
 | [Changed search](examples/variants/cursor-mismatch.json) | Restore the original query and limit to resume. Removing the cursor starts a fresh search and can include new imports. |
 | [Cancelled import](examples/variants/cancelled-import.json) | Resume at the length of `error.data.processed`. Inspect the earlier statuses for individual failures or conflicts. |
 | [Unknown dimension in a reading](examples/variants/reading-mixed-dimensions.json) | Check the failed entry’s `available_dimensions`. Keep the valid results. |

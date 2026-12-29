@@ -583,7 +583,31 @@
                   "reason",
                   "path"
                 ]
-              }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "reason"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "const": "event_erased"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_input"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ]
+                  }
+                }
+              ]
             },
             "event": {
               "$ref": "#/$defs/EventRef"
@@ -596,7 +620,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "For record_events return one status per processed item in submission order. Cancellation reports the completed prefix in error.data.processed. Report an individual failure at events[i] with its zero-based index. A missing destination room yields not_found. A storage failure after processing starts yields storage_unavailable for the affected item."
+      "description": "Compare against the current stored event, including any explicit import correction. A reserved erased ID or an edits link to one fails with invalid_input and reason event_erased. Unrelated items can still succeed."
     },
     "LookupError": {
       "type": "object",

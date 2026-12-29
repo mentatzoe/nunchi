@@ -1,0 +1,33 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 185,
+    "method": "erase_event",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "revisions": [
+        {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "edit"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 185,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "status": "already_erased"
+    }
+  }
+}

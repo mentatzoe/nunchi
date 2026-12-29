@@ -1,0 +1,55 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 188,
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": [
+        {
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        },
+        {
+          "event_id": "offer",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:00Z",
+          "author_id": "Alice",
+          "content": "I can do it if nobody else wants to?"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 188,
+    "result": [
+      {
+        "status": "failed",
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "error": {
+          "code": "invalid_input",
+          "part": "events[0]",
+          "message": "An erased event cannot be restored or revised.",
+          "reason": "event_erased",
+          "path": "/params/events/0/event_id"
+        }
+      },
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "status": "already_present"
+      }
+    ]
+  }
+}

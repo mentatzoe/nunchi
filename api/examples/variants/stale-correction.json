@@ -1,0 +1,39 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 180,
+    "method": "correct_event",
+    "params": {
+      "expected": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:08Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      },
+      "replacement": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:12Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 180,
+    "error": {
+      "code": 1001,
+      "message": "Fetch the current event and review the correction again. Nothing changed.",
+      "data": {
+        "code": "invalid_input",
+        "part": "correct_event",
+        "reason": "event_changed",
+        "path": "/params/expected"
+      }
+    }
+  }
+}

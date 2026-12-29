@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "correct_event · request",
+  "description": "Repair an import using two complete event records with the same room and event IDs. Apply only if the stored record still matches expected. Use record_edit for a change in the conversation.",
+  "type": "object",
+  "properties": {
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "id": {
+      "$ref": "../types/rpc.schema.json#/$defs/Id"
+    },
+    "method": {
+      "const": "correct_event"
+    },
+    "params": {
+      "$ref": "#/$defs/params"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id",
+    "method",
+    "params"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "params": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "../types/records.schema.json#/$defs/Event",
+          "description": "Complete stored record as returned by fetch. Incoming references are outside the record."
+        },
+        "replacement": {
+          "$ref": "../types/records.schema.json#/$defs/Event",
+          "description": "Complete corrected record, including unchanged fields. Omitted optional fields are removed. Both IDs must match expected."
+        }
+      },
+      "required": [
+        "expected",
+        "replacement"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

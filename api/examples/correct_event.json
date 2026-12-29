@@ -1,0 +1,37 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 178,
+    "method": "correct_event",
+    "params": {
+      "expected": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:08Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      },
+      "replacement": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:09Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 178,
+    "result": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "status": "corrected"
+    }
+  }
+}

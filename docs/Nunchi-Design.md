@@ -29,7 +29,7 @@ Integrations with caller applications are **out of scope**. These include MCP br
 | Section | What it covers |
 | --- | --- |
 | [How Nunchi works](#how-nunchi-works) | From recording an exchange to retrieving or interpreting it |
-| [Public interface](#public-interface) | All 21 operations, their inputs, results and effects |
+| [Public interface](#public-interface) | All 23 operations, their inputs, results and effects |
 | [Domain model](#domain-model) | Records, identity and relationships |
 | [Behavioural specification](#behavioural-specification) | Context selection, interpretation, partial results and errors |
 | [Architecture](#architecture) | Dependencies, storage and concurrent updates |
@@ -104,14 +104,14 @@ A **judge** answers one question about the evidence. The recognition judge sees 
 
 Applications use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) over standard input and output. The caller starts Nunchi and can keep the process open across requests. Each CLI invocation runs the selected operation and exits. A tool definition describes the method and its arguments so the host can invoke it through the same API.
 
-The three interfaces cover the same 21 operations. Each name links to its inputs, result and effects.
+The three interfaces cover the same 23 operations. Each name links to its inputs, result and effects.
 
 | Area | Operations |
 | --- | --- |
 | Set-up | [configure](#configure), [tool_definitions](#tool_definitions) |
 | Manage rooms | [set_room](#set_room), [delete_room](#delete_room) |
 | Manage participants | [set_participant](#set_participant), [delete_participant](#delete_participant) |
-| Manage events | [record_events](#record_events), [record_edit](#record_edit), [record_deletion](#record_deletion) |
+| Manage events | [record_events](#record_events), [record_edit](#record_edit), [record_deletion](#record_deletion), [correct_event](#correct_event), [erase_event](#erase_event) |
 | Fetch records | [fetch](#fetch), [list_rooms](#list_rooms), [list_participants](#list_participants), [search_events](#search_events), [fetch_related_events](#fetch_related_events), [fetch_excerpt](#fetch_excerpt), [set_excerpt_window](#set_excerpt_window) |
 | Recognise conversation | [recognise](#recognise) |
 | Provide social readings | [request_reading](#request_reading), [classify](#classify) |
@@ -155,7 +155,7 @@ Success returns `result`. If the event has never been recorded, the reply carrie
 
 Calls on separate lines can overlap. A JSON-RPC batch guarantees neither order nor atomicity. Wait for success before sending a dependent call. For example, wait for `configure` before writing to a new store and for `record_events` before reading those events. Each accepted call keeps its original configuration until it finishes.
 
-**Cancellation.** All 21 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` signals cancellation of a pending request and receives no response. Send one final reply for the original ID. Ignore cancellation after completion. Retain committed changes. A stopped import reports [processed items](../api/README.md#import-failures) in the original error.
+**Cancellation.** All 23 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` signals cancellation of a pending request and receives no response. Send one final reply for the original ID. Ignore cancellation after completion. Retain committed changes. A stopped import reports [processed items](../api/README.md#import-failures) in the original error.
 
 ### Shared conventions
 
@@ -218,6 +218,14 @@ Supply the original reference and a new event ID. Include the editor, time and r
 
 Supply the original reference and a new event ID. Include the time and actor when known. Record a linked deletion, keep prior content and return its [recording status](#edits-deletions-and-replay).
 
+#### correct_event
+
+Repair an import using the complete expected and replacement records. Keep the same room and event IDs. Return the event reference and `corrected` or `already_current`. If another change has intervened, preserve it and report the conflict.
+
+#### erase_event
+
+Supply the exact event reference and the set of revisions to remove. Return the reference and `erased` or `already_erased`. A mismatch leaves the whole set intact. See [correction and erasure](#correction-and-erasure).
+
 ### Record retrieval
 
 #### fetch
@@ -234,7 +242,7 @@ Given a room, return its participants with their roles and membership metadata i
 
 #### search_events
 
-Search one room by time, author, text or position. Combine all supplied filters. `before` and `after` exclude the named event. Text matching is literal and case-sensitive. Include `from_time` and exclude `to_time`. A positive `limit` caps one page. Continue with the same filters and limit whenever the result contains a `cursor`, even if the caller omitted `limit`. Reject a cursor used with a different search.
+Search one room by time, author, text or position. Combine all supplied filters. `before` and `after` exclude the named event. Text matching is literal and case-sensitive. Include `from_time` and exclude `to_time`. A positive `limit` caps one page. Continue with the same filters and limit whenever the result contains a `cursor`, even if the caller omitted `limit`. Reject a cursor used with a different search. After correction or erasure in that room, return `history_changed` for an otherwise valid cursor. Restart without the cursor.
 
 For “since last spoke”, name the participant. On the first page, resolve the last message before the upper bound, or use the end of history as the anchor. Freeze both ends of the range. If Codex speaks again between pages, the next page still starts after the last result on the preceding page.
 
@@ -510,15 +518,15 @@ Interpretation requires the targets, intervening events and relevant metadata. I
 
 [delete_room](#delete_room) checks for events and deletes the room in one atomic operation. If another caller has already recorded an event, deletion requires an explicit request to remove history.
 
-Nunchi preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
+Recording a channel change preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
 
 **What remains available.** An earlier message can still be searched and sent to a configured judge after a deletion notice. To check for revisions, use `fetch_related_events` with the original reference. A reading of the original excludes later changes from its excerpt. The later-event count cannot identify a revision.
 
-Changing an author or time on replay returns `id_conflict`. Deleting a participant leaves historical authorship intact. The current API removes stored events only by deleting the room with explicit history removal.
+Changing an author or time on replay returns `id_conflict`. Deleting a participant leaves historical authorship intact. To change the stored record, use an explicit correction or erasure.
 
 **Import failures.** Reject a malformed envelope before opening the store. If the store cannot open or pass its initial compatibility check, return `1004 storage_unavailable` for the call. Once processing begins, report [one status per processed item](../api/README.md#import-failures) in submission order. A missing destination room fails that item with `not_found`. Continue after failures. On cancellation, return final statuses in `error.data.processed`. Resume at its length.
 
-Compare all submitted fields on replay. Reuse the original registration time when Nunchi assigned it. Adding a previously absent type changes the event. Later edits and incoming links leave the original unchanged.
+Compare all submitted fields with the current stored record on replay. Reuse the original registration time when Nunchi assigned it. Adding a previously absent type changes the event. Later edits and incoming links leave the original unchanged.
 
 | Status | Effect |
 | --- | --- |
@@ -532,6 +540,18 @@ Suppose Alice edits her question to “Who’s hosting the first round?” and t
 `fetch(question)` still returns “Codex, are you hosting the first round then? What time?” Searches can match the original text. `fetch_related_events(question)` returns both changes. The caller can reconstruct the wording at each point. The history alone cannot establish who saw it.
 
 If a change arrives first, retain its link and report the missing original. If the caller later supplies the original, apply the same ordering rule. Leave unknown text absent. Importing history adds only the supplied events.
+
+### Correction and erasure
+
+Alice changes her question in the channel. Record an edit and preserve both texts. If the channel reports a deletion, record that notice separately. These events describe what participants could have seen.
+
+**Correcting an import.** Suppose the importer recorded Alice’s question one second early. [Correct the timestamp](../api/examples/correct_event.json) by submitting the stored record and its complete replacement. Replace only on a match. If the replacement is already current, the retry succeeds without another write. If neither version matches, fetch the record and review the conflict. A correction creates no message or revision. A replay of the original bad import now conflicts.
+
+**Erasing stored evidence.** [Erase the question and its edit](../api/examples/erase_event.json) by naming both. Discover revisions through incoming `edits` links, following revisions of revisions. Supply an empty list for a single event without edits. A new edit changes the set and stops the erasure until the caller reviews it.
+
+The deletion notice and independent replies or quotations remain. Links to the question report a missing target. Reserve erased keys in this store to prevent restoration by replay, even if a room is recreated. New edits to an erased key fail.
+
+**Visibility.** Subsequent reads see the committed change. Searches with an older cursor in an affected room must restart. Calls already in progress may use their earlier snapshot. Erasure cannot recall content already supplied to a caller, backup or endpoint.
 
 ### Judge settings
 
@@ -641,7 +661,7 @@ sequenceDiagram
 
 The reading ends at Codex’s reply. Alice’s question cannot influence that reading. The result reports one later event and identifies Alice’s question as the latest. A forward fetch from `reply` retrieves it.
 
-Count events after the last target, including edits and deletions. Return the room’s latest event reference even at zero, when it identifies the final target. Check the room still exists in that same read. If the original room is gone, report `not_found` inside `newer_events.error`. A failed read also leaves the count unavailable. Preserve the completed reading.
+Count events after the last target, including channel edits and deletion notices. If correction or erasure removed that version of the final target, report `not_found` in `newer_events.error` and preserve the reading. Return the room’s latest event reference even at zero, when it identifies the final target. Check the room still exists in that same read. If the original room is gone, report `not_found` inside `newer_events.error`. A failed read also leaves the count unavailable. Preserve the completed reading.
 
 **When earlier messages arrive late.** Suppose the application records both of Alice’s messages and requests a reading of her question. Codex’s reply arrives during the call and belongs between those messages. The count stays at zero. It measures events after the question, so it cannot tell the application whether earlier context has changed. To include the reply, request a fresh reading of the question with a three-event window.
 
@@ -671,6 +691,8 @@ Use fixed judge outputs across all three interfaces. Compare results, statuses a
 - **Recognition.** Vary surrounding history and verify identical recognition input. For a supported non-conversational result, omit at the minimum confidence. Attempt interpretation below it, with missing confidence and after indeterminate or failed recognition.
 - **Omissions.** Select a confidently identified notice and a question. Check the reason for omitting the notice. Target tone covers the question alone. Excerpt tone covers both events. With two such notices, verify no interpretation runs.
 - **Readings.** Compare `[question]` and `[offer, question]` with a three-event window. Check which targets receive addressee assessments. Exercise each input limit. Force a timeout for excerpt tone alone. Check that excerpt tone reports `failed` with `timed_out` and target tone reports `completed`. Retain addressees, the summary and the records. Classify the pair directly on two dimensions and expect two results.
+- **Correction.** Correct a timestamp, retry, then submit a stale correction. Verify the ordering, inbound links, conflict and recovery.
+- **Erasure.** Erase a question with its confirmed edit. Retry the import, follow the remaining deletion notice and check fresh assessments after restart.
 - **Settings and tools.** Clear limits and windows to verify precedence. Verify default definitions exclude configuration and writes. Select `delete_room` alone and invoke the returned method through a test host against an empty room.
 - **Providers.** Disconnect the configured endpoint. Expect `provider_failed` without fallback. Return an unsupported category and expect `invalid_result`. Change the base URL in `.env` while a key is present in the environment. Check that neither the key nor the evidence reaches an unauthorised destination.
 - **Storage.** Append a later event and import an earlier one during a reading. Only the later event increases the count. Delete the room during another reading and verify the count is unavailable. After an upgrade, check that an incompatible older process rejects both reads and writes.

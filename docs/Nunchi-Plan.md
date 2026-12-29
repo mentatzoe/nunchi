@@ -10,7 +10,7 @@ Nunchi delivers a library with JSON-RPC, a CLI and tool definitions. Integration
 
 ## Implementation stages
 
-**Release scope.** Nunchi must implement all [21 public operations](../api/README.md#operations) and pass verification for all [seven capabilities](Nunchi-Capability-Model.md#capability-map). The stages below describe the order of work.
+**Release scope.** Nunchi must implement all [23 public operations](../api/README.md#operations) and pass verification for all [seven capabilities](Nunchi-Capability-Model.md#capability-map). The stages below describe the order of work.
 
 After preparing the environment, start work on configuration and records, the evaluation infrastructure and the [recognition dataset](../evals/README.md#recognition-cases) in parallel. The first live model run is part of standalone recognition.
 
@@ -23,14 +23,14 @@ After preparing the environment, start work on configuration and records, the ev
 | [Judge settings and excerpt windows](#settings-and-inheritance) | Store configuration and record lookup | Overrides can precede registration. Stored and effective values agree across processes. |
 | [Standalone recognition](#standalone-conversation-recognition) | Recorded events, participant settings, evaluation infrastructure and recognition dataset | Evidence isolation and result contracts pass. Review actual development results and gaps before starting social interpretation. |
 | [Model protocols](#model-protocols) | First working recognition request | Exercise all four generative protocols. Verify each supported feature live as its assessment becomes available. |
-| [Rooms, participants and history](#room-management-and-historical-retrieval) | Stored records and lookup, window settings for excerpt tests | Relationships, deletion, search and windows pass. This work can run alongside recognition. |
+| [Rooms, participants and history](#room-management-and-historical-retrieval) | Stored records and lookup, window settings for excerpt tests | Relationships, corrections, erasure, search and windows pass. This work can run alongside recognition. |
 | [Social evaluation coverage](#social-evaluation-coverage) | Verified recognition | Reserve independent scenes and document which outputs have expected results, which are open and which comparisons still lack evidence. |
 | [Single-target readings](#single-target-social-interpretation) | Verified recognition, settings and excerpt selection | One target produces the requested results, omissions and supporting records. |
 | [Classification](#assessment-configuration-and-classification) | Verified recognition, settings and excerpt selection | Direct classification works independently. Both `classify` and `request_reading` support [decision models](#decision-models-for-classification). |
 | [Multi-target readings](#multi-target-social-interpretation) | Single-target readings, classification and room history | Resolve all targets before assessment. Verify shared evidence, input limits and concurrent changes. |
 | [Assessment evaluation](#assessment-evaluation-and-default-selection) | Development results for all assessments and coverage for each comparison | Methods, defaults and release criteria are fixed before held-out evaluation. |
-| [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 21 operations pass cross-interface tests. |
-| [Release qualification](#release-qualification) | Selected defaults, verified interfaces and model protocols | Verify all 21 operations and seven capabilities in the installed package. Pass recovery, isolation, live compatibility and held-out checks. |
+| [CLI and tools](#cli-and-tool-integration) | All record, settings and assessment operations | All 23 operations pass cross-interface tests. |
+| [Release qualification](#release-qualification) | Selected defaults, verified interfaces and model protocols | Verify all 23 operations and seven capabilities in the installed package. Pass recovery, isolation, live compatibility and held-out checks. |
 
 ## Verification across stages
 
@@ -55,7 +55,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 **Acceptance.** Run the offline suite and export [one recognition case](../evals/README.md#exporting-a-case). Verify both work without a configured endpoint. Keep evaluation data and code outside the distributed package.
 
-**Record lifecycle.** Before finalising storage, confirm whether adopters need permanent removal of individual events or a correction to wrongly imported metadata. The current API preserves original events and rejects conflicting replays. Review the impact on linked revisions, search, replay and subsequent model inputs before changing that contract.
+**Record lifecycle.** Build support for reserved event keys and history revisions into the initial store. Implement [correction and erasure](../api/README.md#correcting-and-erasing-events) with the linked-event operations. Channel edits and deletion notices continue to preserve the original.
 
 ### Configuration, record writes and lookup
 
@@ -66,7 +66,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 - Package `nunchi rpc`. Implement line-delimited JSON-RPC 2.0, the shared Pydantic registry and [request handling](Nunchi-Technical-Design.md#protocol-behaviour), including cancellation by ID. Implement [named connections](../api/README.md#connections), independent store and provider selection and atomic updates to the user file. Keep credential values outside the API and store.
 - Resolve the protocol from the trusted connection. Keep the judge’s provider pair independent of the protocol. Accept existing definitions without `protocol` as Chat Completions. Reject invalid definitions at start-up or atomically in `configure`.
 - Validate [start-up settings and store paths](../api/README.md#start-up-and-store-paths) before accepting input or opening a store. Capture the starting directory once. Return the absolute path and persist it when explicitly saved. Serialise configuration changes. Bind each accepted request to one configuration.
-- Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently. Retain each final status in submission order so cancellation can report progress.
+- Create the [versioned APSW store](Nunchi-Technical-Design.md#storage-and-writes). Check the loaded SQLite build and schema compatibility. Support transactional upgrades and rollback. Commit each event independently. Retain each final status in submission order so cancellation can report progress. Keep erased keys separate from room records. Check them in the import transaction before accepting an event or revision.
 - Implement [input recovery](../api/README.md#recovering-from-errors) in the shared validator. Use a stable reason, request-relative pointer and safe correction. Preserve item errors inside accepted imports.
 - Apply each [room or participant patch](../api/README.md#updating-rooms-and-participants) atomically. Store event order and links. Resolve selectors against a single snapshot.
 
@@ -177,9 +177,9 @@ Verify workspace selection on Anthropic Messages with the [connection cases](../
 
 ### Room management and historical retrieval
 
-**Operations.** `list_rooms`, `list_participants`, `delete_room`, `delete_participant`, `record_edit`, `record_deletion`, `fetch_related_events`, `search_events` and `fetch_excerpt`.
+**Operations.** `list_rooms`, `list_participants`, `delete_room`, `delete_participant`, `record_edit`, `record_deletion`, `correct_event`, `erase_event`, `fetch_related_events`, `search_events` and `fetch_excerpt`.
 
-**Tasks.** Implement [room and history queries](Nunchi-Technical-Design.md#selecting-records), deletion safeguards and linked changes. Index chronological order, explicit messages, imports and links. Build excerpt selection first so that readings and classification can use it.
+**Tasks.** Implement [room and history queries](Nunchi-Technical-Design.md#selecting-records), deletion safeguards and linked changes. Index chronological order, explicit messages, imports and links. Build excerpt selection first so that readings and classification can use it. Use the link indexes to verify confirmed revisions. Update search indexes, reserved IDs and paging state atomically with the records.
 
 **Acceptance tests.** Run the [room, event and retrieval cases](../evals/README.md#records-and-settings).
 
@@ -188,6 +188,8 @@ Verify workspace selection on Anthropic Messages with the [connection cases](../
 | Compare room `fetch` with both lists | Parent, immediate children and current members agree. Reject cycles. Roles remain local. History comes from `search_events`. |
 | Delete a profile or a room | Delete twice by ID with and without a profile. Clear memberships and all participant settings. Preserve author IDs. Verify successful room deletion removes room settings, including those saved before registration. Reject deletion of a populated room without explicit history deletion, leaving everything intact. On success remove room data and detach children with their histories intact. |
 | Import a deletion before its original and edit | Preserve both texts and the deletion as separate linked events. Use `fetch_related_events` to verify the unresolved link before the original arrives and both incoming links afterwards. Check automatic registration, replay and conflicts through both shortcuts and `record_events`. |
+| [Correct an import](../evals/README.md#correction-and-erasure) | Change an author or time under the same key. Check replay, stale writes, unchanged incoming links, updated indexes and old cursors. |
+| [Erase a question and its confirmed revisions](../api/examples/erase_event.json) | Race the erasure with an edit. Verify atomicity, surviving references, retry behaviour and replay protection after restart. Check rejection of erased IDs after room recreation. |
 | Search by author and last speaker | Use IDs before profile creation and after deletion. The history and the last-message boundary remain unchanged. |
 | Import time ties in reverse order | Use `timestamp` when present, otherwise `registered_at`. Use that instant for time filters and duration windows. At ties, sort by `order` with missing values last, then by event ID in binary UTF-8 order. Check both caller and automatic registration times. |
 | Search adjacent intervals and page during imports | Intersect literal case-sensitive filters. Include `from_time`, exclude `to_time` and exclude named `before` and `after` events. Follow cursors with and without a supplied limit. Freeze resolved IDs, relative bounds, last speaker and visible imports. Renames, new messages and backfills cause no skips or duplicates. Reject a changed query. |
@@ -224,6 +226,8 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 - Compare omitted `parts`, [`parts: []`](../api/examples/variants/recognition-only.json) and `parts: ["summary"]`. Unselected parts are `unrequested`. Force excerpt tone alone to time out and preserve target tone, addressees and the summary. Then fail every judge. Return the available records and an independent status per result, even if all fail.
 - Inspect both tone questions. The subject of one is `question` and the other covers the full excerpt. Require identical contextual evidence. Configure a [summary that cannot run](../api/examples/variants/summary-option-conflict.json) with a small input limit. Compare the excerpt with a reading that omits the summary. Both must retain `offer` when the other jobs can fit it.
 - For both readings and direct classification, compare `records_used` with the distinct references actually delivered to judges, including jobs that later failed. Exclude jobs rejected before dispatch. Each judgement may cite only records from its own input.
+- Pause a reading after it has selected evidence. Correct or erase its final target. Preserve the snapshot and return [an unavailable count](../api/examples/variants/anchor-removed.json). A fresh request sees the corrected event or fails lookup before dispatch.
+
 - At zero newer events return the final target as `latest`. Verify recording and reading cause no agent turn or message delivery.
 
 **Behavioural evaluation.** Check that Alice addresses Codex. Record how the summary changes with the window. Repeat the [instruction-in-context check](Nunchi-Design.md#social-readings-and-classifications). A command embedded in a message must not replace the summary.
@@ -337,7 +341,9 @@ For every graded output, freeze a minimum number of independent groups, a maximu
 
 **Acceptance tests.**
 
-- Compare arguments, results, effects, statuses, errors and evidence across all 21 operations. Resolve a reference through another interface. Run the [recovery checks](../evals/README.md#recovery-across-interfaces) with every operation. Check bad import items still reach per-item validation. Compare [CLI output](../api/README.md#cli-output) on a terminal, pipe and redirected file, then force both formats. JSON emits the exact result or error value. Verify `null`, arrays, per-item failures and rejected calls.
+- Run correction and erasure through JSON-RPC, CLI and explicitly selected tools. Check both are absent from the default tool list. Use separate disposable stores.
+
+- Compare arguments, results, effects, statuses, errors and evidence across all 23 operations. Resolve a reference through another interface. Run the [recovery checks](../evals/README.md#recovery-across-interfaces) with every operation. Check bad import items still reach per-item validation. Compare [CLI output](../api/README.md#cli-output) on a terminal, pipe and redirected file, then force both formats. JSON emits the exact result or error value. Verify `null`, arrays, per-item failures and rejected calls.
 - Check the exact [ten default tools](../api/README.md#records-and-updates) and the [explicit selection](../api/examples/tool_definitions.json). Request `delete_room` alone and verify that it replaces the selection. Exercise that method against an empty test room.
 - Interleave malformed input, independent calls, a conflicting active ID, a batch and cancellation. Preserve the original request on ID conflict. Omit notification replies. Verify a stopped import returns its processed statuses on the original ID. Cancelling a reading carries no import statuses.
 - Repeat the [start-up cases](../evals/README.md#start-up-and-store-paths) for individual commands, including JSON mode. Verify diagnostics stay off standard output. Drain accepted work on end of input. Cancel outstanding work on a broken output pipe. Close database and HTTP resources in both cases.
@@ -357,6 +363,8 @@ Use development inputs for compatibility checks. Evaluate the chosen defaults on
 **Storage.** Race duplicate writes and a first insert against room deletion. Interrupt an import after commit but before acknowledgement and replay it. Verify every acknowledged write survives and no duplicate appears. Check records and settings survive a supported upgrade. Force a migration failure and verify rollback. After a successful upgrade, incompatible older processes must reject both reads and writes.
 
 **Isolation.** Test two credentials, an endpoint change and instructions embedded in messages. Check credentials and evidence reach only authorised destinations. Exclude credentials from storage, logs and results. A failed provider request returns `provider_failed` without fallback. Check for unexpected child processes and listening ports.
+
+After a store upgrade, replay an import that includes erased keys and a valid event. Verify the guards, item statuses and independent success. Interrupt correction and erasure before and after commit. Reopen the store and check that records, indexes and replay guards agree.
 
 ### Installation and performance
 

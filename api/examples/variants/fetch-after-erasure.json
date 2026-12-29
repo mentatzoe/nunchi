@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 186,
+    "method": "fetch",
+    "params": {
+      "reference": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 186,
+    "error": {
+      "code": 1002,
+      "message": "Event not found.",
+      "data": {
+        "code": "not_found",
+        "part": "fetch",
+        "path": "/params/reference"
+      }
+    }
+  }
+}

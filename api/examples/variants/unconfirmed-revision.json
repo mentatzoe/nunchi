@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 184,
+    "method": "erase_event",
+    "params": {
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "revisions": []
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 184,
+    "error": {
+      "code": 1001,
+      "message": "Review the linked edits and supply the exact revision set. Nothing was erased.",
+      "data": {
+        "code": "invalid_input",
+        "part": "erase_event",
+        "reason": "revision_set_mismatch",
+        "path": "/params/revisions"
+      }
+    }
+  }
+}

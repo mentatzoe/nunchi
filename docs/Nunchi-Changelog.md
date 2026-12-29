@@ -2,6 +2,12 @@
 
 This changelog records revisions to the capability model. Entries on the same date follow the order of revision.
 
+## 29 December 2026
+
+### Correcting imports and erasing records
+
+Manage events now includes explicit correction and erasure. A caller can repair an import without changing its identity or erase an event and its confirmed revisions while retaining the rest of the conversation. Recording channel edits and deletion notices still preserves the original. The capability count remains seven.
+
 ## 26 December 2026
 
 ### Application access and model configuration

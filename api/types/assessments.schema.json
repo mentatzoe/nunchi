@@ -721,7 +721,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Count and latest reference in room order after the last target. This is not a revision or erasure check. Use fetch_related_events for edits and deletions."
+      "description": "Count and latest reference after the last target in room order. An erased or corrected anchor makes the original anchor version unavailable. Use fetch_related_events to inspect channel edits and deletion notices."
     },
     "Reading": {
       "type": "object",

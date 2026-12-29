@@ -1,0 +1,39 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 181,
+    "method": "correct_event",
+    "params": {
+      "expected": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:08Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      },
+      "replacement": {
+        "room_id": "Trivia",
+        "event_id": "different",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:09Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 181,
+    "error": {
+      "code": 1001,
+      "message": "Keep the event ID from the stored record. Nothing changed.",
+      "data": {
+        "code": "invalid_input",
+        "part": "correct_event",
+        "reason": "event_key_mismatch",
+        "path": "/params/replacement/event_id"
+      }
+    }
+  }
+}

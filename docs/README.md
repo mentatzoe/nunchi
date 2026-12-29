@@ -11,7 +11,7 @@ Integrations with caller applications are **out of scope**. These include MCP br
 | [Overview](Nunchi-Overview.md) | Product and development status |
 | [Capability model](Nunchi-Capability-Model.md) | Scope and requirements |
 | [Design](Nunchi-Design.md) · [PDF](Nunchi-Design.pdf) | Behaviour, operations and acceptance criteria |
-| [API contracts](../api/README.md) | Request and response schemas, examples for all 21 methods and [defaults and edge cases](../api/README.md#defaults-and-edge-cases) |
+| [API contracts](../api/README.md) | Request and response schemas, examples for all 23 methods and [defaults and edge cases](../api/README.md#defaults-and-edge-cases) |
 | [Technical design](Nunchi-Technical-Design.md) · [PDF](Nunchi-Technical-Design.pdf) | Python, JSON-RPC, storage, assessment and verification |
 | [Implementation plan](Nunchi-Plan.md) | Dependencies, tasks and evaluation sequence |
 | [Changelog](Nunchi-Changelog.md) | Capability model revisions |

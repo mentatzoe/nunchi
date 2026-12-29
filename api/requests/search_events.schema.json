@@ -89,7 +89,7 @@
         "cursor": {
           "type": "string",
           "minLength": 1,
-          "description": "Continue the same search with its original filters and limit. Omit the cursor to begin a new search."
+          "description": "Continue the same search with its original filters and limit. After an event correction or erasure in this room, history_changed requires a fresh search without the cursor."
         }
       },
       "additionalProperties": false,

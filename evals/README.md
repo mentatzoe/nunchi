@@ -8,7 +8,7 @@
 | [Judge settings and excerpt windows](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
 | [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [27 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
 | [Model protocols](../docs/Nunchi-Plan.md#model-protocols) | [Live compatibility by operation](#model-compatibility) · [Failure isolation](#execution) |
-| [Rooms, participants and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
+| [Rooms, participants and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) · [Correction and erasure](#correction-and-erasure) |
 | [Single-target readings](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Context](#context-and-assessment-methods) |
 | [Classification](../docs/Nunchi-Plan.md#assessment-configuration-and-classification) | [Dimensions](#settings-and-execution) · [Direct classification and readings](#social-readings-and-classifications) |
 | [Multi-target readings](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | [Evidence and limits](#reading-evidence) · [Mixed targets](#interpretation-eligibility) |
@@ -283,6 +283,28 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 | [Excerpt boundaries](../api/README.md#search-and-context) | Verify each rule and cap in its permitted directions. Check the first recorded event, inclusive duration and endpoint, exclusive forward anchor and the fallback when the participant never spoke. |
 | [Missing type](../api/examples/variants/excerpt-without-type.json) | Count untyped events in excerpts. Exclude them from typed matches. Only a prior explicit `message` changes the last-spoke boundary. |
 
+### Correction and erasure
+
+[Design](../docs/Nunchi-Design.md#correction-and-erasure) · [API](../api/README.md#correcting-and-erasing-events) · [Implementation stage](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval)
+
+Start each sequence with the [Trivia records](../api/examples/record_events.json) in a fresh store. Use the library’s records, links, statuses and outgoing evidence as observations.
+
+| Exercise | Required result |
+| --- | --- |
+| [Fix the time](../api/examples/correct_event.json) and [repeat](../api/examples/variants/retry-correction.json) | `corrected` then `already_current`. One event, same key, corrected instant. Verify the search bounds and a duration window crossing that instant. |
+| [Replay both versions](../api/examples/variants/replay-after-correction.json) | `id_conflict` then `already_present`. No overwrite. |
+| [Stale correction](../api/examples/variants/stale-correction.json) and [wrong ID](../api/examples/variants/correction-key-mismatch.json) | Distinct reasons and paths. No write or cursor invalidation. Repeat with two competing writers. |
+| Change an imported author and outgoing link | Verify author search, “since last spoke”, both link indexes, and unchanged incoming links. A corrected import adds no channel event. |
+| [Erase one event](../api/examples/variants/erase-single-event.json) | With no revisions, `revisions: []` suffices. Verify absence from fetch, history, text search, excerpts, candidate lookup and new judge inputs. |
+| [Edit](../api/examples/record_edit.json), [deletion notice](../api/examples/record_deletion.json), then [unconfirmed erasure](../api/examples/variants/unconfirmed-revision.json) | Both texts remain available. The caller must confirm the edit. Reject an extra, missing or unrelated reference. |
+| [Confirm the edit](../api/examples/erase_event.json) and [retry](../api/examples/variants/retry-erasure.json) | `erased` then `already_erased`. Neither original nor edit survives. [Fetch](../api/examples/variants/fetch-after-erasure.json) and [correction](../api/examples/variants/correction-after-erasure.json) return `not_found`. |
+| [Surviving link](../api/examples/variants/links-after-erasure.json) | The deletion notice remains. Its target is missing. Repeat with a reply and an independently quoted copy. |
+| [Reimport after restart](../api/examples/variants/replay-after-erasure.json) and [late edit](../api/examples/variants/edit-after-erasure.json) | The erased ID and a new revision fail with `event_erased`. Other items succeed. Repeat after migration and room recreation. |
+| Revision chain and concurrent edits | Follow incoming `edits` transitively, deduplicating keys across rooms. A newly committed edit invalidates a stale set. An erasure committed first blocks a competing edit. |
+| [Resume a search](../api/examples/variants/cursor-after-repair.json) | A changed room returns `history_changed`. An unrelated room, normal import or idempotent retry leaves the cursor usable. |
+| [Modify a reading’s final target](../api/examples/variants/anchor-removed.json) | Complete the prior snapshot, mark the count unavailable and check a new read independently. No erased payload reaches a new assessment. |
+| Restart after interrupted write | The entire change survives or none does. No partial revision set, dangling indexes or missing replay guards. |
+
 ### Settings and execution
 
 | Specification | Check or comparison |
@@ -389,7 +411,7 @@ Record a separate outcome for every claimed combination. A replay, a blocked run
 
 | Case | Expected result |
 | --- | --- |
-| [All 21 operations](../api/README.md#operations) | Add an unexpected parameter to a valid request for each operation. Compare the protocol error and JSON CLI error. Verify the reason, pointer and correction, no side effects and a successful corrected call. Check the exported tool schema catches the same mistake before invocation. |
+| [All 23 operations](../api/README.md#operations) | Add an unexpected parameter to a valid request for each operation. Compare the protocol error and JSON CLI error. Verify the reason, pointer and correction, no side effects and a successful corrected call. Check the exported tool schema catches the same mistake before invocation. |
 | [Partial results](../api/README.md#recovering-from-errors) | Compare JSON and human output for a failed middle item, unknown dimension, rejected model option and unavailable final count. Preserve successes, identify failures and verify no extra provider calls. |
 | [Missing values](../api/examples/variants/incomplete-provider.json) | Verify a missing field points to its supplied container. Test omitted params, keys containing / or ~, and the same failure in a batch. Check diagnostics never echo a credential. |
 | [Interrupted import](../api/README.md#import-failures) | Check the cancellation error and processed items against the [resume case](../api/examples/variants/cancelled-import.json). Separately drop the reply and replay the original evidence with the same IDs. Previously committed events appear exactly once. |

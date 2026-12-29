@@ -33,6 +33,12 @@
           "$ref": "requests/record_deletion.schema.json"
         },
         {
+          "$ref": "requests/correct_event.schema.json"
+        },
+        {
+          "$ref": "requests/erase_event.schema.json"
+        },
+        {
           "$ref": "requests/fetch.schema.json"
         },
         {
@@ -103,6 +109,12 @@
           },
           {
             "$ref": "requests/record_deletion.schema.json"
+          },
+          {
+            "$ref": "requests/correct_event.schema.json"
+          },
+          {
+            "$ref": "requests/erase_event.schema.json"
           },
           {
             "$ref": "requests/fetch.schema.json"

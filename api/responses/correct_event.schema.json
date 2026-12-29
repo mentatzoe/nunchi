@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "correct_event · response",
+  "description": "The same event key identifies the corrected record. A retry with the current replacement returns already_current. A stale comparison leaves the event unchanged.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "id": {
+          "$ref": "../types/rpc.schema.json#/$defs/Id"
+        },
+        "error": {
+          "allOf": [
+            {
+              "$ref": "../types/rpc.schema.json#/$defs/ApplicationError"
+            },
+            {
+              "properties": {
+                "data": {
+                  "properties": {
+                    "part": {
+                      "const": "correct_event"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "$ref": "../types/rpc.schema.json#/$defs/ProtocolFailure"
+    }
+  ],
+  "$defs": {
+    "result": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "../types/records.schema.json#/$defs/EventRef"
+        },
+        "status": {
+          "enum": [
+            "corrected",
+            "already_current"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "status"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

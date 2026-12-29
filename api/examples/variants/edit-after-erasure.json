@@ -1,0 +1,37 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 189,
+    "method": "record_edit",
+    "params": {
+      "original": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "event_id": "late-edit",
+      "timestamp": "2026-12-01T18:01:00Z",
+      "author_id": "Alice",
+      "content": "Who’s hosting the first round?"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 189,
+    "result": {
+      "status": "failed",
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "late-edit"
+      },
+      "error": {
+        "code": "invalid_input",
+        "part": "record_edit",
+        "message": "An erased event cannot be restored or revised.",
+        "reason": "event_erased",
+        "path": "/params/original"
+      }
+    }
+  }
+}

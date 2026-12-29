@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 192,
+    "method": "search_events",
+    "params": {
+      "room_id": "Trivia",
+      "author_id": "Alice",
+      "limit": 1,
+      "cursor": "opaque-page-2"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 192,
+    "error": {
+      "code": 1001,
+      "message": "Room history changed. Start a new search without this cursor.",
+      "data": {
+        "code": "invalid_input",
+        "part": "search_events",
+        "reason": "history_changed",
+        "path": "/params/cursor"
+      }
+    }
+  }
+}

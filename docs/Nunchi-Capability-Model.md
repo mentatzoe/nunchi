@@ -1,6 +1,6 @@
 # Nunchi business capability model
 
-Agreed on 26 December 2026.
+Agreed on 26 December 2026. Event management updated on 29 December 2026.
 
 In a shared conversation, what one person says and what others take them to mean can differ. Nunchi helps applications interpret these social dynamics. **Social reading** distinguishes conversation from notices, identifies likely addressees, describes tone and explains what an exchange may mean for a particular participant. **Room** maintains the conversation history, participant roles and room norms that inform each reading.
 
@@ -85,6 +85,8 @@ Create, update and delete supplied metadata for people, agents and other bots, i
 Record each supplied event once in its room. Preserve its type, author or actor, time, content, mentions, source, trigger and relationships when supplied. Use the caller’s sequence to order events that share a timestamp. Preserve links such as replies, reactions and quotations.
 
 Fill in earlier events in chronological order, including those from before a participant joined. Record supplied edits and deletions as separate events linked to the original. Preserve the original content and each supplied revision.
+
+Allow callers to correct an import error without changing the event’s identity. Allow explicit permanent removal of a stored event and its revisions. Protect erased records against reimport under the same IDs. Treat both operations separately from the edits and deletion notices observed in a conversation.
 
 ### Fetch records
 

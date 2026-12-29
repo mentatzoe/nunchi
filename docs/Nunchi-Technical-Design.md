@@ -4,7 +4,7 @@ Nunchi is a library for interpreting the social dynamics of shared conversations
 
 Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
 
-**Architecture.** A Python process exposes 21 operations through JSON-RPC 2.0 over standard input and output. The host can reuse the process across requests. Local SQLite holds history and settings.
+**Architecture.** A Python process exposes 23 operations through JSON-RPC 2.0 over standard input and output. The host can reuse the process across requests. Local SQLite holds history and settings.
 
 A reading returns separate results for the questions the caller asks. Nunchi can answer them locally, send separate model requests or combine compatible assessments in one request. The result contract is the same in each case.
 
@@ -67,7 +67,7 @@ A possible summary is “Alice may have taken your enthusiasm as an offer to hos
 
 Use one `asyncio` event loop per process. A reader decodes lines. At admission the dispatcher validates the call and captures its process configuration. A single writer serialises complete responses. Continue reading while model requests run so independent calls and cancellation can proceed.
 
-Register each operation with its name, request and result types, effects and handler. Check strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models against the [request and response schemas](../api/README.md) for all 21 operations. Derive tool descriptions and command help from the same contracts. Version the wire contract independently of the store.
+Register each operation with its name, request and result types, effects and handler. Check strict [Pydantic v2](https://pypi.org/project/pydantic/2.14.0/) models against the [request and response schemas](../api/README.md) for all 23 operations. Derive tool descriptions and command help from the same contracts. Version the wire contract independently of the store.
 
 Room manages records. Settings resolves overrides. Social reading coordinates assessments and assembles results. Only storage workers access SQLite. Only the model access code sends requests to model endpoints.
 
@@ -89,7 +89,7 @@ Use a kind tag and string IDs for references in JSON. A caller can copy this ref
 }
 ```
 
-An explicit selection replaces the default list of retrieval, inspection and assessment tools. Only the host registers and invokes the tools. Nunchi returns serialisable definitions.
+An explicit selection replaces the default list of retrieval, inspection and assessment tools. Only the host registers and invokes the tools. Nunchi returns serialisable definitions. Exclude `correct_event` and `erase_event` from the default tool set. Require exact keys on every interface.
 
 Validate the request before dispatch. For `record_events`, validate the room argument and non-empty array first. For JSON inputs, decode the individual records only after this check. Apply the same rule to the tool’s input schema. Otherwise one malformed event could prevent the entire batch from reaching the handler.
 
@@ -107,6 +107,7 @@ Check the SQLite version actually loaded by APSW before opening a store for shar
 | --- | --- |
 | Rooms and participants | Separate tables keyed by the room ID or participant ID supplied by the caller. Store name, platform, server name and ID, and channel ID as optional room fields. Keep the parent reference separate. Memberships use the pair of room and participant IDs. Store extensible metadata as JSON. |
 | Events | Key by room and event ID. Preserve supplied fields, including optional type and times. Track whether registration time was assigned locally. Index room order and explicit messages by author. Keep a monotonic import sequence for paging. |
+| Event changes | Store a version per live event and a history revision per room. Reserve erased room and event ID pairs in a separate store-wide table. Keep no payload or content hash there. |
 | Links | Store one row per supplied link with its source event, position, relation and target key. Index both directions. Enforce a foreign key only on the source so that a target may arrive later. |
 | Settings | Store overrides by scope, judge and field. Use an explicit scope key for global, room, participant and participant-in-room values. Key window overrides by room ID or global scope. Neither settings table requires a room or participant row. |
 
@@ -116,11 +117,25 @@ Create the Trivia room with `set_room` and record Alice and Codex with `set_part
 
 Validate the envelope before storage access. If the initial open or compatibility check fails, return `1004 storage_unavailable` for the call. After admission, keep the same store throughout the import.
 
-Capture one registration instant per batch. Validate each item, then use `BEGIN IMMEDIATE` to lock before reading. Check the destination room inside that transaction. On a new key, use the batch instant for `registered_at` only if both times are absent. Insert the event and links. Commit before reporting `recorded`. Roll back failures individually and continue. Report `invalid_input` for malformed events, `not_found` for a missing room and `storage_unavailable` for a transaction failure. Use `events[i]` for the failed part, counting from zero.
+Capture one registration instant per batch. Validate each item, then use `BEGIN IMMEDIATE` to lock before reading. Check the destination room inside that transaction. Check for erased keys before accepting any write, including delayed revisions. On a new key, use the batch instant for `registered_at` only if both times are absent. Insert the event and links. Commit before reporting `recorded`. Roll back failures individually and continue. Report `invalid_input` for malformed events, `not_found` for a missing room and `storage_unavailable` for a transaction failure. Use `events[i]` for the failed part, counting from zero.
 
-Compare all supplied fields with the first committed version. Reuse a locally assigned `registered_at` on an untimed retry. Compare instants, exact text, objects by field and lists in order. Omitted lists count as empty. Exclude incoming links and import sequence. Equal events return `already_present`. Any difference, including a newly supplied type, returns `id_conflict`.
+Compare all supplied fields with the current committed event. Reuse a locally assigned `registered_at` on an untimed retry. Compare instants, exact text, objects by field and lists in order. Omitted lists count as empty. Exclude incoming links and import sequence. Equal events return `already_present`. Any difference, including a newly supplied type, returns `id_conflict`.
 
 `record_edit` and `record_deletion` construct ordinary events with their own IDs, optional actors and times and links to the original. They use the same writer as imports. A deletion can arrive first. Its link resolves as soon as the original arrives. An author ID likewise survives a missing or deleted profile. `fetch_related_events` searches both link indexes, filters by relation and reports missing keys separately from failed lookups.
+
+### Correcting and erasing events
+
+Use one write transaction for each [administrative operation](../api/README.md#correcting-and-erasing-events). Validate shape before storage access. Compare and change under the same write lock. Roll back on failure. Where cancellation races commit, report a committed result and allow a safe retry.
+
+**Correction.** Reject changed keys before lookup. Compare the complete stored event with `replacement` first, then `expected`, using replay equality. An exact replacement is a no-op. A mismatch against both means `event_changed`. No record means `not_found`. Keep the original import sequence. Replace the payload and outgoing links together, maintaining chronology, author, message and search indexes. Preserve the local registration flag only for an unchanged, locally assigned time.
+
+**Erasure.** Look up the exact key. A previously erased key returns `already_erased` without touching further records. A never-recorded key returns `not_found`. Walk incoming `edits` edges from the target with a visited set. Compare all other reached keys against `revisions` as a set of full references, including room IDs. Reject any mismatch before deleting anything.
+
+Remove the confirmed event rows, their outgoing links and derived index entries. Retain incoming links from surviving records. Insert the reserved keys in the same transaction. Keep these keys across room recreation, restarts and migrations. They are invisible to reads and assessments.
+
+**Replay protection.** For a reserved event key or an `edits` target with a reserved key, return `invalid_input` with reason `event_erased`. For imports report the item and offending `event_id` or link target. For `record_edit` point to `/params/original` when the original was erased. Reject a replacement linking a new revision to an erased original. Independent replies, quotes and deletion notices may still reference missing events.
+
+**Read consistency.** Increment the history revision of each changed room once per transaction. Change the version of a corrected event. A no-op or failure changes neither. Readers keep their original snapshot. New reads exclude removed records. Erasure covers the live store and its indexes. It makes no claim about prior exports, SQLite file remnants, backups or calls already in flight.
 
 ## Concurrent changes and upgrades
 
@@ -172,7 +187,7 @@ Assign each new room a generation ID. Order by `timestamp` or, if absent, `regis
 
 Resolve the room, participant selectors and events in one transaction. For author filters, last speaker, viewpoints and settings, read a supplied ID directly. Only names, accounts and profile retrieval require a profile. Apply [all supplied criteria](../api/README.md#identifying-records) before selecting a latest event. Anchor relative time to request start. Pass resolved IDs to the operation. Apply all search filters together. Match text literally. Exclude the named `before` and `after` events. On page one, resolve both bounds, including “since last spoke”, and capture the highest committed import sequence for the room in that same read.
 
-Return an opaque cursor only if another page exists. Bind it to the store and room generation, normalised filters, resolved IDs and bounds, import sequence ceiling and last returned key. Reject a changed query with `cursor_mismatch` at `/params/cursor`. Validate bindings on continuation. Resume strictly after that key without resolving names, relative times or “last spoke” again. Exclude later imports even if their timestamps fall inside the range. A new search includes them.
+Return an opaque cursor only if another page exists. Bind it to the store, room generation and history revision, normalised filters, resolved IDs and bounds, import sequence ceiling and last returned key. Reject a changed query with `cursor_mismatch` at `/params/cursor`. For the same query and room generation, a changed history revision returns `1001 history_changed` at `/params/cursor`. Normal imports leave the revision alone. Validate bindings on continuation. Resume strictly after that key without resolving names, relative times or “last spoke” again. Exclude later imports even if their timestamps fall inside the range. A new search includes them.
 
 Resolve `through` only on individual reads. Reject it in `set_excerpt_window` during parameter validation. Scan backwards including the anchor or forwards strictly after it. Apply the count, duration, inclusive endpoint or whole-history rule. Cap the result from the anchor outwards. Reverse a backwards scan before returning it. For “since last spoke”, find the named participant’s latest explicit `message` before the anchor and use it as an exclusive lower bound. Use the start of history if none exists. Reject this rule for forward excerpts.
 
@@ -205,7 +220,7 @@ Use the same private interfaces for individual and combined requests. The adapte
 
 ## Preparing a reading
 
-Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
+Pin the store, room generation, endpoint configuration and effective settings for a request. Capture the final target’s version in the same snapshot as the targets. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
 
 Include room purpose and norms, viewpoint, authors, explicitly mentioned participants and their memberships in this room for interpretation. Close the read transaction before assessment. Judges share immutable evidence without database or tool access. For all three excerpt operations, compute `missing` against the final returned events. Deduplicate absent outgoing targets and absent profiles for author, mention and viewpoint IDs. Distinguish known targets outside the window, lookup errors and absent optional data. For addressees, also supply the relevant name matches described below.
 
@@ -247,7 +262,7 @@ Select the method for each question from the evaluation results. Candidates incl
 
 Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. For readings and direct classifications, collect the distinct record references from inputs delivered to judges that ran. Return this set in `records_used`, including inputs to judges that later failed. Exclude evidence prepared only for jobs that never started. Validate each judgement’s citations against its own input. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets. Resolve audience references only against IDs supplied to that question. With insufficient evidence return `unknown` and supported alternatives. A fabricated ID fails that answer with `invalid_result`. Include any candidate records sent in the overall evidence list.
 
-Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the room’s latest reference even at zero. Include edits and deletions. If the room was deleted or replaced, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
+Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the room’s latest reference even at zero. Include edits and deletions. If the room was deleted or replaced, or the final target’s original version was corrected or erased, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
 
 **Later event.** The target is Codex’s reply. Alice’s question arrives during assessment. The count is one and the latest reference identifies her question. A forward fetch from the reply retrieves it.
 
@@ -360,6 +375,8 @@ Capture each judge’s input and use fixed results. Compare the union of input r
 | Run the same requests through all three interfaces | Results, statuses and errors match. References resolve across all three. A reading starts no turn and sends no message. |
 | Pause a judge and import history from another process | The write commits while the model waits. The excerpt stays fixed. Only later events increase the count. |
 | Force a timeout on excerpt tone | Target tone, addressees, summary and records remain available. Only excerpt tone fails. |
+| Race a correction with another correction | A stale writer cannot overwrite a committed change. Repeating the winner makes no change. |
+| Race a new revision with erasure | A committed edit changes the confirmation set. An erasure committed first blocks the edit and all replays of erased IDs. |
 | Race two writes or a deletion against a first insert | One record per event ID. A committed event survives a deletion that omitted permission to remove history. |
 | Upgrade a populated store and inject a migration failure | Failed upgrades restore the prior schema. After success, an incompatible older process rejects reads and writes. |
 | Use two credentials and put instructions in messages | Only authorised destinations receive evidence or credentials. Untrusted content cannot change a judge’s task. |
