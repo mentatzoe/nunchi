@@ -14,7 +14,7 @@
       ],
       "window": 1,
       "parts": [
-        "summary"
+        "classifications"
       ]
     }
   },
@@ -144,7 +144,21 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "method": "model",
+              "score": null,
+              "score_kind": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                }
+              ]
+            }
           }
         },
         {
@@ -158,23 +172,24 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "method": "model",
+              "score": null,
+              "score_kind": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                }
+              ]
+            }
           }
         }
       ],
-      "summary": {
-        "status": "completed",
-        "value": {
-          "text": "The update includes a request to revert a change.",
-          "records_used": [
-            {
-              "kind": "event",
-              "room_id": "Builds",
-              "event_id": "build"
-            }
-          ]
-        }
-      },
       "newer_events": {
         "count": 1,
         "latest": {

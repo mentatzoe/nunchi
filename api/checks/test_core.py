@@ -153,7 +153,7 @@ class Configuration(ContractCase):
                 provider = {"endpoint": url, "model": "m"}
                 self.params("configure", {"provider": provider, "save": True}, False)
                 self.params("configure", {"connections": {"work": {"url": url}}}, False)
-                self.params("set_judge_settings", {"scope": {}, "set": {"summary": {"provider": provider}}}, False)
+                self.params("set_judge_settings", {"scope": {}, "set": {"addressees": {"provider": provider}}}, False)
                 result = example("configure")["response"]["result"]
                 self.check("responses/configure#/$defs/result", dict(result, provider=provider), False)
         for name in ("local-chat", "team-gateway", "https://host.example/team/v1", "http://localhost:8000"):

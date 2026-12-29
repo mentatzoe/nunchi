@@ -123,7 +123,8 @@ class Capabilities(ContractCase):
                 self.assertCountEqual(result["records_used"], expected)
 
         mixed = variant("mixed-targets")["response"]["result"]
-        self.assertCountEqual(mixed["summary"]["value"]["records_used"], mixed["targets"])
+        for tone in mixed["classifications"]:
+            self.assertCountEqual(tone["assessment"]["value"]["records_used"], mixed["targets"])
         small = variant("window-too-small")["response"]["result"]
         self.assertIn("reply", [e["event_id"] for e in small["excerpt"]["events"]])
         self.assertNotIn("reply", [e["event_id"] for e in small["records_used"]])
@@ -259,7 +260,7 @@ class Capabilities(ContractCase):
     def test_each_judge_accepts_partial_overrides_at_each_scope(self):
         for scope in ({}, {"participant_id": "p"}, {"room_id": "r"},
                       {"room_id": "r", "participant_id": "p"}):
-            for judge in ("recognition", "addressees", "summary", "classifications"):
+            for judge in ("recognition", "addressees", "classifications"):
                 limits = {"execution_timeout_ms": 750, "queue_timeout_ms": 100,
                           "input_limit_bytes": 4096}
                 values = ({"tone": {"targets": limits, "excerpt": {"queue_timeout_ms": 200}}}

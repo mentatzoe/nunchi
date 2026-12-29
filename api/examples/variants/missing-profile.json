@@ -247,29 +247,6 @@
           }
         }
       ],
-      "summary": {
-        "status": "completed",
-        "value": {
-          "text": "Alice may be treating the previous enthusiasm as an offer to host. No role information is available for Codex.",
-          "records_used": [
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "offer"
-            },
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "reply"
-            },
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "question"
-            }
-          ]
-        }
-      },
       "newer_events": {
         "count": 0,
         "latest": {

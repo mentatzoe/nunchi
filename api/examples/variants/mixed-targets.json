@@ -19,7 +19,7 @@
       ],
       "window": 2,
       "parts": [
-        "summary"
+        "classifications"
       ]
     }
   },
@@ -225,7 +225,26 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
+            "status": "completed",
+            "value": {
+              "category": "enthusiastic",
+              "method": "model",
+              "score": null,
+              "score_kind": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "reaction"
+                }
+              ]
+            }
           }
         },
         {
@@ -244,28 +263,29 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
+            "status": "completed",
+            "value": {
+              "category": "mixed",
+              "method": "model",
+              "score": null,
+              "score_kind": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                },
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "reaction"
+                }
+              ]
+            }
           }
         }
       ],
-      "summary": {
-        "status": "completed",
-        "value": {
-          "text": "Alice’s “Finally!” may express relief about the build passing.",
-          "records_used": [
-            {
-              "kind": "event",
-              "room_id": "Builds",
-              "event_id": "build"
-            },
-            {
-              "kind": "event",
-              "room_id": "Builds",
-              "event_id": "reaction"
-            }
-          ]
-        }
-      },
       "newer_events": {
         "count": 0,
         "latest": {

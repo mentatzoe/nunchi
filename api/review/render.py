@@ -258,7 +258,11 @@ def introduction():
     )
     recognition = result("recognise")["assessment"]["value"]["category"]
     tone = result("classify")["classifications"][0]["assessment"]["value"]["category"]
-    summary = result("request_reading")["summary"]["value"]["text"]
+    reading = result("request_reading")
+    audience = reading["addressees"][0]["assessment"]["value"]["audience"]
+    participants = ", ".join(names.get(p, p) for p in audience["participant_ids"])
+    tones = {c["scope"]: c["assessment"]["value"]["category"].replace("_", " ")
+             for c in reading["classifications"] if c["dimension"] == "tone"}
     return f"""
     <section id="top">
       <div class="kicker">Nunchi API · JSON-RPC 2.0</div>
@@ -274,8 +278,8 @@ def introduction():
       <div class="compare">
         <a href="#recognise"><code>recognise</code><span>Is the message conversational?</span>
         <b>{escape(recognition)}</b></a>
-        <a href="#request_reading"><code>request_reading</code><span>How might Codex read it?</span>
-        <b>{escape(summary)}</b></a>
+        <a href="#request_reading"><code>request_reading</code><span>Who is addressed? How does the tone compare?</span>
+        <b>{escape(participants)} · {escape(tones["targets"].capitalize())} question · {escape(tones["excerpt"].capitalize())} exchange</b></a>
         <a href="#classify"><code>classify</code><span>What is the message’s tone?</span>
         <b>{escape(tone)}</b></a>
       </div>

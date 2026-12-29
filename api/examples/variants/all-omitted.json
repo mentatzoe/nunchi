@@ -135,10 +135,6 @@
           }
         }
       ],
-      "summary": {
-        "status": "omitted",
-        "reason": "Supported pipeline notice at the configured confidence minimum."
-      },
       "newer_events": {
         "count": 1,
         "latest": {

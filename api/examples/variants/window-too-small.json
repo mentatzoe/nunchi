@@ -19,7 +19,10 @@
       ],
       "window": 2,
       "parts": [
-        "summary"
+        "classifications"
+      ],
+      "dimensions": [
+        "brevity"
       ]
     }
   },
@@ -167,7 +170,7 @@
       ],
       "classifications": [
         {
-          "dimension": "tone",
+          "dimension": "brevity",
           "scope": "targets",
           "events": [
             {
@@ -182,37 +185,15 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
-          }
-        },
-        {
-          "dimension": "tone",
-          "scope": "excerpt",
-          "events": [
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "reply"
-            },
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "question"
+            "status": "failed",
+            "error": {
+              "code": "limit_exceeded",
+              "part": "classifications.targets.brevity",
+              "message": "The selected window excludes the first target. Increase the window to include both messages."
             }
-          ],
-          "assessment": {
-            "status": "unrequested"
           }
         }
       ],
-      "summary": {
-        "status": "failed",
-        "error": {
-          "code": "limit_exceeded",
-          "part": "summary",
-          "message": "The selected window excludes a target."
-        }
-      },
       "newer_events": {
         "count": 0,
         "latest": {

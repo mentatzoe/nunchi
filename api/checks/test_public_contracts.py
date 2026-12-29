@@ -58,7 +58,7 @@ class Connections(ContractCase):
         self.assertEqual(connections[provider["endpoint"]]["protocol"], "chat_completions")
         self.params("configure", {"provider": dict(provider, protocol="responses")}, False)
         self.params("set_judge_settings", {"scope": {}, "set": {
-            "summary": {"provider": dict(provider, protocol="responses")}}}, False)
+            "addressees": {"provider": dict(provider, protocol="responses")}}}, False)
 
     def test_each_protocol_has_a_live_case_in_the_evaluation_index(self):
         # Coverage of the plan only. Execution evidence comes from live runs.
@@ -98,8 +98,8 @@ class Connections(ContractCase):
         pair = variant("classification-providers")
         settings = pair["request"]["params"]["set"]
         self.assertEqual(pair["response"]["result"]["settings"], settings)
-        summary = settings["summary"]["provider"]["endpoint"]
-        self.assertEqual(connections[summary]["protocol"], "responses")
+        endpoint = settings["addressees"]["provider"]["endpoint"]
+        self.assertEqual(connections[endpoint]["protocol"], "responses")
         jobs = settings["classifications"]
         self.assertEqual(set(jobs["tone"]), {"targets", "excerpt"})
         self.assertEqual(set(jobs["brevity"]), {"targets"})
@@ -130,7 +130,7 @@ class Connections(ContractCase):
     def test_provider_must_be_a_pair_even_when_saving_other_changes(self):
         rejected = variant("incomplete-provider")
         self.assertEqual(rejected["response"]["error"]["code"], -32602)
-        for partial in ({"endpoint": "work"}, {"model": "summary-model"}):
+        for partial in ({"endpoint": "work"}, {"model": "audience-model"}):
             self.params("configure", {"provider": partial, "store_path": "other.db", "save": True}, False)
         for name in ("save-store", "connections"):
             self.assertIsNone(variant(name)["response"]["result"]["provider"])
@@ -139,14 +139,14 @@ class Connections(ContractCase):
         expected = example("fetch_settings")["response"]["result"]
         actual = variant("settings-without-default")["response"]["result"]
         settings = expected["settings"]
-        for judge in (settings["summary"], settings["addressees"],
+        for judge in (settings["addressees"],
                       *settings["classifications"]["tone"].values()):
             self.assertEqual(judge.pop("provider")["source"], "configured")
         self.assertEqual(actual, expected)
         self.assertEqual(actual["settings"]["recognition"]["provider"]["source"], "room")
         for bad in (None, {"source": "configured", "value": {"endpoint": "local-chat"}}):
             invalid = deepcopy(actual)
-            invalid["settings"]["summary"]["provider"] = bad
+            invalid["settings"]["addressees"]["provider"] = bad
             self.check("responses/fetch_settings#/$defs/result", invalid, False)
 
     def test_trusted_bindings_use_environment_names_only(self):
@@ -163,7 +163,7 @@ class Connections(ContractCase):
                 result["connections"] = {name: bad}
                 self.check("responses/configure#/$defs/result", result, False)
         self.params("set_judge_settings", {"scope": {}, "set": {
-            "summary": {"provider": {"endpoint": name, "model": "m", "key_env": "KEY"}}}}, False)
+            "addressees": {"provider": {"endpoint": name, "model": "m", "key_env": "KEY"}}}}, False)
 
 
 class JudgeConfiguration(ContractCase):
@@ -228,11 +228,11 @@ class JudgeConfiguration(ContractCase):
         self.assertEqual((right["method"], right["score_kind"]), ("decision", "probability"))
 
     def test_prompt_is_judge_guidance(self):
-        pair = variant("summary-prompt")
+        pair = variant("addressee-prompt")
         change = pair["request"]["params"]
         self.assertEqual(change["set"], pair["response"]["result"]["settings"])
-        self.assertEqual(set(change["set"]["summary"]), {"prompt"})
-        for name in ("summary", "addressees", "recognition"):
+        self.assertEqual(set(change["set"]["addressees"]), {"prompt"})
+        for name in ("addressees", "recognition"):
             self.params("set_judge_settings", {"scope": {}, "set": {name: {"prompt": "guidance"}}})
             self.params("set_judge_settings", {"scope": {}, "set": {name: {"prompt": ""}}}, False)
         self.check("types/settings#/$defs/ModelOptions", {"prompt": "guidance"}, False)
@@ -305,7 +305,7 @@ class JudgeConfiguration(ContractCase):
     def test_model_capabilities_belong_to_the_connection(self):
         pair = variant("connections")
         work = pair["request"]["params"]["connections"]["work"]
-        judge = variant("connections-by-judge")["request"]["params"]["set"]["summary"]
+        judge = variant("connections-by-judge")["request"]["params"]["set"]["addressees"]
         self.assertIn(judge["provider"]["model"], work["schema_models"])
         self.assertNotIn("schema_models", judge["provider"])
         for models in ([], ["first", "second"], ["first", "first"], [""], [1], "all"):
@@ -339,32 +339,32 @@ class JudgeConfiguration(ContractCase):
 class AssessmentBoundaries(ContractCase):
     def test_options_are_resolved_independently_of_the_connection(self):
         connections = variant("connection-protocols")["response"]["result"]["connections"]
-        saved = variant("summary-options")
+        saved = variant("addressee-options")
         self.assertEqual(saved["request"]["params"]["scope"], {})
         settings = saved["request"]["params"]["set"]
         self.assertEqual(saved["response"]["result"]["settings"], settings)
-        self.assertNotIn("provider", settings["summary"])
+        self.assertNotIn("provider", settings["addressees"])
         room = variant("classification-providers")["request"]["params"]
-        inspection = variant("inherited-summary-options")
+        inspection = variant("inherited-addressee-options")
         self.assertEqual(inspection["request"]["params"]["room_id"], room["scope"]["room_id"])
-        summary = inspection["response"]["result"]["settings"]["summary"]
-        self.assertEqual(summary["options"], {"source": "global",
-                                              "value": settings["summary"]["options"]})
-        self.assertEqual(summary["provider"], {"source": "room",
-                                               "value": room["set"]["summary"]["provider"]})
-        endpoint = summary["provider"]["value"]["endpoint"]
+        audience = inspection["response"]["result"]["settings"]["addressees"]
+        self.assertEqual(audience["options"], {"source": "global",
+                                              "value": settings["addressees"]["options"]})
+        self.assertEqual(audience["provider"], {"source": "room",
+                                               "value": room["set"]["addressees"]["provider"]})
+        endpoint = audience["provider"]["value"]["endpoint"]
         self.assertEqual(connections[endpoint]["protocol"], "responses")
-        self.assertEqual(summary["options"]["value"], {"truncation": "auto"})
+        self.assertEqual(audience["options"]["value"], {"truncation": "auto"})
 
-    def test_incompatible_summary_preserves_full_context_and_completed_parts(self):
-        result = variant("summary-option-conflict")["response"]["result"]
+    def test_incompatible_addressee_options_preserves_full_context_and_completed_parts(self):
+        result = variant("addressee-option-conflict")["response"]["result"]
         reference = example("request_reading")["response"]["result"]
-        for name in ("targets", "excerpt", "recognition", "addressees", "records_used"):
+        for name in ("targets", "excerpt", "recognition", "records_used"):
             self.assertEqual(result[name], reference[name])
         self.assertFalse(result["excerpt"]["shortened"])
-        self.assertEqual(result["summary"]["status"], "failed")
-        error = result["summary"]["error"]
-        self.assertEqual((error["code"], error["part"]), ("provider_failed", "summary"))
+        self.assertEqual(result["addressees"][0]["assessment"]["status"], "failed")
+        error = result["addressees"][0]["assessment"]["error"]
+        self.assertEqual((error["code"], error["part"]), ("provider_failed", "addressees"))
         self.assertNotIn("reason", error)  # No provider rejected an option.
         self.assertEqual([c["assessment"]["status"] for c in result["classifications"]],
                          ["completed", "completed"])
@@ -379,7 +379,7 @@ class AssessmentBoundaries(ContractCase):
         self.assertEqual(tone["targets"]["assessment"]["status"], "completed")
         self.assertEqual(tone["targets"]["assessment"]["value"]["records_used"], [])
         self.assertTrue(result["records_used"])
-        self.assertEqual(result["summary"]["status"], "completed")
+        self.assertEqual(result["addressees"][0]["assessment"]["status"], "completed")
         refused = tone["excerpt"]["assessment"]
         self.assertEqual(refused["status"], "failed")
         self.assertEqual(refused["error"]["code"], "invalid_result")

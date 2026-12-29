@@ -1,6 +1,6 @@
 # Nunchi technical design
 
-Nunchi is a library for interpreting the social dynamics of shared conversations. The caller supplies events and requests a reading for a participant. The caller owns the messaging connection and decides how to act. Nunchi runs no agent and schedules no turns.
+Nunchi provides social readings of shared conversations. The caller supplies events and names the participant. Nunchi returns original messages and structured assessments. The caller interprets their combined significance, owns the messaging connection and decides how to act. Nunchi runs no agent and schedules no turns.
 
 Integrations with caller applications are **out of scope**. These include MCP bridges, agent plugins and agent runners.
 
@@ -30,7 +30,7 @@ No native language binding is required. The public contract consists of the meth
 | One operation registry | The protocol, commands and tool definitions share the same names, input rules, effects and results. |
 | SQLite on a local filesystem | Separate processes on the same machine can share history without a database service. Writes take turns. |
 | One snapshot per reading | Later arrivals can change the count of newer events without changing what the judges saw. |
-| Independent assessment results | If excerpt tone times out, the caller still receives the summary, target tone and any other completed parts. |
+| Independent assessment results | If excerpt tone times out, the caller still receives target tone and any other completed parts. |
 
 A recorded message is immediately available to subsequent requests against the same store. Recording alone never invokes a model.
 
@@ -61,7 +61,7 @@ sequenceDiagram
     R-->>C: Reading package
 ```
 
-A possible summary is “Alice may have taken your enthusiasm as an offer to host.” The caller receives the underlying messages and the results of each assessment, including any uncertainty or failure.
+The caller receives the three messages in order. The reading identifies Codex as the likely addressee and reports tone separately for the question and the three-message exchange. Each assessment has its own status.
 
 ## One implementation of each operation
 
@@ -158,7 +158,7 @@ The target is Alice’s question. The calls that need context use a window of th
 | `fetch_excerpt` | Locate the question and scan backwards for three events. Return the offer, reply and question in order. No judge runs. |
 | `recognise` | Assess Alice’s question in isolation. Include any trigger and links without following the links. |
 | `classify` | Give the tone judge all three messages and assess the question. Skip recognition, even if the target is a notice. |
-| `request_reading` | Recognise the question. For a conversational result with default settings, assess addressee, target tone, excerpt tone and summary for Codex. Refresh the count and latest reference. |
+| `request_reading` | Recognise the question. For a conversational result with default settings, assess the addressee, target tone and excerpt tone for Codex. Refresh the count and latest reference. |
 
 After all three writes succeed, send the following request as one line. The example is expanded for readability.
 
@@ -228,13 +228,13 @@ Include room purpose and norms, viewpoint, authors, explicitly mentioned partici
 
 Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Omit a target if and only if recognition completed, the category is `non_conversational`, `evidence` contains a supporting observation, `contradictions` is empty and numeric `confidence` reaches the inclusive minimum. The judge reports observations grounded in the supplied event. The coordinator tests the fields without reinterpreting the text. Score and gaps alone cannot trigger or prevent omission.
 
-Create one job per requested, eligible assessment with a defined question. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested. For the audience job, match literal stored names at word boundaries in the selected text, including names preceded by @. Use the room’s current members and recorded authors with profiles from the same snapshot. Do not import later messages as evidence. Include IDs already established by the supplied evidence. Pass only matching identities and relevant memberships. Keep candidates separate from caller selectors and recognition.
+Create one job per requested, eligible assessment with a defined question. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. For the audience job, match literal stored names at word boundaries in the selected text, including names preceded by @. Use the room’s current members and recorded authors with profiles from the same snapshot. Do not import later messages as evidence. Include IDs already established by the supplied evidence. Pass only matching identities and relevant memberships. Keep candidates separate from caller selectors and recognition.
 
 Standalone classification includes notices. Readings retain notices as context. Apply unrequested and omitted statuses first. Resolve explicit names against the settings snapshot. For each [unknown dimension](../api/README.md#selecting-classification-dimensions), emit a failed target entry with its request index and all effective names. Schedule no job for it. Preserve other results.
 
 **Before sizing the common excerpt**, check which jobs can run. Resolve each method and its effective settings. For a model request, check the connection, required credential, supported task and native options locally. Exclude failed jobs from the input limits and retain their errors. This step sends no requests.
 
-For example, a summary configured on a classification-only connection fails with `provider_failed`. Its small input limit cannot remove Alice’s earlier offer from the tone assessment.
+For example, an addressee judge configured on a classification-only connection fails with `provider_failed`. Its small input limit cannot remove Alice’s earlier offer from the tone assessment.
 
 ## Shared evidence and input limits
 
@@ -244,13 +244,13 @@ Resolve an explicit reply by its indexed key. Keep evidence fetched beyond the w
 2. Check the protected interval against each job’s limits. Remove only jobs that cannot fit it and report their failures. A recognition job checks its single event independently.
 3. Extend the interval backwards one whole event at a time, including associated metadata, while it fits every remaining job. Freeze the resulting evidence for all interpretation jobs. Return the exact excerpt sent and flag shortening. Retain the selected excerpt if no job can run. Failures after dispatch leave the evidence fixed.
 
-With both of Alice’s messages selected, a full reading with tone as its only dimension returns five interpretation results. It identifies the audience for each message, assesses target tone and excerpt tone, and summarises the exchange. Codex’s reply informs the reading even though the caller selected only Alice’s messages.
+With both of Alice’s messages selected, a full reading with tone as its only dimension returns four interpretation results. It identifies the audience for each message and assesses target tone and excerpt tone. Codex’s reply contributes to excerpt tone and remains available as context for both messages.
 
 ### Executing assessments
 
 Select the method for each question from the evaluation results. Candidates include rules, probabilistic decision models, model requests and combinations of these methods. For example, recognition can use an explicit event type when it settles the question and consult a model for ambiguous cases. Each path sees only the original event. Finish recognition before interpreting eligible targets.
 
-**Separate requests.** Use distinct calls for incompatible settings. For example, a summary configured for a different model from tone needs its own call.
+**Separate requests.** Use distinct calls for incompatible settings. For example, an addressee judge using a different model from tone needs its own call.
 
 **Shared request.** Combine jobs only when they share a connection, model, options, evidence and time limits and the adapter can preserve each question and result. If the combined request cannot fit, separate the jobs before dispatch. Keep the frozen evidence. Never truncate it to enable batching.
 
@@ -328,7 +328,7 @@ Match `answers` by key. Check the answer type, category and numeric ranges. Map 
 
 ### Concurrency and cancellation
 
-Allow independent calls to overlap within a reading and across requests. Alice’s addressee assessment and the summary can run together once recognition finishes. The caller can still record events, fetch history and cancel a reading while an endpoint is busy.
+Allow independent calls to overlap within a reading and across requests. The addressee and target tone assessments can run together once recognition finishes. The caller can still record events, fetch history and cancel a reading while an endpoint is busy.
 
 Limit in-flight model calls with one configurable `asyncio.Semaphore` per process. A shared request uses one slot. A limit of one runs model calls sequentially. Choose the release limit from measurements. Use an `asyncio.TaskGroup` per request and convert expected failures to per-job results before they can cancel unrelated work.
 
@@ -374,7 +374,7 @@ Capture each judge’s input and use fixed results. Compare the union of input r
 | --- | --- |
 | Run the same requests through all three interfaces | Results, statuses and errors match. References resolve across all three. A reading starts no turn and sends no message. |
 | Pause a judge and import history from another process | The write commits while the model waits. The excerpt stays fixed. Only later events increase the count. |
-| Force a timeout on excerpt tone | Target tone, addressees, summary and records remain available. Only excerpt tone fails. |
+| Force a timeout on excerpt tone | Target tone, addressees and records remain available. Only excerpt tone fails. |
 | Race a correction with another correction | A stale writer cannot overwrite a committed change. Repeating the winner makes no change. |
 | Race a new revision with erasure | A committed edit changes the confirmation set. An erasure committed first blocks the edit and all replays of erased IDs. |
 | Race two writes or a deletion against a first insert | One record per event ID. A committed event survives a deletion that omitted permission to remove history. |
@@ -383,7 +383,7 @@ Capture each judge’s input and use fixed results. Compare the union of input r
 
 ### Assessing the readings
 
-Use explicit test settings for the first three-message reading. Compare the same question alone and in context. Check the addressee and record how the summary changes. Keep the abridged example separate from the original scene 25 transcript.
+Use explicit test settings for the first three-message reading. Compare the same question alone and in context. Check the addressee and record the tone at each scope and the events assessed. Keep the abridged example separate from the original scene 25 transcript.
 
 Reserve held-out events and scenes before tuning. Compare paired notices and replies. Report missing confidence, indeterminate results and failures separately. Set the maximum fraction of clear notices sent for interpretation below 100% on development cases. Require zero skipped clear conversations and compliance with that ceiling on held-out events. If no threshold passes, revise the judge and test fresh cases. Apply the [social release criteria](Nunchi-Plan.md#assessment-evaluation-and-default-selection) to the library’s outputs independently of caller behaviour.
 
@@ -393,9 +393,9 @@ Compare coverage of relevant messages against excerpt size. For explicit replies
 
 Run identical cases with individual requests, compatible jobs sharing a response, deterministic rules, probabilistic models and hybrid methods. Use fixed results first to verify evidence, result keys and status handling. Then compare actual judgements on labelled events and social scenes.
 
-With fixed answers, compare separate and combined requests. Inspect the encoded subjects and evidence for target tone and excerpt tone. Refuse one question, corrupt one category, omit one key and fail the entire response in separate tests. Repeat with schema enforcement, JSON text and typed decisions. Verify the results by question. Isolate credentials and evidence when the summary alone changes endpoint.
+With fixed answers, compare separate and combined requests. Inspect the encoded subjects and evidence for target tone and excerpt tone. Refuse one question, corrupt one category, omit one key and fail the entire response in separate tests. Repeat with schema enforcement, JSON text and typed decisions. Verify the results by question. Isolate credentials and evidence when only the addressee judge changes endpoint.
 
-Replay the same fixed judgement across the four generative protocols. Check the path, authentication, request fields, selected evidence and result for each. Bind two protocols to one gateway and require selection by name. Replace a connection with another protocol and omit the key and schema list. Check that neither carries over. Confirm that using Decisions for a summary sends no request.
+Replay the same fixed judgement across the four generative protocols. Check the path, authentication, request fields, selected evidence and result for each. Bind two protocols to one gateway and require selection by name. Replace a connection with another protocol and omit the key and schema list. Check that neither carries over. Confirm that using Decisions for addressee assessment sends no request.
 
 Before claiming support, run the [live compatibility checks](../evals/README.md#model-compatibility) against each advertised protocol and feature. Record the requested and observed model and provider separately in evaluation reports when available. Fixed replies test the adapter. Assess quality on the approved events and scenes.
 

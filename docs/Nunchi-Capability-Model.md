@@ -1,15 +1,15 @@
 # Nunchi business capability model
 
-Agreed on 26 December 2026. Event management updated on 29 December 2026.
+Agreed on 26 December 2026. Event management and social readings updated on 29 December 2026.
 
-In a shared conversation, what one person says and what others take them to mean can differ. Nunchi helps applications interpret these social dynamics. **Social reading** distinguishes conversation from notices, identifies likely addressees, describes tone and explains what an exchange may mean for a particular participant. **Room** maintains the conversation history, participant roles and room norms that inform each reading.
+Nunchi helps applications interpret the social dynamics of shared conversations. **Social reading** distinguishes conversation from notices, identifies likely addressees and assesses tone and other conversational dimensions. **Room** maintains the original messages, participant roles and room norms that inform each reading. The caller interprets the combined evidence.
 
 ## Capability map
 
 | Domain | Capability | What callers can do |
 | --- | --- | --- |
 | Social reading | [Recognise conversation](#recognise-conversation) | Distinguish conversation between participants from notices |
-| Social reading | [Provide social readings](#provide-social-readings) | Identify likely addressees, assess tone and summarise the exchange for a participant |
+| Social reading | [Provide social readings](#provide-social-readings) | Identify likely addressees and assess tone and other dimensions in context |
 | Social reading | [Configure judges](#configure-judges) | Set prompts, categories, models and limits for each assessment |
 | Room | [Manage rooms](#manage-rooms) | Describe a room’s purpose, norms and place in the hierarchy |
 | Room | [Manage participants](#manage-participants) | Record identities, memberships and roles |
@@ -22,11 +22,11 @@ Charlie suggests a weekly trivia night and says someone could host the first rou
 
 Later, Alice asks, “Codex, are you hosting the first round then? What time?” From that question alone, a reader might assume the group had already agreed who would host.
 
-A **social reading** for Codex might say, “Alice may have taken your enthusiasm as an offer to host. You welcomed the idea without explicitly volunteering. Alice had offered to host if nobody else wanted to.” The application decides how to use that information.
+A **social reading** for Codex returns the exchange in order. It might identify Codex as the addressee, classify Alice’s question as matter-of-fact and the exchange as enthusiastic. The caller can then consider whether Alice took enthusiasm as an offer.
 
 ## Social reading
 
-A social reading explains how an exchange relates to the participant named by the caller. To produce it, Nunchi asks several questions. Each component that assesses the evidence for one of those questions is called a judge. A recognition judge examines one event at a time. An interpretation judge can use the earlier messages to explain what Alice’s question may mean for Codex. Judges have read-only access to records.
+The caller names the participant and selects the events to assess. Each component that evaluates one question is called a judge. Recognition examines one event at a time. Addressee and classification judges use the surrounding messages as evidence. Judges have read-only access to records.
 
 ### Recognise conversation
 
@@ -36,7 +36,7 @@ Report a conversational or non-conversational result when the evidence permits. 
 
 ### Provide social readings
 
-The caller specifies the room, one or more events and the participant. Return a reading package that identifies all three and combines recognition, interpretation and supporting records. Express uncertainty in each interpretation. For recognition and classification, report scores separately from confidence.
+Return a reading that identifies the room, participant and target events. Combine recognition, the requested assessments and supporting records. Express uncertainty in each assessment. For recognition and classification, report scores separately from confidence.
 
 #### Interpretation
 
@@ -44,9 +44,8 @@ The caller specifies the room, one or more events and the participant. Return a 
 | --- | --- |
 | Identify addressees | One or more participants, the whole room or an undetermined audience. Use mentions and event relationships as evidence. |
 | Classify conversational dimensions | A category for each selected dimension, with the events assessed, records used and participant, if any. |
-| Summarise the situation | What the events mean, how they relate to the participant and the conversation, and what remains ambiguous. |
 
-Assess tone by default for both the selected events and the surrounding conversation. Callers can combine dimensions such as intent or urgency with questions they define themselves. Report a separate result for each dimension. For example, the same message can sound playful and irritated. Callers can also request classification independently of a reading.
+Assess tone by default for the selected messages together and for the full excerpt. Keep the participant’s own contributions in the conversation. Callers can combine dimensions such as intent or urgency with questions they define themselves. Report a separate result for each dimension. The same message can sound playful and irritated. Callers can also request classification independently of a reading.
 
 #### Supporting records
 
@@ -62,7 +61,7 @@ When returning the reading, count the events that follow the last selected event
 
 ### Configure judges
 
-Set defaults and overrides for recognising conversation, identifying addressees, classifying events and summarising the exchange globally, by room, by participant and by participant within a room.
+Set defaults and overrides for recognition, addressees and classifications globally, by room, by participant and by participant within a room.
 
 - Define custom dimensions by their questions and allowed categories. Choose the default dimensions. Configure each assessment independently, even when several share a model request.
 - Set prompts, endpoints, models and options for assessments that use a model. The caller configures the connection to a provider or gateway.

@@ -141,9 +141,6 @@
         "addressees": {
           "$ref": "#/$defs/StoredJudge"
         },
-        "summary": {
-          "$ref": "#/$defs/StoredJudge"
-        },
         "classifications": {
           "type": "object",
           "propertyNames": {
@@ -522,9 +519,6 @@
         "addressees": {
           "$ref": "#/$defs/EffectiveJudge"
         },
-        "summary": {
-          "$ref": "#/$defs/EffectiveJudge"
-        },
         "classifications": {
           "type": "object",
           "propertyNames": {
@@ -785,10 +779,7 @@
           "type": "array",
           "prefixItems": [
             {
-              "enum": [
-                "summary",
-                "addressees"
-              ]
+              "const": "addressees"
             },
             {
               "enum": [

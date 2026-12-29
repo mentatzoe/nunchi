@@ -225,51 +225,6 @@
           }
         }
       ],
-      "summary": {
-        "status": "completed",
-        "value": {
-          "text": "Alice is asking whether you are hosting. She may have taken your enthusiasm as an offer. She had offered to host if nobody else wanted to.",
-          "records_used": [
-            {
-              "kind": "room",
-              "room_id": "Trivia"
-            },
-            {
-              "kind": "participant",
-              "participant_id": "Alice"
-            },
-            {
-              "kind": "participant",
-              "participant_id": "Codex"
-            },
-            {
-              "kind": "membership",
-              "room_id": "Trivia",
-              "participant_id": "Alice"
-            },
-            {
-              "kind": "membership",
-              "room_id": "Trivia",
-              "participant_id": "Codex"
-            },
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "offer"
-            },
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "reply"
-            },
-            {
-              "kind": "event",
-              "room_id": "Trivia",
-              "event_id": "question"
-            }
-          ]
-        }
-      },
       "newer_events": {
         "count": 0,
         "latest": {

@@ -805,91 +805,8 @@
           "items": {
             "$ref": "#/$defs/ReadingClassification"
           },
-          "minItems": 1
-        },
-        "summary": {
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "status": {
-                  "const": "completed"
-                },
-                "value": {
-                  "type": "object",
-                  "properties": {
-                    "text": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "records_used": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/$defs/EvidenceRef"
-                      },
-                      "uniqueItems": true,
-                      "description": "References to the records this judgement relied on. Each must also appear in the top-level records_used."
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "records_used"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "status",
-                "value"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "status": {
-                  "const": "failed"
-                },
-                "error": {
-                  "$ref": "../types/rpc.schema.json#/$defs/PartError"
-                }
-              },
-              "required": [
-                "status",
-                "error"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "status": {
-                  "const": "unrequested"
-                }
-              },
-              "required": [
-                "status"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "status": {
-                  "const": "omitted"
-                },
-                "reason": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "required": [
-                "status",
-                "reason"
-              ],
-              "additionalProperties": false
-            }
-          ]
+          "minItems": 1,
+          "description": "Assess the eligible targets together for each selected dimension. For tone, also assess the entire excerpt, including messages by the viewpoint participant. Each result identifies its own subject events."
         },
         "newer_events": {
           "$ref": "#/$defs/NewerEvents"
@@ -907,10 +824,10 @@
         "recognition",
         "addressees",
         "classifications",
-        "summary",
         "newer_events"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Recognition for each target, selected addressee and classification results, and the conversation records for the caller to interpret. The original excerpt includes the viewpoint participant’s own contributions."
     },
     "DirectResult": {
       "type": "object",

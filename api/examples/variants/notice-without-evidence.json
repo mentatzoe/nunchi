@@ -14,7 +14,7 @@
       ],
       "window": 1,
       "parts": [
-        "summary"
+        "classifications"
       ]
     }
   },
@@ -140,7 +140,21 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "method": "model",
+              "score": null,
+              "score_kind": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                }
+              ]
+            }
           }
         },
         {
@@ -154,23 +168,24 @@
             }
           ],
           "assessment": {
-            "status": "unrequested"
+            "status": "completed",
+            "value": {
+              "category": "matter_of_fact",
+              "method": "model",
+              "score": null,
+              "score_kind": null,
+              "confidence": null,
+              "records_used": [
+                {
+                  "kind": "event",
+                  "room_id": "Builds",
+                  "event_id": "build"
+                }
+              ]
+            }
           }
         }
       ],
-      "summary": {
-        "status": "completed",
-        "value": {
-          "text": "The build passed. The message gives no indication that anyone is being addressed.",
-          "records_used": [
-            {
-              "kind": "event",
-              "room_id": "Builds",
-              "event_id": "build"
-            }
-          ]
-        }
-      },
       "newer_events": {
         "count": 1,
         "latest": {

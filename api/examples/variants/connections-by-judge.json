@@ -14,10 +14,10 @@
             "model": "example-model"
           }
         },
-        "summary": {
+        "addressees": {
           "provider": {
             "endpoint": "work",
-            "model": "summary-model"
+            "model": "audience-model"
           }
         }
       }
@@ -37,10 +37,10 @@
             "model": "example-model"
           }
         },
-        "summary": {
+        "addressees": {
           "provider": {
             "endpoint": "work",
-            "model": "summary-model"
+            "model": "audience-model"
           }
         }
       }

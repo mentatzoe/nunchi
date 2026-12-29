@@ -6,8 +6,8 @@
     "params": {
       "scope": {},
       "set": {
-        "summary": {
-          "prompt": "Distinguish what each person offered from what others inferred."
+        "addressees": {
+          "prompt": "Distinguish a person named in the message from the person being addressed."
         }
       }
     }
@@ -18,8 +18,8 @@
     "result": {
       "scope": {},
       "settings": {
-        "summary": {
-          "prompt": "Distinguish what each person offered from what others inferred."
+        "addressees": {
+          "prompt": "Distinguish a person named in the message from the person being addressed."
         }
       }
     }

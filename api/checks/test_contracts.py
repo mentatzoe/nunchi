@@ -176,16 +176,15 @@ class Exchanges(ContractCase):
                              and value["confidence"] is not None
                              and value["confidence"] >= minimum)
                 self.assertEqual(item["event"] in omitted, qualifies)
-            parts = args.get("parts", ["summary", "addressees", "classifications"])
-            self.assertEqual(result["summary"]["status"] == "unrequested",
-                             "summary" not in parts)
+            parts = args.get("parts", ["addressees", "classifications"])
+            self.assertNotIn("summary", result)
             for key in ("addressees", "classifications"):
                 for row in result[key]:
                     self.assertEqual(row["assessment"]["status"] == "unrequested",
                                      key not in parts)
 
         # Per-judgement citations can be a strict subset of the supplied records.
-        for assessment in [result.get("summary", {})] + [
+        for assessment in [
             row["assessment"] for row in result.get("addressees", []) + result["classifications"]
         ]:
             if assessment.get("status") == "completed":
@@ -209,6 +208,42 @@ class Exchanges(ContractCase):
             if row["assessment"]["status"] == "completed":
                 answer = row["assessment"]["value"]
                 self.assertIn(answer["category"], dims[row["dimension"]]["value"]["categories"])
+
+    def test_only_structured_reading_parts_are_selectable(self):
+        pair = example("request_reading")
+        params = pair["request"]["params"]
+        schema = load(API / "requests/request_reading.schema.json")
+        parts = schema["$defs"]["params"]["properties"]["parts"]
+        self.assertCountEqual(parts["default"], ["addressees", "classifications"])
+        self.assertCountEqual(parts["items"]["enum"], parts["default"])
+        for selection in ([], ["addressees"], ["classifications"], parts["default"]):
+            self.params("request_reading", dict(params, parts=selection))
+        self.params("request_reading", dict(params, parts=["summary"]), False)
+        result = pair["response"]["result"]
+        self.check("types/assessments#/$defs/Reading",
+                   dict(result, summary={"status": "unrequested"}), False)
+        self.params("set_judge_settings", {"scope": {}, "set": {
+            "summary": {"prompt": "test"}}}, False)
+        self.params("set_judge_settings", {"scope": {}, "clear": [["summary"]]}, False)
+        settings = example("fetch_settings")["response"]["result"]
+        judges = settings["settings"]
+        self.check("responses/fetch_settings#/$defs/result",
+                   dict(settings, settings=dict(judges, summary=judges["addressees"])), False)
+
+    def test_target_tone_and_conversation_tone_keep_distinct_subjects(self):
+        single = example("request_reading")["response"]["result"]
+        multiple = variant("two-messages")["response"]["result"]
+        self.assertEqual(single["excerpt"], multiple["excerpt"])
+        for reading, selected in ((single, ["question"]), (multiple, ["offer", "question"])):
+            events = reading["excerpt"]["events"]
+            self.assertEqual(events[1]["author_id"], reading["participant"])
+            self.assertEqual([e["event_id"] for e in events], ["offer", "reply", "question"])
+            tone = {c["scope"]: c for c in reading["classifications"] if c["dimension"] == "tone"}
+            self.assertEqual([r["event_id"] for r in tone["targets"]["events"]], selected)
+            self.assertEqual([r["event_id"] for r in tone["excerpt"]["events"]],
+                             ["offer", "reply", "question"])
+            for scope in ("targets", "excerpt"):
+                self.assertEqual(tone[scope]["assessment"]["status"], "completed")
 
     def test_tool_arguments_match_the_public_contract(self):
         tool = example("tool_definitions")["response"]["result"][0]

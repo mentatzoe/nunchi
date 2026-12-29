@@ -146,28 +146,11 @@
             "event_id": "question"
           },
           "assessment": {
-            "status": "completed",
-            "value": {
-              "audience": {
-                "kind": "participants",
-                "participant_ids": [
-                  "Codex"
-                ]
-              },
-              "evidence": [
-                "Alice names Codex at the start of the question."
-              ],
-              "records_used": [
-                {
-                  "kind": "event",
-                  "room_id": "Trivia",
-                  "event_id": "question"
-                },
-                {
-                  "kind": "participant",
-                  "participant_id": "Codex"
-                }
-              ]
+            "status": "failed",
+            "error": {
+              "code": "provider_failed",
+              "part": "addressees",
+              "message": "Automatic truncation could discard evidence. Inspect the effective addressee options with fetch_settings and override truncation."
             }
           }
         }
@@ -228,14 +211,6 @@
           }
         }
       ],
-      "summary": {
-        "status": "failed",
-        "error": {
-          "code": "provider_failed",
-          "part": "summary",
-          "message": "The summary connection cannot preserve the selected evidence with automatic truncation. Check the source of summary options with fetch_settings."
-        }
-      },
       "newer_events": {
         "count": 0,
         "latest": {

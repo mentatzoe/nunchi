@@ -41,29 +41,8 @@
         "addressees": {
           "provider": {
             "value": {
-              "endpoint": "chat",
-              "model": "recognition-model"
-            },
-            "source": "configured"
-          },
-          "execution_timeout_ms": {
-            "value": 8000,
-            "source": "configured"
-          },
-          "queue_timeout_ms": {
-            "value": 2000,
-            "source": "configured"
-          },
-          "input_limit_bytes": {
-            "value": 16384,
-            "source": "configured"
-          }
-        },
-        "summary": {
-          "provider": {
-            "value": {
               "endpoint": "analysis",
-              "model": "summary-model"
+              "model": "audience-model"
             },
             "source": "room"
           },

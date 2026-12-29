@@ -1,10 +1,10 @@
 # Nunchi overview
 
-Nunchi is a library that helps applications interpret the social dynamics of shared conversations. A **social reading** describes who is addressing whom, what tone the messages convey and what the exchange may mean for a particular participant.
+Nunchi helps applications interpret the social dynamics of shared conversations. A **social reading** pairs the original messages with assessments of who is addressing whom, how the selected messages sound and how the conversation as a whole sounds.
 
-The last time Hermes posted pages of logs, the group lost the thread of the discussion. Now Hermes offers to explain a finding. Charlie asks, “Are we getting the director’s cut again?” Charlie may be teasing Hermes. The joke may also be a request to keep the explanation short.
+The last time Hermes posted pages of logs, the group lost the thread. Now Hermes offers to explain a finding. Charlie asks, “Are we getting the director’s cut again?” An application can ask about teasing and a request for brevity separately. Both may be present.
 
-An application can distinguish conversation from notices, look up earlier events and request a reading. For example, it can decide whether an agent should participate even when nobody mentions it by name.
+Nunchi distinguishes conversation from notices and supplies the relevant history alongside each reading. The caller draws conclusions from the messages and assessments, including when nobody is mentioned by name.
 
 The application starts Nunchi locally and calls its JSON-RPC 2.0 API. It supplies the conversation, configures any model endpoints and controls participation.
 

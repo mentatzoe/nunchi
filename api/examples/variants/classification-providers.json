@@ -8,12 +8,6 @@
         "room_id": "Trivia"
       },
       "set": {
-        "summary": {
-          "provider": {
-            "endpoint": "analysis",
-            "model": "summary-model"
-          }
-        },
         "classifications": {
           "tone": {
             "targets": {
@@ -46,6 +40,12 @@
               "no",
               "unclear"
             ]
+          }
+        },
+        "addressees": {
+          "provider": {
+            "endpoint": "analysis",
+            "model": "audience-model"
           }
         }
       }
@@ -59,12 +59,6 @@
         "room_id": "Trivia"
       },
       "settings": {
-        "summary": {
-          "provider": {
-            "endpoint": "analysis",
-            "model": "summary-model"
-          }
-        },
         "classifications": {
           "tone": {
             "targets": {
@@ -97,6 +91,12 @@
               "no",
               "unclear"
             ]
+          }
+        },
+        "addressees": {
+          "provider": {
+            "endpoint": "analysis",
+            "model": "audience-model"
           }
         }
       }

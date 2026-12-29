@@ -4,6 +4,10 @@ This changelog records revisions to the capability model. Entries on the same da
 
 ## 29 December 2026
 
+### Social readings
+
+Removed the situation summary from readings, judge settings and evaluation criteria. The caller draws conclusions from the original exchange, likely addressees and selected classifications. Tone still covers both the eligible targets together and the full excerpt. The model retains seven capabilities and two interpretation sub-capabilities.
+
 ### Correcting imports and erasing records
 
 Manage events now includes explicit correction and erasure. A caller can repair an import without changing its identity or erase an event and its confirmed revisions while retaining the rest of the conversation. Recording channel edits and deletion notices still preserves the original. The capability count remains seven.

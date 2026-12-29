@@ -17,7 +17,7 @@
           "protocol": "responses",
           "key_env": "WORK_CHAT_KEY",
           "schema_models": [
-            "summary-model"
+            "audience-model"
           ]
         }
       },
@@ -43,7 +43,7 @@
           "protocol": "responses",
           "key_env": "WORK_CHAT_KEY",
           "schema_models": [
-            "summary-model"
+            "audience-model"
           ]
         }
       }

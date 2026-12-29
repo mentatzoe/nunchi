@@ -6,7 +6,7 @@
     "params": {
       "scope": {},
       "set": {
-        "summary": {
+        "addressees": {
           "options": {
             "truncation": "auto"
           }
@@ -20,7 +20,7 @@
     "result": {
       "scope": {},
       "settings": {
-        "summary": {
+        "addressees": {
           "options": {
             "truncation": "auto"
           }

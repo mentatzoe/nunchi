@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "request_reading · response",
-  "description": "One recognition and addressee entry per distinct target. Retain evidence and individual result statuses. Report the latest room event even when no events follow the final target. If the final check fails, keep the reading and put the failure in newer_events.error. A requested unknown dimension fails only its own classification. Inspect assessment.error.available_dimensions for valid names.",
+  "description": "One recognition and addressee entry per distinct target. Return the original excerpt alongside the selected assessments. Identify the events, scope and status of each classification. Report the latest room event even when no events follow the final target. If the final check fails, keep the reading and put the failure in newer_events.error. A requested unknown dimension fails only its own classification. Inspect assessment.error.available_dimensions for valid names.",
   "oneOf": [
     {
       "type": "object",

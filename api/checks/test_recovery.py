@@ -63,7 +63,7 @@ class Recovery(ContractCase):
             self.check("types/rpc#/$defs/InputPath", pointer, False)
 
     def test_clear_values_as_units(self):
-        for prefix in (["recognition"], ["addressees"], ["summary"],
+        for prefix in (["recognition"], ["addressees"],
                        ["classifications", "tone", "excerpt"],
                        ["classifications", "brevity", "targets"]):
             for field, nested in (("provider", "model"), ("provider", "endpoint"),
@@ -71,7 +71,7 @@ class Recovery(ContractCase):
                 self.check_clear(prefix + [field], nested)
         self.check_clear(["dimensions", "brevity"], "categories")
         self.check_clear(["default_dimensions"], "0")
-        for invalid in ([], ["room_id"], ["summary", "omission_min_confidence"],
+        for invalid in ([], ["room_id"], ["addressees", "omission_min_confidence"],
                         ["recognition", "unknown"], ["classifications", "tone", "invalid"]):
             self.params("set_judge_settings", dict(scope={}, clear=[invalid]), False)
 
@@ -133,14 +133,14 @@ class Recovery(ContractCase):
         self.assertEqual(set(jobs), {("brevity", "targets"), ("tone", "targets"), ("tone", "excerpt")})
         for job in jobs.values():
             self.assertEqual(job["assessment"]["status"], "completed")
-        self.assertEqual(result["summary"]["status"], "completed")
+        self.assertEqual(result["addressees"][0]["assessment"]["status"], "completed")
         failed["assessment"] = jobs["brevity", "targets"]["assessment"]
         self.check("types/assessments#/$defs/ReadingClassification", failed, False)
 
     def test_recovery_keeps_existing_results_and_references(self):
         reading = variant("room-replaced")["response"]["result"]
         self.assertEqual(set(reading["newer_events"]), {"error"})
-        self.assertEqual(reading["summary"]["status"], "completed")
+        self.assertEqual(reading["addressees"][0]["assessment"]["status"], "completed")
         deleted = variant("delete-without-profile")
         setup = variant("settings-before-profile")["request"]["params"]
         self.assertEqual(deleted["request"]["params"], setup["scope"])
@@ -205,7 +205,7 @@ class ClassificationRecovery(ContractCase):
                 self.check(schema, bad, False)
             for change in (dict(available_dimensions=[]), dict(available_dimensions=["tone", "tone"]),
                            dict(code="provider_failed"), dict(path="/params/targets/0"),
-                           dict(part="summary")):
+                           dict(part="addressees")):
                 bad = deepcopy(row)
                 bad["assessment"]["error"].update(change)
                 self.check(schema, bad, False)

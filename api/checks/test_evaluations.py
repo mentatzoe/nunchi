@@ -191,7 +191,8 @@ class EvaluationContracts(ContractCase):
             self.assertEqual(bool(value["contradictions"]), condition == "conflict")
             self.assertFalse(result["omissions"])
             self.assertEqual(result["interpreted_events"], result["targets"])
-            self.assertEqual(result["summary"]["status"], "completed")
+            self.assertEqual([x["assessment"]["status"] for x in result["classifications"]],
+                             ["completed", "completed"])
             self.check("types/assessments#/$defs/RecognitionValue",
                        dict(value, evidence=["  "]), False)
 
@@ -268,11 +269,10 @@ class EvaluationContracts(ContractCase):
 
     def test_expected_outputs_and_open_surveys(self):
         expected = indexed("scenes/expectations.jsonl")
-        self.assertEqual(set(expected), {"07-address", "25-offer"})
-        self.assertEqual(set(expected["25-offer"]), {"case_id", "summary_review"})
-        self.assertEqual(set(expected["07-address"]), {"case_id", "summary_review", "addressees"})
-        for row in expected.values():
-            self.assertTrue(row["summary_review"].strip())
+        self.assertEqual(set(expected), {"07-address"})
+        self.assertEqual(set(expected["07-address"]), {"case_id", "addressees"})
+        surveys = set(indexed("scenes/cases.jsonl")) - set(expected)
+        self.assertEqual(surveys, {"25-offer", "25-follow-up", "24-directors-cut"})
         request = self.calls("07-address", "--ids")[-2]["params"]
         check, = expected["07-address"]["addressees"]
         self.assertEqual(check["event"], request["targets"][0])
@@ -282,7 +282,7 @@ class EvaluationContracts(ContractCase):
         reading = example("request_reading")["response"]["result"]
         audience = reading["addressees"][0]["assessment"]["value"]["audience"]
         self.check("types/assessments#/$defs/KnownAudience", audience)
-        self.assertTrue(reading["summary"]["value"]["text"])
+        self.assertNotIn("summary", reading)
         for result in (reading, example("classify")["response"]["result"]):
             for item in result["classifications"]:
                 self.assertTrue({"dimension", "scope", "events", "assessment"} <= item.keys())
@@ -302,4 +302,6 @@ class EvaluationContracts(ContractCase):
         self.assertEqual(failed["interpreted_events"], failed["targets"])
         omitted = variant("all-omitted")["response"]["result"]
         self.assertEqual(omitted["interpreted_events"], [])
-        self.assertEqual(omitted["summary"]["status"], "omitted")
+        for part in ("addressees", "classifications"):
+            for row in omitted[part]:
+                self.assertEqual(row["assessment"]["status"], "omitted")

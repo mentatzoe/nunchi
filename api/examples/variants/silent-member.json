@@ -179,9 +179,6 @@
           }
         }
       ],
-      "summary": {
-        "status": "unrequested"
-      },
       "newer_events": {
         "count": 0,
         "latest": {
