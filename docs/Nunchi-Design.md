@@ -446,7 +446,9 @@ Reading
   newer events: count?, latest?, error?
 ```
 
-The top-level `records_used` in a reading or standalone classification lists each record supplied to any judge that ran, including a judge that later failed. A judgement’s own list identifies the records it cites. It is empty if the method provides no citations.
+**Participant data sent to models.** Recognition uses the supplied event alone. For addressees and classifications, a local or remote model may receive participant IDs, names, kind, channel accounts, free-form profile metadata and the roles and metadata of each selected participant’s membership in this room. These details can reach the provider even when absent from the messages.
+
+The top-level `records_used` in a reading or classification identifies each record supplied to a judge that ran, including one that failed. It does not list individual fields. Each judgement lists the records it cites. Without citations its list is empty.
 
 For example, select `offer` and `question` with a two-event window. Request only the configured `brevity` classification. It cannot run because the window excludes `offer`. Recognition sees both targets. The excerpt contains `reply` and `question`, but only `offer` and `question` belong in `records_used`.
 

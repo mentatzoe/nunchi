@@ -230,7 +230,9 @@ Run recognition once per target using the same routine as `recognise`. Apply par
 
 Identify the audience per eligible target. Classify the eligible targets together for each dimension. For tone, also assess the entire returned excerpt.
 
-**Viewpoint.** Supply the participant and relevant profile, membership and involvement as context to each interpretation method. For both tone scopes ask how the wording comes across to that participant. With no viewpoint, use the unqualified tone question. Preserve custom questions and allowed answers. Interpret explicit address from the exchange. Use perspective to resolve audience ambiguity only with supporting evidence. Never pass viewpoint data to recognition.
+**Participant data.** For the viewpoint, authors, explicit mentions and any additional addressee candidates, interpretation may send `participant_id`, `names`, `kind`, `accounts` and any `metadata` from the profile, plus `roles` and `metadata` from the membership in this room. This applies to local and remote models, including standalone classification.
+
+**Viewpoint.** Consider the participant’s role and involvement in the exchange. For both tone scopes ask how the wording comes across to that participant. With no viewpoint, use the unqualified tone question. Preserve custom questions and allowed answers. Interpret explicit address from the exchange. Use perspective to resolve audience ambiguity only with supporting evidence. Never pass viewpoint data to recognition.
 
 **Audience candidates.** Use current members and recorded authors with profiles in the same room snapshot. Compare the selected text and every stored name or alias after Unicode NFC normalisation, case folding and NFC again. Match whole names with optional @ and boundaries outside letters, combining marks, numbers and connector punctuation. Preserve original text and IDs. Include identities already established by evidence. Keep every tied ID and relevant membership. Never use later messages or change literal caller selectors.
 

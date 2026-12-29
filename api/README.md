@@ -467,6 +467,8 @@ Each `set_room` or `set_participant` call commits all its changes together. Omit
 
 **Existing rooms.** Register a room before using it as a parent or adding or updating a membership. A [missing parent](examples/variants/missing-parent.json) or [missing membership room](examples/variants/missing-membership-room.json) returns `1002 not_found`. The original name and all other fields survive. No placeholder is created. Event authors and link targets can still arrive later.
 
+**Model access.** Participant accounts and free-form profile and membership metadata may reach the configured provider during interpretation, even when the messages omit them.
+
 **Metadata.** Merge nested objects at their leaf paths. Treat a list or JSON `null` as one value. Clearing an absent field is a no-op. Reject the entire change with `1001 invalid_input` if a set and clear path coincide or either is a prefix of the other. The same error applies to [clearing a record key](examples/variants/protected-room-key.json), a cycle, a repeated membership edit, an edit combined with removal of the same membership, or [traversal through a scalar](examples/variants/clear-through-scalar.json), list or `null`.
 
 **Example.** With Community already registered, [create its child Games](examples/variants/child-room.json). [Detach Games](examples/variants/detach-room.json), change the topic title and clear the topic owner in one call. The title and owner are siblings. [Replacing the whole topic while clearing its owner](examples/variants/overlapping-patch.json) fails. The stored topic is unchanged.
@@ -520,6 +522,16 @@ A [room default naming Codex](examples/variants/room-speaker-window.json) uses C
 For a thread stored as a [child room](examples/variants/child-room.json), a reply can link to the opening event in its parent. The [thread excerpt](examples/variants/thread-excerpt.json) keeps the parent event in `outside` even with an unlimited window. Fetch the linked event explicitly for its content.
 
 ## Interpreting assessment results
+
+**What a model can receive.** Recognition sees the supplied event, including any IDs or personal details in it. It receives no profile data. For addressees and classifications, including standalone `classify`, a local or remote model may receive the following details alongside the excerpt.
+
+| Source | Fields that may be sent |
+| --- | --- |
+| Viewpoint, authors and explicitly mentioned participants | `participant_id`, `names`, `kind`, channel `accounts` and any participant `metadata` |
+| Their membership in this room | `roles` and any membership `metadata` |
+| Additional name matches for addressees | The same profile and room membership fields |
+
+For example, Alice’s account handle and a note in her profile may reach the configured provider even if neither appears in her message. Choose what to store with the intended providers in mind. `records_used` identifies records and gives no field-by-field account of what was sent.
 
 **Perspective.** Compare [Codex](examples/request_reading.json) and [Alice](examples/variants/alice-viewpoint.json) with the same excerpt and settings. Both identify Codex as the addressee. Both tone judgements may stay the same. Assess how each scope comes across to the participant using supplied roles, relationships and involvement. Do not manufacture differences from an ID. A viewpoint can help resolve ambiguous address. It never selects the audience by itself. Direct classification without a participant uses the exchange as observed.
 

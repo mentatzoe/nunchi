@@ -190,7 +190,7 @@ Export a row with `python evals/export.py view-neutral` or substitute a case ID 
 
 **Names.** Inspect the IDs available to the audience judge. Keep aliases and all tied candidates, preserving the literal message. Separately compare language-specific matching with the baseline on attached endings, false matches inside words and unrelated names. A surface form alone must never create an ID. Confirm literal participant lookup remains unchanged.
 
-**Windows.** Keep the target, settings and original eight messages fixed. Measure retention of `e3` and `e4` across the exported window sizes. Report results by activity level and separate provider shortening. At eight events the quiet case contains both, while the busy case contains neither. These three variants count as one source. Require further independent busy and long sources for both development and held-out runs before choosing a default.
+**Windows.** Each added block contains a message, reaction, edit, join, notice and departure. Expect 0, 1 and 10 departures in the quiet, busy and long cases respectively. Keep the target, settings and original eight messages fixed. Measure retention of `e3` and `e4` across the exported window sizes. Report results by activity level and separate provider shortening. At eight events the quiet case contains both, while the busy case contains neither. These three variants count as one source. Require further independent busy and long sources for both development and held-out runs before choosing a default.
 
 ### Context and assessment methods
 
@@ -371,6 +371,7 @@ Start each sequence with the [Trivia records](../api/examples/record_events.json
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Participant data sent to models](../api/README.md#interpreting-assessment-results) | Give each profile, channel account and room membership distinct synthetic values. Capture requests at a test endpoint for recognition, addressees, both tone scopes and standalone classification. Record which fields reach each assessment. Check that recognition sees the event alone and interpretation stays within the documented participants and room. Include a silent candidate and an unrelated member. |
 | [Silent member](../api/examples/variants/silent-member.json) | Register the named member, omit mention IDs and record only Alice’s question. Confirm only relevant identities reach the judge and that `p_9` can be returned. Recognition sees the original event alone. |
 | [Two matches](../api/examples/variants/ambiguous-addressee.json) and [no match](../api/examples/variants/unresolved-addressee.json) | With fixed ambiguous evidence, return `unknown` with two alternatives or none. Reject invented IDs. A name occurring in text cannot cause a selector error. |
 | [Scene 40](scenes/transcripts.md#scene-40) | After recognition, derive separate test copies with opaque IDs. Vary the silent participant’s membership and explicit mention independently. Preserve the unmodified transcript. Inspect candidate IDs and citations without assigning a social answer key. |

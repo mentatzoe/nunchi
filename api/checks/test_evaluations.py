@@ -351,6 +351,6 @@ class EvaluationContracts(ContractCase):
                     self.assertEqual(events, sorted(events, key=lambda event: event["timestamp"]))
                     last = {e["event_id"] for e in events[-8:]}
                     self.assertEqual(last & {"e3", "e4"}, set() if case["blocks"] else {"e3", "e4"})
-                    if case["blocks"]:
-                        self.assertTrue({"join", "leave", "reaction", "notice", "edit"} <=
-                                        {e["type"] for e in events})
+                    extra = [e["type"] for e in events if e["event_id"].startswith("extra-")]
+                    burst = ["message", "reaction", "edit", "join", "notice", "departure"]
+                    self.assertEqual(extra, burst * case["blocks"])

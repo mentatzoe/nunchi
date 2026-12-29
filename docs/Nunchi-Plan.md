@@ -221,7 +221,7 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Acceptance tests.** Read Alice’s `question` for Codex with explicit test settings. Use the [three-message Trivia exchange](../api/examples/request_reading.json) separately from scene 25.
 
-- Resolve [silent and ambiguous recipients](../evals/README.md#reading-evidence) using opaque participant IDs. Use local roster lookups to check the coverage and cost of candidate selection. Keep unrelated profiles out of endpoint requests. Check that an unresolved audience leaves other results intact.
+- Resolve [silent and ambiguous recipients](../evals/README.md#reading-evidence) using opaque participant IDs. Use local roster lookups to check the coverage and cost of candidate selection. Check [which participant data reaches the endpoint](../evals/README.md#reading-evidence). Keep unrelated profiles out of requests. Check that an unresolved audience leaves other results intact.
 - Inspect the [custom prompt](../api/examples/variants/addressee-prompt.json) in the encoded request, including inheritance and clearing. Preserve the assigned task and output format. Check that other judges in the same request are unaffected.
 
 - With windows of one, two and three, compare the excerpt with `fetch_excerpt`. Add `reply` and then `offer` without changing the target or its recognition input. Compare name and ID requests. A missing viewpoint profile is valid by ID and appears in `excerpt.missing`. An unresolved name or account fails the lookup.

@@ -61,7 +61,7 @@ def activity(room, start, number):
         ("edit", "Charlie", f"Table {number + 1} is free until six.", "edits"),
         ("join", None, "Sam joined the room.", None),
         ("notice", None, "Room settings updated.", None),
-        ("leave", None, "Sam left the room.", None),
+        ("departure", None, "Sam left the room.", None),
     ]):
         stamp = start + timedelta(seconds=6 * number + offset + 1)
         event = dict(event_id=f"extra-{number}-{offset}", type=kind, content=text,
