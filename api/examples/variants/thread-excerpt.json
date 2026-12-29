@@ -1,0 +1,61 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 175,
+    "method": "fetch_excerpt",
+    "params": {
+      "anchor": {
+        "kind": "event",
+        "room_id": "Games",
+        "event_id": "reply"
+      },
+      "window": {
+        "rule": "all"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 175,
+    "result": {
+      "window": {
+        "rule": "all"
+      },
+      "events": [
+        {
+          "room_id": "Games",
+          "event_id": "reply",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:01Z",
+          "author_id": "Codex",
+          "content": "Trivia night sounds great!",
+          "links": [
+            {
+              "relation": "replies_to",
+              "target": {
+                "kind": "event",
+                "room_id": "Community",
+                "event_id": "offer"
+              }
+            }
+          ]
+        }
+      ],
+      "history_start": {
+        "kind": "event",
+        "room_id": "Games",
+        "event_id": "reply"
+      },
+      "outside": [
+        {
+          "kind": "event",
+          "room_id": "Community",
+          "event_id": "offer"
+        }
+      ],
+      "missing": [],
+      "errors": [],
+      "shortened": false
+    }
+  }
+}

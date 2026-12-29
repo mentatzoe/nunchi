@@ -4,6 +4,8 @@ The first behavioural milestone is to recognise whether one recorded event is co
 
 “Hello everyone!” is conversational. A reading can identify the room as its audience. A participant who was never addressed can request that reading. The caller decides whether to respond. Nunchi makes no judgement about who should speak or whether a reply would be useful.
 
+Verification ends at the public interface. Assess the records, evidence and social judgements Nunchi returns. An experiment on a caller’s behaviour measures that particular integration. It is outside the build and release criteria. The [evaluation index](../evals/README.md#evaluation-evidence) separates exploratory evidence, contract checks, live compatibility and behavioural results.
+
 Nunchi delivers a library with JSON-RPC, a CLI and tool definitions. Integrations with caller applications are **out of scope**, including MCP bridges, agent plugins and agent runners.
 
 ## Implementation stages
@@ -53,6 +55,8 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 
 **Acceptance.** Run the offline suite and export [one recognition case](../evals/README.md#exporting-a-case). Verify both work without a configured endpoint. Keep evaluation data and code outside the distributed package.
 
+**Record lifecycle.** Before finalising storage, confirm whether adopters need permanent removal of individual events or a correction to wrongly imported metadata. The current API preserves original events and rejects conflicting replays. Review the impact on linked revisions, search, replay and subsequent model inputs before changing that contract.
+
 ### Configuration, record writes and lookup
 
 **Operations.** `configure`, `set_room`, `set_participant`, `record_events` and `fetch`.
@@ -85,7 +89,7 @@ Use the [capability model] for scope, [design] for behaviour, [technical design]
 | Start with an incomplete default above a complete pair | Identify the missing field on stderr. Record and fetch successfully. A store-only `configure` returns `provider: null`. An incomplete explicit pair returns `-32602` and changes nothing. |
 | [Save a relative path](../api/examples/variants/save-store.json), record an event and restart elsewhere | The returned and persisted paths are absolute. With no override, fetch the same event and verify that no second store was created. |
 | Configure several connections without a default | Bind recognition and summary to different names once judge settings are available. Replacing a URL never inherits a key. A second process sharing the store resolves names against its own configuration. |
-| [Select protocols on one gateway](../api/examples/variants/connection-protocols.json) | Select each connection by name. An ambiguous URL cannot pick one. Replace a definition without its protocol, key or model list. Check that none carries over. Preserve the bindings of calls already in flight. |
+| [Select protocols on one gateway](../api/examples/variants/connection-protocols.json) | Select each connection by name. An ambiguous URL cannot pick one. Replace a definition without its protocol, workspace, key or model list. Check that none carries over. Preserve the bindings of calls already in flight. |
 | [Switch stores while an import runs](../evals/README.md#start-up-and-store-paths) | The whole import uses the original store. Writes submitted after a successful reply use the new store. A failed save preserves active and saved settings. |
 | Validate configuration sources and selections | Check every connection definition. Override invalid default URLs and store paths with valid values, then remove the overrides. Test explicit unsafe changes with `save: true`. Never echo or persist rejected values. |
 
@@ -110,11 +114,13 @@ For paid runs, require `max_cost_usd` as a workflow input. Check the selected ca
 
 ### Recognition dataset
 
-**Starting coverage.** The [25 single-event cases](../evals/README.md#recognition-cases) include 12 clear conversations, six clear notices and seven open cases. Use the [preliminary study](../evals/recognition/README.md) for case selection only.
+**Starting coverage.** The [27 single-event cases](../evals/README.md#recognition-cases) include 13 clear conversations, seven clear notices and seven open cases. The [text-only controls](../evals/README.md#text-alone) reuse two originals. Keep all four in development. Use the [preliminary study](../evals/recognition/README.md) for case selection only.
 
 **Tasks.** Add independent exchanges and notices from reviewed examples. Include greetings, statements without requests, messages to other people, bot replies, the participant’s own messages, automated status updates and room activity. Match the same words across different sources or triggers. Test both supplied and absent event types. Assign an expected category only when the evidence in the event supports it.
 
 **Acceptance.** Export and validate each setup and `recognise` request. Verify that each matched variant changes only the intended signal. Keep keys, descriptions and reviewer notes out of requests. Before tuning, assign each source exchange and all its variants to development or held-out verification. Report counts of independent groups by category and supplied type in each set. Both sets need clear conversations and clear notices, including events without a supplied type. Keep repeated runs and variants out of the count of independent groups.
+
+**Coverage before tuning.** Specify the minimum independent groups needed for each comparison and the error rate the sample must distinguish. Include cases where identical metadata accompanies different content and cases where the same words have different triggers. Compare metadata alone, content alone and both together on the same events. Count each source once. If a comparison has too few independent groups, add cases before making a selection.
 
 ### Settings and inheritance
 
@@ -167,6 +173,8 @@ Repeat with readings and classifications as they become available. Return reason
 
 **Live acceptance.** Run the [compatibility cases](../evals/README.md#model-compatibility) for each supported protocol through the installed package. Start with recognition, then add interpretation and classification as delivered. Use real requests for each advertised output mode and shared execution where supported. Check the returned assessments and their scopes, including individual failures. A successful HTTP exchange alone is insufficient. Missing access or an untested feature leaves the corresponding check open.
 
+Verify workspace selection on Anthropic Messages with the [connection cases](../evals/README.md#model-compatibility). Test both the adapter’s default output limit and a supplied limit. Include the effective limit in cost estimates.
+
 ### Room management and historical retrieval
 
 **Operations.** `list_rooms`, `list_participants`, `delete_room`, `delete_participant`, `record_edit`, `record_deletion`, `fetch_related_events`, `search_events` and `fetch_excerpt`.
@@ -207,8 +215,11 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Acceptance tests.** Read Alice’s `question` for Codex with explicit test settings. Use the [three-message Trivia exchange](../api/examples/request_reading.json) separately from scene 25.
 
+- Resolve [silent and ambiguous recipients](../evals/README.md#reading-evidence) using opaque participant IDs. Use local roster lookups to check the coverage and cost of candidate selection. Keep unrelated profiles out of endpoint requests. Check that an unresolved audience leaves other results intact.
+- Inspect the [custom prompt](../api/examples/variants/summary-prompt.json) in the encoded request, including inheritance and clearing. Preserve the assigned task and output format. Check that other judges in the same request are unaffected.
+
 - With windows of one, two and three, compare the excerpt with `fetch_excerpt`. Add `reply` and then `offer` without changing the target or its recognition input. Compare name and ID requests. A missing viewpoint profile is valid by ID and appears in `excerpt.missing`. An unresolved name or account fails the lookup.
-- Omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, absent support, missing confidence, indeterminacy and failure. Preserve the event in the excerpt.
+- Omit interpretation only for a supported non-conversational finding at or above the confidence minimum. Test equality, below threshold, empty evidence, unresolved contradictions, gaps, missing confidence, indeterminacy and failure. Vary the score alone and verify unchanged eligibility. Preserve the event in the excerpt.
 - Replay [`greeting`, `agent-message` and `reply-self`](../evals/README.md#messages-and-notices) with conversational recognition fixed. Request a reading for someone outside the exchange as well as the author. Have the test endpoint return each audience in turn (the viewpoint participant, another participant, the room, unknown). Verify the target remains in `interpreted_events` and requested tone and summary still run. Repeat without requesting addressees.
 - Compare omitted `parts`, [`parts: []`](../api/examples/variants/recognition-only.json) and `parts: ["summary"]`. Unselected parts are `unrequested`. Force excerpt tone alone to time out and preserve target tone, addressees and the summary. Then fail every judge. Return the available records and an independent status per result, even if all fail.
 - Inspect both tone questions. The subject of one is `question` and the other covers the full excerpt. Require identical contextual evidence. Configure a [summary that cannot run](../api/examples/variants/summary-option-conflict.json) with a small input limit. Compare the excerpt with a reading that omits the summary. Both must retain `offer` when the other jobs can fit it.
@@ -223,7 +234,7 @@ Use the [social evaluation coverage](#social-evaluation-coverage) split for beha
 
 **Tasks.** Assess the full resolved target set together, with or without a viewpoint. Apply the selected dimensions to the same context used for readings. Bypass recognition. Support custom questions and category sets through the shared settings resolver.
 
-**Acceptance tests.** Run the [classification checks](../evals/README.md#settings-and-execution). Include a notice and a question. Verify zero recognition calls and one result per dimension over both targets. Completed results have their own category, score and confidence. An explicit non-empty list replaces the defaults. Reject `dimensions: []` with `-32602`. In [direct classification](../api/examples/variants/mixed-dimensions.json) and [readings](../api/examples/variants/reading-mixed-dimensions.json), return a failed entry for each unknown name with its path and available dimensions. Test all-unknown input. Unresolved names consume no model calls. Preserve independent results.
+**Acceptance tests.** Run the [classification checks](../evals/README.md#settings-and-execution). Include a notice and a question. Verify zero recognition calls and one result per dimension over both targets. Completed results identify the method, category, score, score kind and confidence for each judgement. An explicit non-empty list replaces the defaults. Reject `dimensions: []` with `-32602`. In [direct classification](../api/examples/variants/mixed-dimensions.json) and [readings](../api/examples/variants/reading-mixed-dimensions.json), return a failed entry for each unknown name with its path and available dimensions. Test all-unknown input. Unresolved names consume no model calls. Preserve independent results.
 
 **Compare with a reading.** With both operations available, use identical arguments and settings. Compare a dimension only when the assessed events and scope match. Only readings add excerpt tone. Inject an [unsupported job](../api/examples/variants/unsupported-scope-reading.json) in the reading tests. Verify it makes no model call, leaves supported judgements intact and cannot affect a summary-only reading. For the [scene 24 survey](../evals/scenes/cases.jsonl#L4), teasing and a request for brevity can coexist. Verify that adding brevity preserves the evidence and settings for teasing. Record any change in judgement without requiring either answer.
 
@@ -285,6 +296,8 @@ For [checks with expected results](../evals/scenes/expectations.jsonl), report c
 
 #### Comparison of assessment methods
 
+**Model comparison.** First hold the assessment method, evidence, settings and questions fixed and vary the model. Then fix the model where possible and compare methods. Report requested and observed routing. If multiple factors change, report the configurations together without attributing the difference to a single factor. Publish the result link and limitations in the [evaluation index](../evals/README.md#evaluation-evidence).
+
 Compare separate model calls, a shared structured response for compatible jobs, deterministic rules, probabilistic decision models and hybrids on the same applicable cases. Hold the question, evidence and requested dimensions fixed. Hold recognition outcomes constant when comparing interpretation, then repeat complete readings. Respect explicit caller choices of prompt and model.
 
 Compare [decision models](#decision-models-for-classification) with generative judges on the same targets and excerpt. Change one factor at a time. Hold routing fixed where possible. Report differences or unknowns in the serving provider and model before attributing a change to the method. First compare methods for the same dimension, then compare one overall tone category with several independent indicators using the same method. Keep the scene 24 survey out of accuracy estimates.
@@ -304,6 +317,17 @@ Identify the events needed for each specified output before varying the window. 
 **Measure.** Compare limits of 1, 4, 16 and 32 simultaneous model calls per process for one reading and several. Hold hardware, endpoint, model, inputs and workload fixed. Record median and 95th percentile latency, queue and execution time, throttling, timeouts, calls, tokens, cost and completeness.
 
 **Acceptance.** Reject contract violations. Compare quality and coverage per task, then complexity, latency and cost. Record the trade-offs. Set the clear-notice ceiling below 100% from development evidence. Freeze it, the confidence threshold, methods, standard dimensions, window, reply evidence and concurrency limit before held-out evaluation. Integrate and retest the chosen defaults.
+
+**Release criteria for social readings.** Before looking at reserved outputs, record the following for each claim and candidate default. Use reviewed expectations only. Establish numerical limits from the development results and the acceptable error for that output.
+
+| Output | What must be fixed before verification |
+| --- | --- |
+| Addressees | Minimum exact audience agreement on keyed cases. Compare participant sets, room and unknown separately where supported. |
+| Summaries | Minimum proportion preserving the keyed social distinction. Count unsupported assertions against the key as errors and missing distinctions as missing. |
+| Classifications | Minimum agreement for dimensions with reviewed keys. For open dimensions, verify valid categories, subject and scope. Report variation without prescribing a correct interpretation. |
+| Context | Minimum coverage of the records identified as necessary for each keyed output. Record input shortening separately. |
+
+For every graded output, freeze a minimum number of independent groups, a maximum missing-result rate and how repeated runs count. Include missing results in the denominator. Keep surveys out of these rates. An output with only survey evidence carries no accuracy claim.
 
 ### CLI and tool integration
 
@@ -344,7 +368,7 @@ Use development inputs for compatibility checks. Evaluate the chosen defaults on
 
 **Recognition and omissions.** Report standalone recognition on reserved events. Test omission separately through `request_reading`. Require zero clear conversations skipped and a fraction of clear notices left eligible at or below the frozen ceiling. Report raw counts and independent groups alongside each rate. An empty group provides no evidence. If no threshold passes both criteria, revise the judge on development data and verify on fresh held-out cases.
 
-**Social readings.** Repeat the window and reply-evidence comparisons on reserved cases. Check evidence coverage and keyed social outputs. Report open interpretations without grading them. If the reserved data lacks a required comparison, report the gap and obtain independent cases before claiming coverage.
+**Social readings.** Apply the frozen criteria to the installed candidate. Repeat the window and reply-evidence comparisons. Check each output separately. A missing criterion, insufficient independent cases or a failed limit blocks qualification for a required comparison. Report every open survey separately, including disagreement. Revise using development data and verify on fresh reserved cases. A compatible endpoint alone establishes no judgement quality.
 
 **Release decision.** Confirm the contract, recovery, isolation, live compatibility and behavioural criteria. Document supported environments, measured performance, defaults, upgrades, interface or behaviour changes and limitations. Keep any failed criterion open until it passes on independent verification.
 

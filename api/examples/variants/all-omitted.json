@@ -90,6 +90,7 @@
               "gaps": [],
               "contradictions": [],
               "score": 1,
+              "score_kind": "rule",
               "confidence": 1
             }
           }

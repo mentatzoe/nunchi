@@ -33,6 +33,7 @@
           ],
           "contradictions": [],
           "score": null,
+          "score_kind": null,
           "confidence": null
         }
       }

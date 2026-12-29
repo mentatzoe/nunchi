@@ -108,7 +108,9 @@
             "status": "completed",
             "value": {
               "category": "matter_of_fact",
+              "method": "model",
               "score": null,
+              "score_kind": null,
               "confidence": null,
               "records_used": [
                 {

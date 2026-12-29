@@ -74,7 +74,8 @@
         },
         "prompt": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Instructions for this assessment only. The highest-priority prompt replaces inherited guidance. The question, allowed answers, evidence boundaries and response format remain fixed."
         },
         "options": {
           "$ref": "#/$defs/ModelOptions"
@@ -103,7 +104,8 @@
         },
         "prompt": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Instructions for this assessment only. The highest-priority prompt replaces inherited guidance. The question, allowed answers, evidence boundaries and response format remain fixed."
         },
         "options": {
           "$ref": "#/$defs/ModelOptions"
@@ -123,7 +125,8 @@
         "omission_min_confidence": {
           "type": "number",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "description": "Inclusive confidence minimum for a completed non_conversational finding with evidence and no unresolved contradictions. Missing confidence prevents omission."
         }
       },
       "additionalProperties": false,
@@ -243,7 +246,8 @@
             "value",
             "source"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Instructions for this assessment only. The highest-priority prompt replaces inherited guidance. The question, allowed answers, evidence boundaries and response format remain fixed."
         },
         "options": {
           "type": "object",
@@ -386,7 +390,8 @@
             "value",
             "source"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Instructions for this assessment only. The highest-priority prompt replaces inherited guidance. The question, allowed answers, evidence boundaries and response format remain fixed."
         },
         "options": {
           "type": "object",
@@ -501,7 +506,8 @@
             "value",
             "source"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Inclusive confidence minimum for a completed non_conversational finding with evidence and no unresolved contradictions. Missing confidence prevents omission."
         }
       },
       "additionalProperties": false,
@@ -617,7 +623,7 @@
       "additionalProperties": false
     },
     "Connection": {
-      "description": "Trusted host binding. Replacing a name replaces its URL, protocol, credential binding and schema support together. Omit key_env for a destination that needs no key.",
+      "description": "Host binding. Replacing a connection replaces every field, including its optional workspace. Omit key_env for a destination that needs no key.",
       "type": "object",
       "properties": {
         "url": {
@@ -648,6 +654,14 @@
             "minLength": 1
           },
           "uniqueItems": true
+        },
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "not": {
+            "pattern": "\\s"
+          },
+          "description": "Anthropic Messages workspace for credentials that require a workspace selection. Omit for a workspace-specific credential. Set only on the trusted connection."
         }
       },
       "required": [
@@ -667,6 +681,18 @@
       "then": {
         "properties": {
           "schema_models": false
+        }
+      },
+      "dependentSchemas": {
+        "workspace_id": {
+          "required": [
+            "protocol"
+          ],
+          "properties": {
+            "protocol": {
+              "const": "anthropic_messages"
+            }
+          }
         }
       }
     },
@@ -724,7 +750,9 @@
             "extra_query",
             "extra_body",
             "timeout",
-            "max_retries"
+            "max_retries",
+            "workspace_id",
+            "anthropic-workspace-id"
           ]
         }
       }

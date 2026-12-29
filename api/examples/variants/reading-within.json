@@ -144,6 +144,7 @@
               "gaps": [],
               "contradictions": [],
               "score": 0.96,
+              "score_kind": "estimate",
               "confidence": 0.92
             }
           }
@@ -198,7 +199,9 @@
             "status": "completed",
             "value": {
               "category": "matter_of_fact",
+              "method": "model",
               "score": 0.8,
+              "score_kind": "estimate",
               "confidence": 0.74,
               "records_used": [
                 {
@@ -266,7 +269,9 @@
             "status": "completed",
             "value": {
               "category": "enthusiastic",
+              "method": "model",
               "score": 0.75,
+              "score_kind": "estimate",
               "confidence": 0.67,
               "records_used": [
                 {

@@ -163,6 +163,7 @@
               "gaps": [],
               "contradictions": [],
               "score": 1,
+              "score_kind": "rule",
               "confidence": 1
             }
           }
@@ -184,6 +185,7 @@
               "gaps": [],
               "contradictions": [],
               "score": null,
+              "score_kind": null,
               "confidence": null
             }
           }

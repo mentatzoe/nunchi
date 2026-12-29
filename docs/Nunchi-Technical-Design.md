@@ -207,13 +207,13 @@ Use the same private interfaces for individual and combined requests. The adapte
 
 Pin the store, room generation, endpoint configuration and effective settings for a request. Resolve the targets, memberships and excerpt in one read transaction. Reject empty or mixed-room targets with `invalid_input`. Before calling a judge, return `not_found` for zero matches or `ambiguous_match` for multiple matches to a required record. Keep lookup filters and alternative candidates out of the evidence. Deduplicate and sort targets. End the excerpt at the last target.
 
-Include room purpose and norms, viewpoint, authors, explicitly mentioned participants and their memberships in this room for interpretation. Close the read transaction before assessment. Judges share immutable evidence without database or tool access. For all three excerpt operations, compute `missing` against the final returned events. Deduplicate absent outgoing targets and absent profiles for author, mention and viewpoint IDs. Distinguish known targets outside the window, lookup errors and absent optional data.
+Include room purpose and norms, viewpoint, authors, explicitly mentioned participants and their memberships in this room for interpretation. Close the read transaction before assessment. Judges share immutable evidence without database or tool access. For all three excerpt operations, compute `missing` against the final returned events. Deduplicate absent outgoing targets and absent profiles for author, mention and viewpoint IDs. Distinguish known targets outside the window, lookup errors and absent optional data. For addressees, also supply the relevant name matches described below.
 
 ### Selecting the assessments
 
-Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Omit a target only for an evidence-supported non-conversational finding with confidence at or above the minimum. Compare the minimum with confidence alone. The score measures support for the category. A missing confidence, indeterminate finding or failure leaves the target eligible.
+Run recognition once per target using the same routine as `recognise`. Apply participant settings. Exclude profiles, resolved links and locally assigned times from recognition evidence. Omit a target if and only if recognition completed, the category is `non_conversational`, `evidence` contains a supporting observation, `contradictions` is empty and numeric `confidence` reaches the inclusive minimum. The judge reports observations grounded in the supplied event. The coordinator tests the fields without reinterpreting the text. Score and gaps alone cannot trigger or prevent omission.
 
-Create one job per requested, eligible assessment with a defined question. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested.
+Create one job per requested, eligible assessment with a defined question. A job identifies the question, the events it covers, its evidence, effective settings and result key. Identify addressees per eligible target. Classify eligible targets together for each selected dimension. For tone, also assess the entire excerpt. Produce one summary for the named participant when requested. For the audience job, match literal stored names at word boundaries in the selected text, including names preceded by @. Use the room’s current members and recorded authors with profiles from the same snapshot. Do not import later messages as evidence. Include IDs already established by the supplied evidence. Pass only matching identities and relevant memberships. Keep candidates separate from caller selectors and recognition.
 
 Standalone classification includes notices. Readings retain notices as context. Apply unrequested and omitted statuses first. Resolve explicit names against the settings snapshot. For each [unknown dimension](../api/README.md#selecting-classification-dimensions), emit a failed target entry with its request index and all effective names. Schedule no job for it. Preserve other results.
 
@@ -223,7 +223,7 @@ For example, a summary configured on a classification-only connection fails with
 
 ## Shared evidence and input limits
 
-Resolve an explicit reply by its indexed key. Keep evidence fetched beyond the window separate and include it in the input budget. Count metadata and messages in the same deterministic UTF-8 JSON encoding for each judge. Model access checks any known context limit for the encoded request, allowing space for instructions and a response. Only social reading can shorten the excerpt.
+Resolve an explicit reply by its indexed key. Keep evidence fetched beyond the window separate and include it in the input budget. Count metadata and messages in the same deterministic UTF-8 JSON encoding for each judge. Model access checks any known context limit for the encoded request, allowing space for instructions and a response. Only social reading can shorten the excerpt. Include candidate metadata in the audience job’s budget. Recompute name matches for the retained text when shortening. Keep tied matches together. Never make a name appear unique by trimming candidates.
 
 1. Protect the entire interval from the earliest target to the last, including intervening events and required metadata. If the window excludes a target, fail the affected jobs with `limit_exceeded`. For `[offer, question]` and a window of two, return both recognitions and the excerpt `[reply, question]`.
 2. Check the protected interval against each job’s limits. Remove only jobs that cannot fit it and report their failures. A recognition job checks its single event independently.
@@ -245,7 +245,7 @@ Select the method for each question from the evaluation results. Candidates incl
 
 ## Returning the result
 
-Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. For readings and direct classifications, collect the distinct record references from inputs delivered to judges that ran. Return this set in `records_used`, including inputs to judges that later failed. Exclude evidence prepared only for jobs that never started. Validate each judgement’s citations against its own input. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets.
+Assemble results by event or by scope and dimension, independent of completion order. Distinguish completed, omitted with reason, failed with code and message, and unrequested parts. For readings and direct classifications, collect the distinct record references from inputs delivered to judges that ran. Return this set in `records_used`, including inputs to judges that later failed. Exclude evidence prepared only for jobs that never started. Validate each judgement’s citations against its own input. A failed read of required context fails dependent jobs with `storage_unavailable`. Recognition can still proceed for available targets. Resolve audience references only against IDs supplied to that question. With insufficient evidence return `unknown` and supported alternatives. A fabricated ID fails that answer with `invalid_result`. Include any candidate records sent in the overall evidence list.
 
 Before returning, begin a fresh read against the pinned store. Check schema compatibility and the original room generation, count events strictly after the saved final target key and fetch the room’s latest reference even at zero. Include edits and deletions. If the room was deleted or replaced, mark the count unavailable with `not_found`. For a failed read use `storage_unavailable`. Never substitute zero.
 
@@ -255,7 +255,7 @@ Before returning, begin a fresh read against the pinned store. Check schema comp
 
 ## Configuration and model endpoints
 
-Use [named connections](../api/README.md#connections). Each binds a base URL, protocol, optional `key_env` and any verified schema support. Omission of `protocol` selects `chat_completions`. Load `nunchi/config.toml` from the user configuration directory. Overlay `NUNCHI_CONNECTIONS` from the process environment by name. Each definition replaces the entire entry. Resolve the key from this process only. No file is required.
+Use [named connections](../api/README.md#connections). Each binds a base URL, protocol, optional `key_env`, verified schema support and where applicable a workspace. Omission of `protocol` selects `chat_completions`. Load `nunchi/config.toml` from the user configuration directory. Overlay `NUNCHI_CONNECTIONS` from the process environment by name. Each definition replaces the entire entry. Resolve the key from this process only. No file is required.
 
 ### Scope of configuration
 
@@ -275,7 +275,7 @@ Use room and participant IDs directly for settings. Resolve names against stored
 
 Use the same assessment contract for local and remote methods. For model calls, resolve the provider pair and options separately at their winning scopes. Select the connection by name or exact, unique base URL. The connection selects an adapter. Check that it can represent the requested assessment. Never infer a protocol from a model ID or host.
 
-**Compatibility.** Skip unused settings. An unsupported excerpt job gives `invalid_input` with `unsupported_scope`. An ambiguous or unauthorised endpoint, missing required key or unsupported task on the selected connection gives `provider_failed`. Fail that job before sizing the common excerpt. Local methods require no connection.
+**Compatibility.** Skip unused settings. An unsupported excerpt job gives `invalid_input` with `unsupported_scope`. An ambiguous or unauthorised endpoint, missing required key or unsupported task on the selected connection gives `provider_failed`. Fail that job before sizing the common excerpt. Local methods require no connection. Use the winning `prompt` as guidance local to its question, replacing inherited guidance. Preserve fixed instructions, subject, evidence, allowed categories and result validation. If the method cannot honour a prompt, fail that job with `provider_failed` before dispatch. Split shared calls if guidance cannot be isolated.
 
 **HTTP.** Pool HTTPX connections per trusted binding. Append the protocol path once, preserving the base path and version prefix. Send one non-streaming POST with the exact model ID. Each request stands alone. Keep conversation history in Nunchi and send only the selected evidence. Never link a previous response or interaction, start an agent or invoke tools.
 
@@ -289,7 +289,7 @@ Pass non-conflicting native inference values unchanged, inside `generation_confi
 
 **Recognition.** Use the same routine for `recognise` and the recognition stage of `request_reading`. Each target is assessed in isolation. Include supplied source, trigger and link fields without resolving links. A method can return `indeterminate`. The omission rule applies equally to all methods.
 
-**Credentials.** Bind the key to the approved protocol and base URL, including scheme, host, effective port and path prefix. Only the host can authorise that combination. A shared store cannot. When `key_env` is absent, omit authentication. Keep keys out of URLs, bodies, logs, reports and errors. Disable redirects and automatic retries. Never forward evidence or credentials to a fallback.
+**Credentials.** Bind the key to the approved protocol, optional workspace and base URL, including scheme, host, effective port and path prefix. Only the host can authorise that combination. A shared store cannot. When `key_env` is absent, omit authentication. Keep keys out of URLs, bodies, logs, reports and errors. Disable redirects and automatic retries. Never forward evidence or credentials to a fallback.
 
 ### Generative protocols
 
@@ -299,7 +299,7 @@ For all four protocols, separate trusted instructions from the supplied records.
 
 **OpenAI Responses.** With `responses`, post to `/responses` using bearer authentication. Send `instructions`, `input` and `store: false`. Put the schema in [text.format](https://developers.openai.com/api/docs/guides/migrate-to-responses). Read `output_text` content from the completed assistant message in `output`. Reasoning items can precede it.
 
-**Anthropic Messages.** With `anthropic_messages`, post to `/messages` using [bearer authentication](https://platform.claude.com/docs/en/api/overview). Pin `anthropic-version` in the protocol implementation. Send `system`, user `messages` and a bounded `max_tokens`. Use [output_config.format](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) for the schema. Read the assistant’s text blocks in `content`.
+**Anthropic Messages.** With `anthropic_messages`, post to `/messages` using [bearer authentication](https://platform.claude.com/docs/en/api/overview). Pin `anthropic-version` in the adapter. For a credential requiring workspace selection, the host sets `workspace_id` on this connection. Send `anthropic-workspace-id` only when set. Keep workspace selection out of judge settings. Send `system`, user `messages` and one bounded `max_tokens`. Use a positive integer override from `options.max_tokens` or the adapter’s documented finite default if absent. Reject invalid limits locally with `provider_failed`. Reserve this output allowance before sizing input and estimating cost. Use [output_config.format](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) for the schema. Read the assistant’s text blocks in `content`.
 
 **Google Gemini Interactions.** With `gemini_interactions`, post to `/interactions` with `x-goog-api-key`. Send `system_instruction`, `input` and [store set to false](https://aistudio.google.com/docs/interactions-overview). Use a text [response_format](https://aistudio.google.com/docs/structured-output) with `mime_type` set to `application/json` and the schema. Read text content from the final `model_output` in [steps](https://aistudio.google.com/docs/migrate-to-interactions).
 
@@ -309,7 +309,7 @@ For classification, the caller can select a connection with `openrouter_decision
 
 Teasing and a request for brevity can both be present. Ask two independent questions about the targets. In a reading, target tone and excerpt tone also have distinct keys. Direct classification assesses only the targets. Use the same job limits, cancellation and failure handling as for generated answers.
 
-Match `answers` by key. Check the answer type, category and numeric ranges. Map `choice` to `category`, its probability to `score` and reported confidence to `confidence`. [Jev’s confidence](https://docs.typesafe.ai/confidence) derives from the winning probability for a fixed set of options. Keep the measures separate and use `null` for an unavailable measure. Preserve zero. If no records are cited, the judgement’s `records_used` is empty. The top-level list still accounts for all evidence delivered.
+Match `answers` by key. Check the answer type, category and numeric ranges. Map `choice` to `category`, its probability to `score` and reported confidence to `confidence`. Mark the method `decision` with score kind `probability` when present. [Jev’s confidence](https://docs.typesafe.ai/confidence) derives from the winning probability for a fixed set of options. Keep the measures separate and use `null` for an unavailable measure. Preserve zero. If no records are cited, the judgement’s `records_used` is empty. The top-level list still accounts for all evidence delivered.
 
 ### Concurrency and cancellation
 
@@ -321,7 +321,7 @@ Bound time in the queue separately from execution. Start the execution clock whe
 
 Cancel pending work and HTTP calls by request ID. For imports, check before each item. Finish an active commit and capture its status. Stop before the next item. Return `1008` with [processed statuses](../api/README.md#import-failures) in order, including failures and conflicts. If all items finished, return the normal result. Ignore late cancellation.
 
-**Validation.** Keep trusted instructions separate from conversation evidence. Validate requested keys, categories, audience alternatives and evidence references. Accept scores and confidence in the range zero to one or an explicit unavailable value. Nunchi supplies event identities and scope. Never execute returned text.
+**Validation.** Keep trusted instructions separate from conversation evidence. Validate requested keys, categories, audience alternatives and evidence references. Accept scores and confidence in the range zero to one or an explicit unavailable value. Nunchi supplies event identities and scope. Never execute returned text. Derive `method` from the execution path and `score_kind` from the source of the score for each answer. Never accept those labels from generated text. Use `estimate` for a model’s self-assessment, `rule` for a fixed mapping and `probability` for an actual category probability. A null score requires a null kind. A hybrid reports the basis of its final score.
 
 ## Packaging and process lifecycle
 
@@ -368,7 +368,7 @@ Capture each judge’s input and use fixed results. Compare the union of input r
 
 Use explicit test settings for the first three-message reading. Compare the same question alone and in context. Check the addressee and record how the summary changes. Keep the abridged example separate from the original scene 25 transcript.
 
-Reserve held-out events and scenes before tuning. Compare paired notices and replies. Report missing confidence, indeterminate results and failures separately. Set the maximum fraction of clear notices sent for interpretation below 100% on development cases. Require zero skipped clear conversations and compliance with that ceiling on held-out events. If no threshold passes, revise the judge and test fresh cases.
+Reserve held-out events and scenes before tuning. Compare paired notices and replies. Report missing confidence, indeterminate results and failures separately. Set the maximum fraction of clear notices sent for interpretation below 100% on development cases. Require zero skipped clear conversations and compliance with that ceiling on held-out events. If no threshold passes, revise the judge and test fresh cases. Apply the [social release criteria](Nunchi-Plan.md#assessment-evaluation-and-default-selection) to the library’s outputs independently of caller behaviour.
 
 Compare coverage of relevant messages against excerpt size. For explicit replies, measure the cost and value of returning the link alone, adding the author or adding both author and text as separate evidence. Keep the window fixed for that comparison. Use original transcripts and event IDs. Score known answers separately from open questions.
 

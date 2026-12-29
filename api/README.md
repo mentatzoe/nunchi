@@ -2,7 +2,7 @@
 
 The [design](../docs/Nunchi-Design.md#public-interface) defines 21 operations. A caller can use stable IDs or identify records in a read request. [Reading by name](examples/variants/reading-by-name.json) shows the complete exchange. See the [business capability model](../docs/Nunchi-Capability-Model.md), [evaluation cases](../evals/README.md) and [defaults and edge cases](#defaults-and-edge-cases).
 
-[Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Classification dimensions](#selecting-classification-dimensions) · [Recovery](#recovering-from-errors) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
+[Interpreting assessment results](#interpreting-assessment-results) · [Connections](#connections) · [Start-up and store paths](#start-up-and-store-paths) · [CLI output](#cli-output) · [Supporting records](#supporting-records) · [Record updates](#updating-rooms-and-participants) · [Import failures](#import-failures) · [Capabilities](#capability-contracts) · [Event evidence](#event-evidence) · [Operations](#operations) · [Run the checks](#validating-the-contracts) · [Identification](#identifying-records) · [Ambiguity and retries](#ambiguity-and-retries) · [Reading the schemas](#reading-the-schemas) · [Classification dimensions](#selecting-classification-dimensions) · [Recovery](#recovering-from-errors) · [Errors](#errors-and-partial-results) · [Examples by scenario](#examples-by-scenario)
 
 ## Operations
 
@@ -276,7 +276,7 @@ Each process can define several named connections and optionally select a defaul
 | --- | --- | --- |
 | Store | `NUNCHI_STORE` | `store_path` |
 | Default provider | `NUNCHI_ENDPOINT` and `NUNCHI_MODEL` together | `provider.endpoint` and `provider.model` |
-| Named connections | `NUNCHI_CONNECTIONS` as a JSON object | Each `connections` entry requires `url`. The host can also set `protocol`, `key_env` and, for generative models, `schema_models`. |
+| Named connections | `NUNCHI_CONNECTIONS` as a JSON object | Each `connections` entry requires `url`. The host can set `protocol`, `key_env`, `schema_models` for generative models and `workspace_id` for Anthropic Messages. |
 
 **Precedence.** Resolve the store and default provider independently. Use the process environment, then `.env` in the starting directory, then the user file, then built-in defaults. The first source that supplies either endpoint or model determines the whole pair. Resolve named connections separately. Each process definition replaces the entire file entry of the same name.
 
@@ -313,6 +313,8 @@ schema_models = ["summary-model"]
 | `gemini_interactions` | Google Gemini Interactions | `/interactions` | All model judges |
 | `openrouter_decisions` | OpenRouter Decisions | `/decisions` | Classification only |
 
+**Workspace selection.** For [Anthropic Messages](examples/variants/connection-protocols.json), bind `workspace_id` to the connection when the credential needs a workspace. Omit it for a workspace-specific key. Give each workspace its own connection name. A replacement inherits no workspace. The adapter sends the selected workspace header and supplies a bounded `max_tokens` when absent. An explicit positive integer in `options.max_tokens` sets that limit. An invalid limit fails only that job before dispatch. Never forward a workspace selector from judge options.
+
 **Choosing judges.** The [gateway example](examples/variants/connection-protocols.json) sets Chat Completions as the default. The [room settings](examples/variants/classification-providers.json) leave recognition on that default, select Responses for summaries and use Decisions for tone and the custom `brevity` dimension when requested. The two connections on the same gateway need distinct names. Each judge still selects only `endpoint` and `model`. An ambiguous URL or a protocol that cannot perform the assessment fails that judge with `provider_failed` before dispatch.
 
 **Provider selectors.** The same URL rules apply to connection definitions and provider selections, including judge overrides. Use a connection name or an HTTP(S) base URL without user information, query or fragment. Connection names cannot look like URLs. Keep credentials in the environment. Reject an [unsafe provider URL](examples/variants/unsafe-provider.json) with `-32602` before changing settings. Never repeat a rejected value in a diagnostic, response or log.
@@ -337,7 +339,7 @@ schema_models = ["summary-model"]
 
 **Changing stores.** Each accepted call keeps its configuration until completion, including every event of an import. Serialise configuration changes within the process. Publish a new configuration atomically after validation and any requested save succeed. Wait for a successful `configure` reply before submitting a write that depends on it. A new line alone gives no ordering guarantee. If saving fails, return [`1004 storage_unavailable`](examples/variants/save-failed.json) and retain the old settings in memory and on disk.
 
-**Saving settings.** Define and select a connection in the same call. Replacing a name replaces its whole definition. Omitting `protocol` restores Chat Completions. Omitting `key_env` or `schema_models` drops the prior binding or list. Return definitions as supplied, keeping omitted fields absent. An invalid protocol or `schema_models` on Decisions rejects the entire `configure` call with `-32602`. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
+**Saving settings.** Define and select a connection in the same call. Replacing a name replaces its whole definition, including any workspace. Omitting `protocol` restores Chat Completions. Omitting `key_env` or `schema_models` drops the prior binding or list. Return definitions as supplied, keeping omitted fields absent. An invalid protocol or `schema_models` on Decisions rejects the entire `configure` call with `-32602`. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
 
 ## Start-up and store paths
 
@@ -408,7 +410,7 @@ Invoke `nunchi <operation>` with the operation’s JSON params on standard input
 - IDs are non-empty, case-sensitive strings supplied by the caller. Copy a typed reference into [fetch](examples/fetch.json). An event key includes its room. A membership in `records_used` identifies a participant and a room. Retrieve it through the profile or room member list.
 - [Room and participant updates](#updating-rooms-and-participants) merge only supplied fields. A missing kind stays unknown.
 - [Write events](examples/record_events.json) in one named room. An item may repeat its room ID for replay. A mismatch fails that item. Timestamps have explicit offsets and up to six fractional digits. Apply the [event ordering rules](#event-evidence). Compare ordered lists as given. Missing event lists mean empty lists.
-- An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. The original text survives either change.
+- An edit or deletion adds an event linked to the original. The shortcuts take the original’s room from its reference. A change can arrive first. [Related events](examples/fetch_related_events.json) distinguish unresolved references from failed lookups. The original and every supplied revision remain searchable and eligible for later model requests. Use `fetch_related_events` to inspect changes to an original. A reading ends at its last target. Its `newer_events` count cannot identify which event changed. The API removes stored events only with their whole room history. An incorrect import cannot be overwritten by replay.
 - The default [tool list](examples/tool_definitions.json) contains `fetch`, `list_rooms`, `list_participants`, `search_events`, `fetch_related_events`, `fetch_excerpt`, `fetch_settings`, `recognise`, `request_reading` and `classify`. An explicit list replaces it. The caller controls registration.
 
 ## Updating rooms and participants
@@ -470,6 +472,39 @@ If the reply is lost, replay the original input with the same event IDs and evid
 An object rule can also set a positive event `limit`. Apply it outwards from the anchor. Backwards includes the anchor. Forwards starts strictly after it. Return chronological events. Readings and direct classifications always look backwards from the last target. Reject an incompatible direction or endpoint with `invalid_input`.
 
 An [excerpt](examples/fetch_excerpt.json) reports the first recorded event independently of its window. When that start is unavailable, check `errors` before treating a null start as empty history. Distinguish `outside` links from `missing` references and lookup `errors`. Keep any extra reply evidence separate. `shortened` records trimming for an assessment input limit.
+
+A [room default naming Codex](examples/variants/room-speaker-window.json) uses Codex’s last message for every viewpoint. In [Trivia](examples/variants/since-last-spoke.json), only Alice’s question remains. Override the window on the request to include the earlier reply.
+
+For a thread stored as a [child room](examples/variants/child-room.json), a reply can link to the opening event in its parent. The [thread excerpt](examples/variants/thread-excerpt.json) keeps the parent event in `outside` even with an unlimited window. Fetch the linked event explicitly for its content.
+
+## Interpreting assessment results
+
+**Omission.** Evaluate each target independently. Omit it from interpretation exactly when recognition completed with `non_conversational`, `evidence` has at least one supporting observation, `contradictions` is empty and numeric `confidence` meets or exceeds `omission_min_confidence`. An observation must identify something in the supplied event. Report unavailable information in `gaps`. If a gap prevents a judgement, return `indeterminate`. Neither a gap by itself nor the score changes eligibility.
+
+Compare three fixed recognition results at confidence `1`. A [supported notice](examples/variants/all-omitted.json) stays in context and receives no interpretation. With [no supporting evidence](examples/variants/notice-without-evidence.json), the same event receives a summary. In a fresh store, [record an update that includes a request](examples/variants/record-conflicting-notice.json). A [contradiction](examples/variants/notice-with-conflict.json) keeps it eligible too.
+
+**Who was addressed?** A judge can identify a name in the message without knowing its participant ID. Use the IDs available to that judgement. For a written name, consider exact stored names of current members and recorded authors in the room. An explicit mention ID can identify a participant even without a profile. A name alone never creates an ID. If the evidence cannot establish the audience, return `unknown` and any supported alternatives. An ambiguous audience is a completed judgement. An ambiguous caller selector is a lookup error.
+
+Start each example in a fresh store. Register [the room](examples/variants/named-room.json) and [Alice](examples/variants/named-participant.json). Record [only Alice’s question](examples/variants/record-question-only.json). The text names Codex but supplies no `mentions`. Read it for Alice.
+
+| Additional records before the reading | Result for the same question |
+| --- | --- |
+| [Codex](examples/variants/named-viewpoint.json) is a member who has never spoken | [One candidate](examples/variants/silent-member.json) can be identified as `p_9`. |
+| A [second member](examples/variants/second-codex.json) uses the same name | [Two alternatives](examples/variants/ambiguous-addressee.json) remain. Neither is asserted as the recipient. |
+| No matching member or author | [Unknown audience](examples/variants/unresolved-addressee.json) with no known alternatives. |
+
+**Reading scores.** Each completed recognition or classification reports its own `method` and `score_kind`. The method is `rules` for deterministic rules, `model` for a generated answer, `decision` for a typed choice or `hybrid` for a combined judgement. A batch of independent answers retains each answer’s method.
+
+| `score_kind` | Meaning of `score` |
+| --- | --- |
+| `estimate` | [Estimated support](examples/classify.json) for the chosen category. |
+| `probability` | [Probability](examples/variants/decision-score.json) the method assigns to that category. |
+| `rule` | Support assigned by a [fixed rule](examples/variants/pipeline.json). |
+| `null` | The score is unavailable. Zero is a measured value. |
+
+The two tone examples both return `0.8`. Only the decision example reports a probability. Confidence reports certainty separately. Validate thresholds for the method, model, question and categories in use.
+
+**Custom prompts.** A [summary prompt](examples/variants/summary-prompt.json) can ask the judge to distinguish an offer from an inference. The most specific prompt replaces inherited guidance for that job alone. Clearing it restores inheritance. It supplements the fixed task. It cannot change the question, answer choices, evidence, subject, instructions for treating conversation as data or response format. A caller who needs another question can define a dimension. An incompatible method fails that job with `provider_failed` before dispatch.
 
 ## Assessments and settings
 

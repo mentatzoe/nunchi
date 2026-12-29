@@ -1,0 +1,184 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 168,
+    "method": "request_reading",
+    "params": {
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "window": 1,
+      "parts": [
+        "summary"
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 168,
+    "result": {
+      "room_id": "Builds",
+      "participant": "Codex",
+      "targets": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "excerpt": {
+        "window": 1,
+        "events": [
+          {
+            "room_id": "Builds",
+            "event_id": "build",
+            "type": "message",
+            "timestamp": "2026-12-01T18:00:00Z",
+            "author_id": "CI",
+            "content": "Build 276 passed.",
+            "trigger": {
+              "kind": "pipeline_completed"
+            }
+          }
+        ],
+        "history_start": {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        },
+        "outside": [],
+        "missing": [],
+        "errors": [],
+        "shortened": false
+      },
+      "records_used": [
+        {
+          "kind": "room",
+          "room_id": "Builds"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "CI"
+        },
+        {
+          "kind": "participant",
+          "participant_id": "Codex"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Builds",
+          "participant_id": "CI"
+        },
+        {
+          "kind": "membership",
+          "room_id": "Builds",
+          "participant_id": "Codex"
+        },
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "additional_evidence": [],
+      "omissions": [],
+      "interpreted_events": [
+        {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "build"
+        }
+      ],
+      "recognition": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "assessment": {
+            "status": "completed",
+            "value": {
+              "category": "non_conversational",
+              "method": "model",
+              "evidence": [],
+              "gaps": [],
+              "contradictions": [],
+              "score": 0.9,
+              "score_kind": "estimate",
+              "confidence": 1
+            }
+          }
+        }
+      ],
+      "addressees": [
+        {
+          "event": {
+            "kind": "event",
+            "room_id": "Builds",
+            "event_id": "build"
+          },
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "classifications": [
+        {
+          "scope": "targets",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "build"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        },
+        {
+          "scope": "excerpt",
+          "dimension": "tone",
+          "events": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "build"
+            }
+          ],
+          "assessment": {
+            "status": "unrequested"
+          }
+        }
+      ],
+      "summary": {
+        "status": "completed",
+        "value": {
+          "text": "The build passed. The message gives no indication that anyone is being addressed.",
+          "records_used": [
+            {
+              "kind": "event",
+              "room_id": "Builds",
+              "event_id": "build"
+            }
+          ]
+        }
+      },
+      "newer_events": {
+        "count": 1,
+        "latest": {
+          "kind": "event",
+          "room_id": "Builds",
+          "event_id": "reaction"
+        }
+      }
+    }
+  }
+}

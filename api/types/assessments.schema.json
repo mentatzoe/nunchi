@@ -14,29 +14,32 @@
           ]
         },
         "method": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/AssessmentMethod"
         },
         "evidence": {
           "type": "array",
           "items": {
             "type": "string",
-            "minLength": 1
-          }
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "description": "Observations supporting this category from the supplied event alone. An empty list prevents omission."
         },
         "gaps": {
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1
-          }
+          },
+          "description": "Unavailable evidence. A gap alone does not veto a supported finding. Use indeterminate if the missing information prevents a decision."
         },
         "contradictions": {
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1
-          }
+          },
+          "description": "Unresolved evidence against the category. Any entry prevents omission."
         },
         "score": {
           "oneOf": [
@@ -49,7 +52,10 @@
               "type": "null"
             }
           ],
-          "description": "Null means unavailable. Zero is a measured value."
+          "description": "Support for the chosen category. Zero is measured. Null means unavailable. Only confidence is compared with the omission minimum."
+        },
+        "score_kind": {
+          "$ref": "#/$defs/ScoreKind"
         },
         "confidence": {
           "oneOf": [
@@ -62,7 +68,7 @@
               "type": "null"
             }
           ],
-          "description": "Null means unavailable. Zero is a measured value."
+          "description": "Certainty in the assessment. Null always leaves the event eligible for interpretation."
         }
       },
       "required": [
@@ -72,9 +78,11 @@
         "gaps",
         "contradictions",
         "score",
+        "score_kind",
         "confidence"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$ref": "#/$defs/ScoreSemantics"
     },
     "Recognition": {
       "type": "object",
@@ -169,7 +177,8 @@
                 "minLength": 1
               },
               "minItems": 1,
-              "uniqueItems": true
+              "uniqueItems": true,
+              "description": "Use only IDs established by the evidence supplied for this judgement. A name in prose alone cannot establish an ID."
             }
           },
           "required": [
@@ -319,7 +328,8 @@
         "event",
         "assessment"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Return an unknown audience if the available identities do not resolve who was addressed. List only substantiated alternatives. An empty list is valid."
     },
     "Classification": {
       "type": "object",
@@ -327,6 +337,9 @@
         "category": {
           "type": "string",
           "minLength": 1
+        },
+        "method": {
+          "$ref": "#/$defs/AssessmentMethod"
         },
         "score": {
           "oneOf": [
@@ -340,6 +353,9 @@
             }
           ],
           "description": "Support for the selected category. For a Choice decision use the probability assigned to that category. Null means unavailable. Zero is a measured value."
+        },
+        "score_kind": {
+          "$ref": "#/$defs/ScoreKind"
         },
         "confidence": {
           "oneOf": [
@@ -365,11 +381,14 @@
       },
       "required": [
         "category",
+        "method",
         "score",
+        "score_kind",
         "confidence",
         "records_used"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$ref": "#/$defs/ScoreSemantics"
     },
     "DirectClassification": {
       "type": "object",
@@ -702,7 +721,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Count events after the final target and return the latest event from the same read. At zero the final target is the latest. On failure, replace only the count and latest reference with an error inside newer_events."
+      "description": "Count and latest reference in room order after the last target. This is not a revision or erasure check. Use fetch_related_events for edits and deletions."
     },
     "Reading": {
       "type": "object",
@@ -984,6 +1003,107 @@
           }
         }
       }
+    },
+    "AssessmentMethod": {
+      "type": "string",
+      "enum": [
+        "rules",
+        "model",
+        "decision",
+        "hybrid"
+      ],
+      "description": "How this answer was produced. Use rules for a deterministic judgement, model for a generated judgement, decision for a typed choice, hybrid for a combination contributing to this answer. The library supplies this value."
+    },
+    "ScoreKind": {
+      "enum": [
+        "rule",
+        "estimate",
+        "probability",
+        null
+      ],
+      "description": "Basis of score. A rule assigns support by a fixed mapping. An estimate reports judged support. A probability is the probability assigned to the chosen category by the method. Use null exactly when score is null. No calibration across methods or models is implied."
+    },
+    "ScoreSemantics": {
+      "if": {
+        "properties": {
+          "score": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "score_kind": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "score_kind": {
+            "type": "string"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "rules"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "score_kind": {
+                "enum": [
+                  "rule",
+                  null
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "model"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "score_kind": {
+                "enum": [
+                  "estimate",
+                  null
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "decision"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "score_kind": {
+                "enum": [
+                  "probability",
+                  null
+                ]
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

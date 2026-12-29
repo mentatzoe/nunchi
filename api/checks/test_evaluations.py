@@ -132,6 +132,7 @@ class EvaluationContracts(ContractCase):
             ("reaction-untyped", "reaction-symbol-only", "links"),
             ("reaction-like", "reaction-no-target", "links"),
             ("help", "embedded-instruction", "content"),
+            ("text-busy", "text-greeting", "content"),
             ("reply-person", "reply-bot", "author_id"),
             ("reply-person", "reply-self", "author_id"),
         ]
@@ -164,6 +165,35 @@ class EvaluationContracts(ContractCase):
                 self.assertNotIn("trigger", case["events"][0])
         self.assertEqual(cases["question-unspecified"]["events"][0],
                          {"event_id": "m2", "content": "Did it work?"})
+
+    def test_text_controls_hold_all_metadata_fixed_and_change_the_key(self):
+        cases = indexed("recognition/events.jsonl")
+        keys = indexed("recognition/expectations.jsonl")
+        for case, original in (("text-busy", "busy"), ("text-greeting", "greeting")):
+            event, = cases[case]["events"]
+            self.assertEqual(set(event), {"event_id", "content"})
+            self.assertEqual(event["content"], cases[original]["events"][0]["content"])
+            self.assertEqual(keys[case]["category"], keys[original]["category"])
+        self.assertNotEqual(keys["text-busy"]["category"], keys["text-greeting"]["category"])
+
+    def test_unsupported_notice_never_omits_interpretation(self):
+        for name, condition in (("notice-without-evidence", "empty"),
+                                ("notice-with-conflict", "conflict")):
+            result = variant(name)["response"]["result"]
+            value = result["recognition"][0]["assessment"]["value"]
+            self.assertEqual(value["category"], "non_conversational")
+            self.assertEqual(value["confidence"], 1)
+            setup = "record-pipeline" if condition == "empty" else "record-conflicting-notice"
+            params = variant(setup)["request"]["params"]
+            event, = params["events"]
+            self.assertEqual(result["excerpt"]["events"], [dict(event, room_id=params["room_id"])])
+            self.assertEqual(bool(value["evidence"]), condition != "empty")
+            self.assertEqual(bool(value["contradictions"]), condition == "conflict")
+            self.assertFalse(result["omissions"])
+            self.assertEqual(result["interpreted_events"], result["targets"])
+            self.assertEqual(result["summary"]["status"], "completed")
+            self.check("types/assessments#/$defs/RecognitionValue",
+                       dict(value, evidence=["  "]), False)
 
     def test_recognition_outcomes_are_distinct(self):
         labels = indexed("recognition/expectations.jsonl")

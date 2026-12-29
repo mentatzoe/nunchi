@@ -1,0 +1,27 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 166,
+    "method": "set_judge_settings",
+    "params": {
+      "scope": {},
+      "set": {
+        "summary": {
+          "prompt": "Distinguish what each person offered from what others inferred."
+        }
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 166,
+    "result": {
+      "scope": {},
+      "settings": {
+        "summary": {
+          "prompt": "Distinguish what each person offered from what others inferred."
+        }
+      }
+    }
+  }
+}

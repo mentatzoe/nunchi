@@ -167,14 +167,116 @@ class Connections(ContractCase):
 
 
 class JudgeConfiguration(ContractCase):
+    def test_saved_anchor_and_cross_room_thread(self):
+        saved = variant("room-speaker-window")
+        self.assertEqual(saved["response"]["result"]["window"],
+                         variant("since-last-spoke")["request"]["params"]["window"])
+        thread = variant("thread-excerpt")["response"]["result"]
+        child = variant("child-room")["response"]["result"]
+        reply, = thread["events"]
+        self.assertEqual(reply["room_id"], child["room_id"])
+        self.assertEqual(thread["outside"], [reply["links"][0]["target"]])
+        self.assertEqual(thread["outside"][0]["room_id"], child["parent_id"])
+        self.assertFalse(thread["missing"])
+
+    def test_workspace_is_a_trusted_connection_field(self):
+        setup = variant("connection-protocols")["request"]["params"]["connections"]
+        entry, = (v for v in setup.values() if v["protocol"] == "anthropic_messages")
+        schema = "types/settings#/$defs/Connection"
+        self.assertIn("workspace_id", entry)
+        self.check(schema, entry)
+        self.check(schema, {k: v for k, v in entry.items() if k != "workspace_id"})
+        self.check(schema, {k: v for k, v in entry.items() if k != "protocol"}, False)
+        for other in setup.values():
+            if other["protocol"] != entry["protocol"]:
+                self.check(schema, dict(other, workspace_id=entry["workspace_id"]), False)
+        for bad in (None, 1, "", "a b", "bad\n", "bad\r\nvalue"):
+            self.check(schema, dict(entry, workspace_id=bad), False)
+        for key in ("workspace_id", "anthropic-workspace-id"):
+            self.check("types/settings#/$defs/ModelOptions", {key: "other"}, False)
+        self.check("types/settings#/$defs/ModelOptions", {"max_tokens": 256})
+
+    def test_method_and_score_kind_are_required_even_for_missing_scores(self):
+        for name, value in (
+            ("RecognitionValue", example("recognise")["response"]["result"]["assessment"]["value"]),
+            ("Classification", example("classify")["response"]["result"]["classifications"][0]
+             ["assessment"]["value"]),
+        ):
+            schema = "types/assessments#/$defs/" + name
+            for field in ("method", "score_kind"):
+                self.check(schema, {k: v for k, v in value.items() if k != field}, False)
+                self.check(schema, value | {field: "unknown"}, False)
+            self.check(schema, dict(value, score_kind=None), False)
+            self.check(schema, dict(value, score=None), False)
+            self.check(schema, dict(value, score=None, score_kind=None))
+            for method, kind in (("rules", "rule"), ("model", "estimate"),
+                                 ("decision", "probability"), ("hybrid", "estimate")):
+                self.check(schema, dict(value, method=method, score=0, score_kind=kind))
+            self.check(schema, dict(value, method="model", score_kind="probability"), False)
+            self.check(schema, dict(value, method="decision", score_kind="estimate"), False)
+
+    def test_same_tone_different_score_meanings(self):
+        generated, typed = example("classify"), variant("decision-score")
+        self.assertEqual(generated["request"]["params"], typed["request"]["params"])
+
+        def answer(pair):
+            return pair["response"]["result"]["classifications"][0]["assessment"]["value"]
+
+        left, right = map(answer, (generated, typed))
+        self.assertEqual((left["category"], left["score"]), (right["category"], right["score"]))
+        self.assertEqual((left["method"], left["score_kind"]), ("model", "estimate"))
+        self.assertEqual((right["method"], right["score_kind"]), ("decision", "probability"))
+
+    def test_prompt_is_judge_guidance(self):
+        pair = variant("summary-prompt")
+        change = pair["request"]["params"]
+        self.assertEqual(change["set"], pair["response"]["result"]["settings"])
+        self.assertEqual(set(change["set"]["summary"]), {"prompt"})
+        for name in ("summary", "addressees", "recognition"):
+            self.params("set_judge_settings", {"scope": {}, "set": {name: {"prompt": "guidance"}}})
+            self.params("set_judge_settings", {"scope": {}, "set": {name: {"prompt": ""}}}, False)
+        self.check("types/settings#/$defs/ModelOptions", {"prompt": "guidance"}, False)
+
+    def test_silent_member_and_ambiguous_audience(self):
+        named = variant("named-viewpoint")["request"]["params"]
+        other = variant("second-codex")["request"]["params"]
+        self.assertEqual(named["names"], other["names"])
+        ids = [named["participant_id"], other["participant_id"]]
+        self.assertEqual(len(set(ids)), 2)
+        question, = variant("record-question-only")["request"]["params"]["events"]
+        self.assertNotIn("mentions", question)
+        self.assertNotIn(question["author_id"], ids)
+        self.assertTrue(question["content"].startswith(named["names"][0]))
+        for name, known in (("silent-member", ids[:1]), ("ambiguous-addressee", ids),
+                            ("unresolved-addressee", [])):
+            data = variant(name)["response"]["result"]
+            self.assertEqual(data["participant"], question["author_id"])
+            self.assertEqual(data["excerpt"]["events"], [dict(question, room_id=data["room_id"])])
+            row, = data["addressees"]
+            self.assertEqual(row["assessment"]["status"], "completed")
+            value = row["assessment"]["value"]
+            audience = value["audience"]
+            refs = {r["participant_id"] for r in data["records_used"] if r["kind"] == "participant"}
+            self.assertEqual(refs, {question["author_id"], *known})
+            if len(known) == 1:
+                self.assertEqual(audience, {"kind": "participants", "participant_ids": known})
+            else:
+                self.assertEqual(audience["kind"], "unknown")
+                self.assertCountEqual(audience["alternatives"],
+                                      [{"kind": "participants", "participant_ids": [p]} for p in known])
+
     def test_classification_without_individual_citations(self):
-        value = {"category": "unclear", "score": 0.5, "confidence": None, "records_used": []}
+        value = {"category": "unclear", "method": "decision", "score": 0.5,
+                 "score_kind": "probability", "confidence": None, "records_used": []}
         schema = "types/assessments#/$defs/Classification"
         self.check(schema, value)
         for field in ("score", "confidence"):
             for number in (0, 1, None, -0.1, 1.1, "0.5"):
                 with self.subTest(field=field, value=number):
-                    self.check(schema, value | {field: number}, number in (0, 1, None))
+                    updated = value | {field: number}
+                    if field == "score" and number is None:
+                        updated["score_kind"] = None
+                    self.check(schema, updated, number in (0, 1, None))
         self.check(schema, dict(value, choice="unclear"), False)
 
     def test_same_participant_key_before_profile_creation(self):

@@ -6,7 +6,7 @@
 | --- | --- |
 | [Configuration, record writes and lookup](../docs/Nunchi-Plan.md#configuration-record-writes-and-lookup) | [Writes and failure cases](#configuration-record-writes-and-lookup) · [Fetch retries](#fetch-retries) · [Configuration](#start-up-and-store-paths) |
 | [Judge settings and excerpt windows](../docs/Nunchi-Plan.md#settings-and-inheritance) | [Inheritance and clearing](#settings-and-execution) |
-| [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [25 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
+| [Standalone recognition](../docs/Nunchi-Plan.md#standalone-conversation-recognition) | [27 isolated events](#recognition-cases) · [Contract checks](#recognition-contract-checks) |
 | [Model protocols](../docs/Nunchi-Plan.md#model-protocols) | [Live compatibility by operation](#model-compatibility) · [Failure isolation](#execution) |
 | [Rooms, participants and history](../docs/Nunchi-Plan.md#room-management-and-historical-retrieval) | [Relationships, search and windows](#records-and-settings) |
 | [Single-target readings](../docs/Nunchi-Plan.md#single-target-social-interpretation) | [Omission rules](#interpretation-eligibility) · [Context](#context-and-assessment-methods) |
@@ -16,13 +16,35 @@
 | [CLI and tools](../docs/Nunchi-Plan.md#cli-and-tool-integration) | [Protocol, parity and failure handling](#execution) |
 | [Release qualification](../docs/Nunchi-Plan.md#release-qualification) | [Installation, recovery, performance and held-out checks](#release) |
 
+## Evaluation evidence
+
+| Question | Evidence | What it establishes |
+| --- | --- | --- |
+| Which signals have been studied? | [192 views](recognition/README.md#preliminary-study) and [52 platform observations](recognition/platforms.md) | Two reviewers assessed different evidence. These historical results inform case selection. |
+| What can we verify offline? | [Contract checks](../api/README.md#validating-the-contracts) and [case export](#exporting-a-case) | Request and example consistency. Fixed answers test expected library behaviour once implemented. |
+| Can each protocol carry the assessment? | [Live compatibility](#model-compatibility) | Requires a passing run for the specific feature and configuration. |
+| Which methods and models work well? | [Comparison plan](../docs/Nunchi-Plan.md#comparison-of-assessment-methods) and [held-out verification](../docs/Nunchi-Plan.md#held-out-verification) | Pending actual assessments. Link each run here by revision, method, model, dataset split and decision. |
+
+Assess Nunchi through its returned records, judgements and errors. Callers decide how to use them. A downstream experiment can establish an effect for the integration tested. It contributes no pass condition to this release.
+
 ## Recognition cases
 
 **Is this event communication between participants?** [Capability](../docs/Nunchi-Capability-Model.md#recognise-conversation) · [`recognise` contract](../docs/Nunchi-Design.md#conversation-recognition) · [Case specifications](../docs/Nunchi-Design.md#recognising-conversation)
 
-Reserve matched variants together before tuning. Each case records one event in a fresh store and calls `recognise`. Only the recorded event reaches the judge. The [25 inputs](recognition/events.jsonl) and [18 expected categories](recognition/expectations.jsonl) are separate. Seven cases have no answer key.
+Reserve matched variants together before tuning. Each case records one event in a fresh store and calls `recognise`. Only the recorded event reaches the judge. The [27 inputs](recognition/events.jsonl) and [20 expected categories](recognition/expectations.jsonl) are separate. Seven cases have no answer key.
 
-[Triggers](#triggers) · [Source](#source) · [Reactions](#reactions) · [Messages and notices](#messages-and-notices) · [Uncertain evidence](#uncertain-evidence) · [Export requests](#exporting-a-case)
+[Text alone](#text-alone) · [Triggers](#triggers) · [Source](#source) · [Reactions](#reactions) · [Messages and notices](#messages-and-notices) · [Uncertain evidence](#uncertain-evidence) · [Export requests](#exporting-a-case)
+
+### Text alone
+
+Keep the room, event ID and all other fields identical. These development controls reuse the wording of `busy` and `greeting`. Keep both controls and their originals together. They add no independent exchanges.
+
+| Input | Content | Expected category |
+| --- | --- | --- |
+| [text-busy](recognition/events.jsonl#L26) | The agent is busy and cannot accept requests. | `non_conversational` |
+| [text-greeting](recognition/events.jsonl#L27) | Hello everyone! | `conversational` |
+
+Compare a metadata-only baseline with the full event on the same pairs. A metadata-only rule must see identical inputs here. Report misses in each direction. Leave genuinely ambiguous text such as `build-unspecified` open.
 
 ### Triggers
 
@@ -102,7 +124,7 @@ Run `python evals/export.py build-lookup` from the repository root to print the 
 | [Isolation](../docs/Nunchi-Design.md#contract-tests) | Change surrounding history while holding the event fixed. The judge receives identical input. |
 | [Links](../docs/Nunchi-Design.md#event-evidence) | Include supplied links. Changing the record a link points to cannot change the input. |
 | [Settings](../docs/Nunchi-Design.md#recognise) | Apply the specified participant’s settings when `settings_for` is supplied. |
-| [Evidence](../docs/Nunchi-Design.md#conversation-recognition) | Require `method`, `evidence`, `gaps`, `contradictions`, `score` and `confidence` alongside `category` for completed assessments. Unavailable numeric values are `null`. |
+| [Evidence](../docs/Nunchi-Design.md#conversation-recognition) | Require `method`, `evidence`, `gaps`, `contradictions`, `score`, `score_kind` and `confidence` alongside `category` for completed assessments. Unavailable numeric values are `null`. |
 | [Inconclusive judgement](../docs/Nunchi-Design.md#conversation-recognition) | Return a completed `indeterminate` assessment. |
 | [Incomplete default](#start-up-and-store-paths) | Use model recognition with a valid room override, then clear it. Use a distinct endpoint for the override. The first assessment completes. The second returns `provider_failed` with no provider request. Confirm the lower-priority endpoint receives neither call. |
 | [Failure](../docs/Nunchi-Design.md#errors) | Report a failed attempt with its error. Check `provider_failed` for a disconnected endpoint and `invalid_result` for an invalid category. |
@@ -119,8 +141,10 @@ Compare `result.recognition` with `result.interpreted_events` and `result.omissi
 | Recognition result | Expected behaviour in `request_reading` |
 | --- | --- |
 | Conversational | Attempt interpretation. |
-| Supported non-conversational result at or above the confidence minimum | Omit interpretation for that target, give the reason and retain the event in the excerpt. |
-| Unsupported finding, low or missing confidence, indeterminate result or failed attempt | Attempt interpretation. |
+| [Supported notice](../api/examples/variants/all-omitted.json) with evidence, no contradictions and confidence equal to or above the minimum | Omit this target and give the reason. Keep the event in the excerpt. |
+| [Empty evidence](../api/examples/variants/notice-without-evidence.json) or [contradictory evidence](../api/examples/variants/notice-with-conflict.json) at confidence `1` | Attempt interpretation even with a high score. |
+| Vary `score`, its basis and an immaterial gap while holding the qualifying result fixed | Eligibility stays the same. Include null score, zero and a small positive value. |
+| Low or missing confidence, indeterminate result or failed recognition | Attempt interpretation. |
 | [Mixed targets](../docs/Nunchi-Plan.md#multi-target-social-interpretation) | Keep the notice in `result.excerpt.events`. Target tone covers the conversation alone and excerpt tone covers both. [Summary-only control](../api/examples/variants/mixed-targets.json). |
 | All targets qualify for omission | Return recognition, reasons and records without running interpretation judges. |
 | [Threshold comparison](../docs/Nunchi-Plan.md#omission-threshold) | Compare `1.0` with lower settings. Measure conversations skipped and notices passed to interpretation by type. |
@@ -140,7 +164,7 @@ Begin after standalone recognition has been verified. Reserve whole scenes befor
 
 - **Audience.** Find the entry in `result.addressees` whose `event` matches the full target reference. For a completed assessment compare `assessment.value.audience` with the expected audience.
 - **Summary.** Review `result.summary.value.text` for the stated social distinction on the two labelled cases. Mark it correct, incorrect or missing. Silence about an offer gives no evidence either way. There is no separate response field for the person who answered or an offer to host.
-- **Classification.** Compare `result.classifications` for `scope: "targets"` and the same dimension only when the assessed event lists match. Record category, score and confidence from `assessment.value`. Only a reading includes excerpt tone. Record omissions, unrequested parts, failures and missing values separately.
+- **Classification.** Compare `result.classifications` for `scope: "targets"` and the same dimension only when the assessed event lists match. Record method, category, score, score kind and confidence from `assessment.value`. Only a reading includes excerpt tone. Record omissions, unrequested parts, failures and missing values separately.
 
 Only `07-address` has an audience key. Keep all variants of that exchange in the same set. Report the distribution of open interpretations and disagreements without a pass mark. The library’s assessment ends before any decision about speaking or acting.
 
@@ -236,6 +260,10 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Historical reading](../docs/Nunchi-Design.md#reading-consistency) | Record an edit, a deletion and an unrelated message after the target. Read the original. Verify its exact text can still reach the judge, the count includes all three and [related events](../api/examples/fetch_related_events.json) finds just the linked changes when filtered. |
+| [Replay](../docs/Nunchi-Design.md#edits-deletions-and-replay) | Change the imported author, then the time. Expect `id_conflict` in each case. The original survives both. |
+| [Thread context](../api/examples/variants/thread-excerpt.json) | Put an opener in a parent room and a reply in a child. Verify separate histories and an explicit reply link across rooms. Repeat in one room with the opener inside the window. |
+| [Shared window](../api/examples/variants/room-speaker-window.json) | Save a room window naming Codex. Read as Alice, then as Codex. Both start after Codex’s last message. Override with a count and check the earlier offer returns. |
 | [Persistence](../docs/Nunchi-Plan.md#configuration-record-writes-and-lookup) | Fetch all three [Trivia events](../api/examples/record_events.json) by reference after restart. Verify their order with `fetch_excerpt` once available. |
 | [Event content](../api/README.md#defaults-and-edge-cases) | Round-trip absent text, empty text, a caption and a reaction symbol. Preserve unfamiliar type, source, trigger and relation strings. |
 | [Metadata updates](../api/examples/variants/room-clear.json) | Omit a field, set it to null in metadata, then clear it. Verify sibling fields and unrelated [memberships](../api/examples/variants/remove-membership.json) survive. |
@@ -259,6 +287,8 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Summary prompt](../api/examples/variants/summary-prompt.json) | Inspect separate and shared requests. Replace the global prompt in one room, then clear it. Only summary guidance changes. Assert identical task, evidence, output constraints and protection against message instructions. An unsupported method makes no call for that job. |
+| [Score meaning](../api/README.md#interpreting-assessment-results) | Compare [generated tone](../api/examples/classify.json) and [typed choice](../api/examples/variants/decision-score.json). Both scores are 0.8. Check `method` and `score_kind` at each scope independently, including rules, hybrids and missing scores. |
 | [Named connections](../api/examples/variants/connections.json) | Define three connections without a default by file, process environment and API. Test store-only setup. Change one named entry, restart and check that only explicitly saved values persist. |
 | [Effective settings without a default](../api/examples/variants/settings-without-default.json) | Compare an absent default with an incomplete one. Check that only resolved providers appear. Keep the room override and each unaffected value with its source. |
 | [Independent credentials](../api/examples/variants/connections-by-judge.json) | Share a store across two processes. Bind the same connection to different key values, then to the same one. Check each judge’s destination and credential. Change URL without a binding. Reject unregistered destinations and missing required keys without fallback. |
@@ -294,6 +324,9 @@ Run these [configuration cases](../api/README.md#start-up-and-store-paths) with 
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Silent member](../api/examples/variants/silent-member.json) | Register the named member, omit mention IDs and record only Alice’s question. Confirm only relevant identities reach the judge and that `p_9` can be returned. Recognition sees the original event alone. |
+| [Two matches](../api/examples/variants/ambiguous-addressee.json) and [no match](../api/examples/variants/unresolved-addressee.json) | With fixed ambiguous evidence, return `unknown` with two alternatives or none. Reject invented IDs. A name occurring in text cannot cause a selector error. |
+| [Scene 40](scenes/transcripts.md#scene-40) | After recognition, derive separate test copies with opaque IDs. Vary the silent participant’s membership and explicit mention independently. Preserve the unmodified transcript. Inspect candidate IDs and citations without assigning a social answer key. |
 | [Events before profiles](../api/examples/variants/excerpt-before-profiles.json) | Store only Alice’s profile. Bob is mentioned, Charlie is the author of a reply. Compare [reading](../api/examples/variants/reading-before-profiles.json) and [classification](../api/examples/variants/classification-before-profiles.json) for Dana with the standalone excerpt. Only the former two also list Dana. Omit the viewpoint in classification and retest. |
 | [Missing references](../api/README.md#supporting-records) | Repeat the same ID across author, mention and viewpoint. Expect one entry. Shorten away its sole event and omit the viewpoint. Expect none. Add a sparse profile, omit an author ID and include a name only in text. None creates a missing reference. Inject a lookup failure and check `errors`. Compare absent and out-of-window links. |
 | [Latest event](../api/examples/request_reading.json) | Check the final target at zero, a [later arrival](../api/examples/variants/later-message.json) and an [unavailable count](../api/examples/variants/room-replaced.json). |
@@ -341,6 +374,7 @@ Run the [installed package](../docs/Nunchi-Plan.md#live-compatibility) against r
 | Protocol or feature | Cases and required observations |
 | --- | --- |
 | [Generative protocols](../docs/Nunchi-Technical-Design.md#generative-protocols) | Run [the same event](recognition/events.jsonl#L2) through `recognise` on `chat_completions`, `responses`, `anthropic_messages` and `gemini_interactions`. Verify isolation and a valid recognition result on each. |
+| [Anthropic Messages](../api/examples/variants/connection-protocols.json) | Run `recognise` with a workspace-specific credential and with a credential requiring `workspace_id` for each mode claimed. Check the selected header, a bounded adapter default and an explicit `max_tokens`. Test workspace replacement and invalid limits offline. |
 | [Output formats](../api/README.md#connections) | For each generative protocol, exercise JSON text and each advertised schema-enforced mode with a compatible model. Check the outgoing format, acceptance and local validation. A valid JSON answer alone cannot establish schema enforcement. |
 | [Reading](../api/examples/request_reading.json) | On each generative protocol, request addressees, target and excerpt tone, and a summary of Trivia. Check each part independently. Verify separate and shared requests where supported. |
 | [Direct classification](../api/examples/classify.json) | Exercise each classification protocol on the same eligible targets. Check one target result per dimension and no recognition or excerpt assessment. |
@@ -364,6 +398,7 @@ Record a separate outcome for every claimed combination. A replay, a blocked run
 
 | Specification | Check or comparison |
 | --- | --- |
+| [Assessment quality](../docs/Nunchi-Plan.md#held-out-verification) | Compare each keyed output with its frozen criteria, including missing answers, evidence coverage and independent group counts. Block unmeasured claims. Report survey distributions separately. |
 | [Live provider verification](#model-compatibility) | Reconcile all advertised protocols and features against the release candidate’s live results. Reject missing, failed or simulated proof. |
 | [Recovery](../docs/Nunchi-Plan.md#recovery-and-isolation) | Interrupt imports, replay and verify acknowledged writes |
 | [Isolation](../docs/Nunchi-Plan.md#recovery-and-isolation) | Check destinations, secrets, processes and ports |

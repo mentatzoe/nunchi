@@ -18,7 +18,8 @@
         "messages": {
           "url": "https://messages.example/v1",
           "protocol": "anthropic_messages",
-          "key_env": "MESSAGES_KEY"
+          "key_env": "MESSAGES_KEY",
+          "workspace_id": "wrkspc_01Example"
         },
         "interactions": {
           "url": "https://models.example/v1beta",
@@ -56,7 +57,8 @@
         "messages": {
           "url": "https://messages.example/v1",
           "protocol": "anthropic_messages",
-          "key_env": "MESSAGES_KEY"
+          "key_env": "MESSAGES_KEY",
+          "workspace_id": "wrkspc_01Example"
         },
         "interactions": {
           "url": "https://models.example/v1beta",

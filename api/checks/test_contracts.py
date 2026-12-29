@@ -56,7 +56,8 @@ class Catalogue(ContractCase):
         for file in API.rglob("*.json"):
             self.assertIn(f"({file.relative_to(API).as_posix()})", index, str(file))
         for name in ("api/README.md", "docs/README.md", "docs/Nunchi-Overview.md",
-                     "docs/Nunchi-Plan.md", "evals/README.md"):
+                     "docs/Nunchi-Plan.md", "evals/README.md", "docs/Nunchi-Design.md",
+                     "docs/Nunchi-Technical-Design.md"):
             doc = ROOT / name
             for link in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):
                 if link.startswith(("https:", "http:")):
@@ -164,12 +165,17 @@ class Exchanges(ContractCase):
             omitted = [row["event"] for row in result["omissions"]]
             self.assertCountEqual(result["interpreted_events"] + omitted, targets)
             for item in result["recognition"]:
-                if item["event"] in omitted:
-                    value = item["assessment"]["value"]
-                    self.assertEqual(value["category"], "non_conversational")
-                    minimum = settings["recognition"]["omission_min_confidence"]["value"]
-                    self.assertGreaterEqual(value["confidence"], minimum)
-                    self.assertTrue(value["evidence"])
+                # These examples all use the illustrated default threshold.
+                assessment = item["assessment"]
+                value = assessment.get("value", {})
+                minimum = settings["recognition"]["omission_min_confidence"]["value"]
+                qualifies = (assessment["status"] == "completed"
+                             and value["category"] == "non_conversational"
+                             and bool(value["evidence"])
+                             and not value["contradictions"]
+                             and value["confidence"] is not None
+                             and value["confidence"] >= minimum)
+                self.assertEqual(item["event"] in omitted, qualifies)
             parts = args.get("parts", ["summary", "addressees", "classifications"])
             self.assertEqual(result["summary"]["status"] == "unrequested",
                              "summary" not in parts)
@@ -328,5 +334,8 @@ class Protocol(ContractCase):
         value = example("recognise")["response"]["result"]["assessment"]["value"]
         for key in ("score", "confidence"):
             for number in (0, 1, None, -1, 2, "0.3"):
-                self.check("types/assessments#/$defs/RecognitionValue", value | {key: number},
+                updated = value | {key: number}
+                if key == "score" and number is None:
+                    updated["score_kind"] = None
+                self.check("types/assessments#/$defs/RecognitionValue", updated,
                            number in (0, 1, None))

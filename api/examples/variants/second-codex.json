@@ -1,0 +1,41 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 171,
+    "method": "set_participant",
+    "params": {
+      "participant_id": "p_31",
+      "kind": "agent",
+      "names": [
+        "Codex"
+      ],
+      "memberships": [
+        {
+          "room_id": "r_42",
+          "roles": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 171,
+    "result": {
+      "participant_id": "p_31",
+      "kind": "agent",
+      "names": [
+        "Codex"
+      ],
+      "memberships": [
+        {
+          "room_id": "r_42",
+          "roles": [
+            "member"
+          ]
+        }
+      ]
+    }
+  }
+}

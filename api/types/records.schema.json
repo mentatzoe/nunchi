@@ -694,7 +694,8 @@
           "type": "object",
           "properties": {
             "rule": {
-              "const": "since_last_spoke"
+              "const": "since_last_spoke",
+              "description": "Begin after the named participant’s last message before the anchor. A saved window keeps this participant for every viewpoint."
             },
             "participant_id": {
               "type": "string",

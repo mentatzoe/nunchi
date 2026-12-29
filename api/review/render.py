@@ -221,6 +221,7 @@ def navigation(groups):
         "Review": [("top", "Compare the calls"), ("capabilities", "Capability contracts"),
                    ("evidence", "Event evidence"), ("identification", "Identifying records"),
                    ("ambiguity", "Ambiguity and retries"), ("decisions", "Defaults and edge cases"),
+                   ("assessments", "Interpreting assessment results"),
                    ("dimensions", "Selecting classification dimensions"), ("recovery", "Recovering from errors")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
         "Reference": [("connections", "Connections"), ("startup", "Start-up and store paths"),
@@ -277,7 +278,7 @@ def introduction():
         <a href="#classify"><code>classify</code><span>What is the message’s tone?</span>
         <b>{escape(tone)}</b></a>
       </div>
-      <p class="fine">Illustrative assessments. <a href="#capabilities">Capabilities</a> ·
+      <p class="fine">Illustrative assessments. <a href="#assessments">How to read the results</a> · <a href="#capabilities">Capabilities</a> ·
       <a href="#evidence">Event evidence</a> · <a href="#identification">Lookup options</a> ·
       <a href="#ambiguity">Ambiguity and retries</a> · <a href="#recovery">Recovering from errors</a> ·
       <a href="#examples-variants-reading-by-id">The same reading by ID</a></p>
@@ -325,7 +326,8 @@ def render():
                 '<section id="decisions"><h2>Defaults and edge cases</h2>'
                 + documentation("Defaults and edge cases") + '</section>'
             )
-    for key, title in (("dimensions", "Selecting classification dimensions"),
+    for key, title in (("assessments", "Interpreting assessment results"),
+                       ("dimensions", "Selecting classification dimensions"),
                        ("recovery", "Recovering from errors"), ("connections", "Connections"), ("startup", "Start-up and store paths"),
                        ("supporting", "Supporting records"), ("updates", "Updating rooms and participants"),
                        ("imports", "Import failures"), ("cli", "CLI output")):

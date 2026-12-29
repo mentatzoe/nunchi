@@ -41,6 +41,7 @@
           "gaps": [],
           "contradictions": [],
           "score": 0.96,
+          "score_kind": "estimate",
           "confidence": 0.92
         }
       }

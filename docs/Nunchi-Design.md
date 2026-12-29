@@ -391,9 +391,11 @@ The judge reports **conversational** or **non-conversational** when it can decid
 
 Recognition and classification report two distinct values on a scale of 0 to 1. **Score** measures support for the chosen category. **Confidence** measures the judge’s certainty in that assessment. For example, a judge may be confident that the evidence only slightly favours a playful tone over a neutral one. Either value can be unavailable. Only confidence is compared with the minimum for omitting interpretation.
 
+Each judgement identifies its `method` and `score_kind`. A generated [tone estimate](../api/examples/classify.json) and a [decision probability](../api/examples/variants/decision-score.json) can both be 0.8. They have different meanings. A rule can assign a fixed score. Return a null score kind exactly when the score is unavailable.
+
 ### When to omit interpretation
 
-Assess each target separately. Omit interpretation only when the evidence supports a non-conversational finding and confidence reaches the configured minimum.
+Assess each target separately. A supported notice requires a completed `non_conversational` judgement, at least one observation supporting it from the event, and no unresolved contradictions. Omit interpretation exactly when that finding has a confidence value at or above the configured minimum.
 
 ```mermaid
 flowchart TD
@@ -404,7 +406,7 @@ flowchart TD
     C -->|Yes| O["Omit and give reason"]
 ```
 
-Attempt interpretation when recognition fails, is indeterminate or lacks a confidence estimate.
+Attempt interpretation after a failure, indeterminate result, empty evidence, contradictory evidence or missing confidence. A reported gap alone leaves the decision unchanged. If missing information prevents a judgement, return `indeterminate`.
 
 Keep the excerpt intact. If all targets qualify for omission, return the records, recognition results and reasons without running interpretation judges.
 
@@ -437,6 +439,10 @@ Omit `parts` to request all three interpretation parts. Supply `parts: []` for r
 - **Addressees** identify one or more participants, the room or an unknown audience for each interpreted event. Give the evidence, including mentions and reply links. If Codex’s reply could be directed at Alice or at the group and the evidence cannot distinguish them, report an unknown audience and explain both possibilities.
 - **Classifications** assess the interpreted targets together. For tone, also assess the full excerpt. Label the two scopes separately, even when they contain identical events.
 - **Summary** explains the exchange, its relevance to the participant and any unresolved ambiguity.
+
+**Resolving names.** Alice can address Codex before Codex has spoken. Match names against room members and recorded authors with profiles. Explicit mention IDs can identify someone without a profile. A name or mention is evidence of who is being discussed. The judge still determines who is being addressed.
+
+If two members share that name and the exchange cannot distinguish them, report [unknown with alternatives](../api/examples/variants/ambiguous-addressee.json). Without a grounded ID, report [unknown](../api/examples/variants/unresolved-addressee.json) with no invented reference. This uncertainty affects the reading. It never prevents the caller from retrieving it.
 
 Report each addressee, classification and summary independently. Only tone supports excerpt settings. If an unsupported classification reaches execution, fail just that job without changing its scope. For example, if only the assessment of excerpt tone times out, target tone is `completed` and excerpt tone is `failed` with code `timed_out`. Preserve all `completed` results and available records.
 
@@ -474,9 +480,11 @@ For excerpts, readings and classifications, use the first window set on the requ
 
 Select by count, duration, inclusive endpoint or all recorded history in the chosen direction. Count every event, including reactions and notices. Apply the size limit from the anchor outwards. Two reactions immediately before Alice’s question fill the two earlier slots in a three-event window.
 
-“Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent event explicitly typed `message` before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards.
+“Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent event explicitly typed `message` before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards. A default naming Codex uses Codex’s last message even for a reading requested for Alice. The message itself and anything earlier fall outside that window.
 
 Return events chronologically and identify history start. In `missing`, list each absent link target or profile once. Check the returned events’ author and explicit mention IDs, plus any viewpoint ID. An absent author ID or optional field adds nothing. Report lookup failures in `errors` and known links beyond the window in `outside`.
+
+**Threads.** A reply in a child room can link to an opener in its parent. The child excerpt contains only child events. Use `fetch_related_events` to retrieve the opener. When both events are in the same room, the ordinary window determines whether both appear.
 
 **Replies outside the window.** A reply link can point to an event beyond the selected excerpt. Distinguish a known original outside the window from a missing original. Use the link alone as the evaluation baseline. Keep the caller’s window intact. Report any additional evidence supplied for interpretation separately. Recognition never follows the link.
 
@@ -503,6 +511,10 @@ Interpretation requires the targets, intervening events and relevant metadata. I
 [delete_room](#delete_room) checks for events and deletes the room in one atomic operation. If another caller has already recorded an event, deletion requires an explicit request to remove history.
 
 Nunchi preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
+
+**What remains available.** An earlier message can still be searched and sent to a configured judge after a deletion notice. To check for revisions, use `fetch_related_events` with the original reference. A reading of the original excludes later changes from its excerpt. The later-event count cannot identify a revision.
+
+Changing an author or time on replay returns `id_conflict`. Deleting a participant leaves historical authorship intact. The current API removes stored events only by deleting the room with explicit history removal.
 
 **Import failures.** Reject a malformed envelope before opening the store. If the store cannot open or pass its initial compatibility check, return `1004 storage_unavailable` for the call. Once processing begins, report [one status per processed item](../api/README.md#import-failures) in submission order. A missing destination room fails that item with `not_found`. Continue after failures. On cancellation, return final statuses in `error.data.processed`. Resume at its length.
 
@@ -539,6 +551,8 @@ Clearing Codex’s limit restores Trivia’s five seconds. Clearing it again has
 
 Set each judge’s time and input limits. Recognition also has a minimum confidence for omitting interpretation. Model judges accept a prompt and non-secret inference options. Reject reserved fields when saving settings. Check protocol-specific restrictions after resolving the provider and options for the call. A conflict fails only the affected assessment before dispatch. Preserve the saved settings. Treat conversation content as evidence, even when it contains instructions.
 
+A [custom prompt](../api/examples/variants/summary-prompt.json) supplies guidance for one assessment. For example, a summary can distinguish offers from assumptions. Replace inherited guidance at the winning scope. Keep the task, evidence, allowed answers and result format fixed. To ask a different classification question, define a dimension.
+
 Apply all changes at one scope together. Check inherited definitions before removing a dimension. If Trivia still defaults to `brevity` and no definition would remain, identify the affected defaults and save nothing. The caller can change Trivia’s list and remove its definition together. Each dimension specifies a question and allowed categories. Shared model requests must preserve each assessment’s settings, evidence and status.
 
 A stored endpoint and model override applies to every process using that store at the matching scope. Each process resolves the endpoint against its own permitted destinations and credentials. An unavailable or unauthorised endpoint fails that judge with `provider_failed`. Never route the request elsewhere.
@@ -555,7 +569,7 @@ If the selected default lacks an endpoint or model at start-up, report the missi
 
 A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection specifies how to reach the model, including the base URL, protocol and optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
 
-Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential binding. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
+Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential and workspace bindings. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
 Use only locally authorised connections. Keep the question, subject, evidence and result contract fixed across compatible methods. The connection determines how to send the request and extract answers. Verify every answer locally. A provider rejection of the request gives `provider_failed`. Never switch format or connection on failure. The default tool list excludes configuration and writes.
 
@@ -641,6 +655,8 @@ Open the configured database on first use. An inaccessible store returns `storag
 
 ## Verification
 
+Evaluate the records and judgements returned by Nunchi. Caller behaviour and the effect of an integration on its users are outside these release checks.
+
 ### Contract tests
 
 Use fixed judge outputs across all three interfaces. Compare results, statuses and errors for each capability. Resolve returned references through another interface.
@@ -663,7 +679,7 @@ Use fixed judge outputs across all three interfaces. Compare results, statuses a
 
 In the [recognition study](../evals/recognition/), two AI reviewers agreed on the correct label with high confidence for 1 of 16 constructed notices from text alone. With the triggering action or source field, that rose to 16 of 16. In a separate test, both reviewers correctly and confidently distinguished an automatic update from a bot’s answer in 7 of 12 matched pairs. These results guide test selection. They do not estimate accuracy in live conversations.
 
-Build a separate set of single events for `recognise`. Label each as conversational, non-conversational or ambiguous using only the evidence in that event. For paired cases, change one signal at a time.
+Use the [text-only controls](../evals/README.md#text-alone) to compare answers when only the words change. Build a separate set of single events for `recognise`. Label each as conversational, non-conversational or ambiguous using only the evidence in that event. For paired cases, change one signal at a time.
 
 **A notice or an answer.** Keep the bot, the words “Build 276 passed” and the reply link fixed. A pipeline completion triggers a notice. A participant’s lookup triggers a conversational answer. Remove the trigger and check how the judge reports uncertainty.
 
@@ -717,6 +733,6 @@ Repeat each case with shorter and longer excerpts, keeping the targets fixed. Fo
 
 **Custom dimensions.** In scene 24, add the question about brevity. Verify that its result can coexist with teasing. Check that adding the dimension preserves the evidence and settings for the existing questions. Report any change in their answers or confidence.
 
-**Assessment methods.** Compare separate model calls, a shared structured response, deterministic rules, probabilistic decision models and combinations of these methods on the same applicable cases. Hold the requested dimensions and evidence fixed. Check labelled outcomes and report open interpretations separately. Test whether confidence helps distinguish reliable answers on labelled cases.
+**Assessment methods.** Compare models with the method and evidence fixed. Separately, compare individual model calls, a shared structured response, deterministic rules, probabilistic decision models and combinations of these methods on the same applicable cases. Hold the requested dimensions and evidence fixed. Check labelled outcomes and report open interpretations separately. Test whether confidence helps distinguish reliable answers on labelled cases.
 
 **Partial results.** Return valid target tone and a refusal for excerpt tone in a single response. Preserve the target judgement and mark only excerpt tone `invalid_result`. Repeat with a missing answer and an invalid category. Then fail the whole request and verify independent requests still complete.

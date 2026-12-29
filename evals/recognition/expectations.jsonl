@@ -16,3 +16,5 @@
 {"case_id":"reply-person","category":"conversational"}
 {"case_id":"reply-bot","category":"conversational"}
 {"case_id":"reply-self","category":"conversational"}
+{"case_id":"text-busy","category":"non_conversational"}
+{"case_id":"text-greeting","category":"conversational"}
