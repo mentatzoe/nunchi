@@ -66,9 +66,11 @@ def read_bytes(path: Path) -> bytes | None:
     try:
         return _while_shared(path.read_bytes)
     except FileNotFoundError, NotADirectoryError:
-        if os.path.lexists(path):
-            raise  # A dangling link is a file the user expects to be read.
-        return None
+        if not os.path.lexists(path):
+            return None
+    # Either another process has just created it or it is a dangling link, which fails again.
+    # The user expects a linked file to be read.
+    return _while_shared(path.read_bytes)
 
 
 async def save(path: Path, changes: dict[str, Any]) -> None:
@@ -122,15 +124,11 @@ def _exclusive(path: Path, abandoned: Event) -> Iterator[bool]:
 
 
 def _merge(target: Path, changes: dict[str, Any]) -> None:
-    try:
-        before = target.read_bytes().decode()
-    except FileNotFoundError:
-        before = ""
-    else:
-        if not os.access(target, os.W_OK):
-            # Replacing the file only needs a writable directory. Respect its own mode.
-            raise SaveError("it is read-only")
-    _replace(target, _merged(before, changes).encode())
+    before = read_bytes(target)
+    if before is not None and not os.access(target, os.W_OK):
+        # Replacing the file only needs a writable directory. Respect its own mode.
+        raise SaveError("it is read-only")
+    _replace(target, _merged((before or b"").decode(), changes).encode())
 
 
 def _merged(before: str, changes: dict[str, Any]) -> str:
@@ -146,33 +144,34 @@ def _merged(before: str, changes: dict[str, Any]) -> str:
     for new_table in (tomlkit.table, tomlkit.inline_table):
         with suppress(Exception):
             document = tomlkit.parse(before)
-            _update(document, expected, new_table)
+            for name in changes:
+                _set(document, name, expected[name], new_table)
             after = tomlkit.dumps(document)
             if tomllib.loads(after) == expected:
                 return after
     raise SaveError("its layout prevents this change")
 
 
-def _update(
+def _set(
     table: MutableMapping[str, Any],
-    wanted: dict[str, Any],
+    name: str,
+    value: Any,
     new_table: Callable[[], MutableMapping[str, Any]],
 ) -> None:
     """Change only what differs. Replacing a whole table would drop the comments inside it."""
+    current = table.get(name)
+    if not isinstance(value, dict):
+        if current != value:
+            table[name] = value
+        return
+    entry = current if isinstance(current, MutableMapping) else new_table()
     # Last first: tomlkit loses track of dotted keys that follow a removed one.
-    for name in reversed([name for name in table if name not in wanted]):
-        del table[name]
-    for name, value in wanted.items():
-        current = table.get(name)
-        if not isinstance(value, dict):
-            if current != value:
-                table[name] = value
-        elif isinstance(current, MutableMapping):
-            _update(current, value, new_table)
-        else:
-            entry = new_table()
-            _update(entry, value, new_table)
-            table[name] = entry
+    for stale in reversed([key for key in entry if key not in value]):
+        del entry[stale]
+    for key, item in value.items():
+        _set(entry, key, item, new_table)
+    if entry is not current:
+        table[name] = entry
 
 
 def _replace(target: Path, data: bytes) -> None:

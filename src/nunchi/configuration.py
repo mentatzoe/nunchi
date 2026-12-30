@@ -34,7 +34,7 @@ VARIABLES = {
     "model": "NUNCHI_MODEL",
 }
 CONNECTIONS_VARIABLE = "NUNCHI_CONNECTIONS"
-_DOTENV_SETTING = re.compile(r"^[^\S\n]*(export\s+)?NUNCHI_", re.MULTILINE)
+_DOTENV_SETTING = re.compile(r"^[^\S\n]*(export\s+)?'?NUNCHI_", re.MULTILINE)
 _STORE_PATH: TypeAdapter[str] = TypeAdapter(StorePath)
 _ABSOLUTE_PATH: TypeAdapter[str] = TypeAdapter(AbsolutePath)
 
@@ -92,10 +92,11 @@ class Settings:
 
 def absolute_path(value: str, base: Path) -> str:
     """Resolve a store path once, without opening it or following a link at its end."""
-    path = Path(base, value)
-    if not path.is_absolute():
-        path = Path(os.path.abspath(path))  # Relative to another Windows drive.
     try:
+        value.encode()  # First, because resolving ".." can remove the part at fault.
+        path = Path(base, value)
+        if not path.is_absolute():
+            path = Path(os.path.abspath(path))  # Relative to another Windows drive.
         if ".." in path.parts:
             # A link can change what ".." means, so ask the filesystem.
             path = Path(os.path.realpath(path.parent), path.name)
@@ -208,7 +209,7 @@ def _read_user_file(path: Path) -> dict[str, Any]:
 
 def _read_dotenv(path: Path, warnings: list[str]) -> _Source:
     values: dict[str, str] = {}
-    for binding in parse_stream(io.StringIO(_dotenv_text(path), newline=None)):
+    for binding in parse_stream(io.StringIO(_dotenv_text(path, warnings), newline=None)):
         if binding.error:
             # The file usually belongs to the project, so other lines are none of our concern.
             # An unclosed quote can swallow one of ours, though.
@@ -225,12 +226,16 @@ def _read_dotenv(path: Path, warnings: list[str]) -> _Source:
     return _Source(str(path), path.parent, VARIABLES, _from_variables(values))
 
 
-def _dotenv_text(path: Path) -> str:
+def _dotenv_text(path: Path, warnings: list[str]) -> str:
     if path.is_dir():
         return ""  # Some projects keep a virtual environment under this name.
     try:
         data = userfile.read_bytes(path) or b""
     except OSError as error:
+        if not os.path.lexists(path):
+            # A service can start in a directory that is private to somebody else.
+            warnings.append(f"{path}: continuing without this file ({_cause(error)}).")
+            return ""
         raise StartupError(f"{path}: the file cannot be read ({_cause(error)}).") from None
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         raise StartupError(f"{path}: the file is UTF-16. Save it as UTF-8.")

@@ -17,7 +17,7 @@ from support import TIMEOUT, Case, call, encode
 from nunchi.configuration import Configuration, Settings
 from nunchi.contract import Contract
 from nunchi.operations import CONFIGURE, Effect, Operation, OperationError
-from nunchi.rpc import Session
+from nunchi.rpc import Session, serve
 
 VALID = call(1, store_path="a.sqlite")
 CANCEL = "$/cancelRequest"
@@ -147,13 +147,19 @@ class Framing(Case):
             # Standard input stays open, as it would if the caller had lost only one pipe.
             self.assertEqual(nunchi.wait(TIMEOUT), 1)
             diagnostics = nunchi.stderr.read().decode()
-        self.assertIn("Standard output closed", diagnostics)
+        self.assertIn("Standard output failed", diagnostics)
         self.assertNotIn("Traceback", diagnostics)
 
 
 @unittest.skipIf(sys.platform == "win32", "Windows has no equivalent descriptors or signals")
 class Descriptors(Case):
-    """Unusual but legitimate states of the descriptors a caller hands over."""
+    """Unusual but legitimate descriptors and signals."""
+
+    def setUp(self):
+        super().setUp()
+        # A shell can start its background jobs with interrupts ignored. Children inherit that.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
 
     def test_non_blocking_input_is_not_the_end_of_the_input(self):
         inherited, requests = os.pipe()
@@ -199,6 +205,20 @@ class Descriptors(Case):
             self.result(nunchi.ask(VALID))
             nunchi.interrupt()
             self.assertEqual(nunchi.wait(), (130, ""))
+
+    def test_an_interrupt_ends_a_wait_during_start_up(self):
+        path = self.host.work / ".env"
+        os.mkfifo(path)
+        with self.host.start() as nunchi:
+            for _ in range(TIMEOUT * 20):
+                try:
+                    writer = os.open(path, os.O_WRONLY | os.O_NONBLOCK)
+                    break
+                except OSError:  # Nobody has the pipe open yet.
+                    time.sleep(0.05)
+            with open(writer, "wb"):
+                nunchi.interrupt()
+                self.assertEqual(nunchi.wait(), (130, ""))
 
     def test_an_interrupted_pipeline_is_quiet(self):
         # Ctrl-C reaches both ends of a pipeline, here while a long reply is half written.
@@ -342,6 +362,22 @@ class Concurrency(unittest.IsolatedAsyncioTestCase, Case):
         self.assertIn("KeyError", entry)
         self.assertIn("test_rpc.py", entry)
         self.assertNotIn("EXAMPLE_ONLY", entry)
+
+    async def test_an_interrupted_server_admits_nothing_more(self):
+        (source, requests), (replies, sink) = os.pipe(), os.pipe()
+        for descriptor in (source, requests, replies, sink):
+            self.addCleanup(os.close, descriptor)  # In reverse, so that the input ends first.
+        server = asyncio.create_task(
+            serve({"configure": CONFIGURE}, self.settings, source, sink))
+        os.write(requests, encode(VALID))
+        self.result(json.loads(await asyncio.to_thread(os.read, replies, 65536)))
+        before = self.settings.current
+        server.cancel()
+        await asyncio.wait({server})
+        # An interrupted event loop keeps running for a while as it cancels its tasks.
+        os.write(requests, encode(call(2, store_path="late.sqlite")))
+        await asyncio.sleep(0.2)
+        self.assertIs(self.settings.current, before)
 
     async def test_abort_cancels_outstanding_calls_and_admits_no_more(self):
         self.send(call(1, "request_reading"), call(2, "request_reading"))

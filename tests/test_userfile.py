@@ -35,7 +35,7 @@ class Merging(Case):
         return self.host.config.read_bytes().decode()
 
     def test_every_other_byte_survives(self):
-        original = """\
+        original = '''\
 # Kept by hand.
 store_path = "/a.sqlite"   # the usual one
 future = { nested = [1, 2,] }
@@ -47,8 +47,13 @@ model = "old"
 [connections.b]
 url = "https://b.example"  # keep me
 
+[[plugins]]  # from a later version
+name = "x"  # why x
+note = """one
+two"""
+
 # trailing remark
-"""
+'''
         store = json.dumps(str(self.host.work / "b.sqlite"))
         for text in (original, original.replace("\n", "\r\n")):
             self.assertEqual(self.save(text, store_path="b.sqlite"),
@@ -56,7 +61,9 @@ url = "https://b.example"  # keep me
             self.assertEqual(self.save(text, connections={"b": LOCAL}),
                              text.replace("https://b.example", LOCAL["url"]))
             added = self.save(text, connections={"c": LOCAL})
-            self.assertEqual(added[:len(text)], text)
+            entry = ("[connections.c]", f'url = "{LOCAL["url"]}"')
+            self.assertEqual([line for line in added.splitlines() if line not in entry],
+                             text.splitlines())
             self.assertEqual(self.save(text, provider={"endpoint": "old", "model": "new"}),
                              text.replace('model = "old"', 'model = "new"'))
 
@@ -291,6 +298,11 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
             await self.session.drain()
         # The new contents are complete before the old ones go.
         self.assertEqual(states, [(self.path.read_bytes(), b"# old\n")])
+
+    def test_a_file_created_during_the_read_is_read(self):
+        self.host.write_config("")
+        with mock.patch.object(Path, "read_bytes", side_effect=[FileNotFoundError, b"a = 1"]):
+            self.assertEqual(userfile.read(self.path), {"a": 1})
 
     def test_windows_waits_for_other_readers(self):
         attempts = mock.Mock(side_effect=[PermissionError, PermissionError, "done"])

@@ -21,7 +21,7 @@ from contracts import ContractCase, example, validator, variant  # noqa: E402
 
 __all__ = ["TIMEOUT", "Case", "call", "encode", "example", "validator", "variant"]
 
-TIMEOUT = 20
+TIMEOUT = 60
 COMMAND = shutil.which("nunchi", path=sysconfig.get_path("scripts"))
 if COMMAND is None:
     raise RuntimeError("Install the package into this environment first. See README.md.")

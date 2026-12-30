@@ -12,7 +12,7 @@ from unittest import mock
 from support import Case, call
 
 from nunchi import cli
-from nunchi.configuration import StartupError
+from nunchi.configuration import StartupError, load
 
 LOCAL = {"url": "http://localhost:11434/v1"}
 GATEWAY = {"url": "https://gateway.example/v1", "key_env": "GATEWAY_KEY"}
@@ -251,6 +251,11 @@ class Refusals(Startup):
         self.host.write_dotenv("")
         (self.host.work / ".env").chmod(0)
         self.refused(str(self.host.work / ".env"))
+        # A service can start where it cannot even look for the file.
+        self.host.work.chmod(0)
+        self.addCleanup(self.host.work.chmod, 0o700)
+        _, warnings = load({}, self.host.work, self.host.config)
+        self.assertIn(str(self.host.work / ".env"), warnings[0])
 
     def test_invalid_connections_variable(self):
         cases = ("", "{", "[]", "null", "1", '"a"', "[" * 30_000, f'{{"a": "{SECRET}"}}',
@@ -340,6 +345,7 @@ class DotEnv(Startup):
         for text, line in (
             (f"OTHER=1\nNUNCHI_ENDPOINT='{SECRET}\n", 2),
             (f"OTHER=1\r\n\r\n# note\r\n\r\n  export NUNCHI_MODEL='{SECRET}\r\n", 5),
+            (f"'NUNCHI_MODEL'='{SECRET}\n", 1),
             # An unclosed quote above it swallows the setting.
             (f"PASSWORD='{SECRET}\nNUNCHI_STORE=a.sqlite\nOTHER='x'\n", 2),
         ):

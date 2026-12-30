@@ -33,7 +33,7 @@ Settings come from the process environment, then `.env` in the starting director
 | Exit status | Meaning |
 | --- | --- |
 | 0 | The input ended and every reply was written. |
-| 1 | Standard input failed, or the caller closed standard output early. |
+| 1 | Standard input or output failed, for example because the caller closed the output early. |
 | 2 | The command line or a configuration source is invalid. No request was read. |
 | 130 | Interrupted from the keyboard. |
 

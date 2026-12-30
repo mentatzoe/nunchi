@@ -9,6 +9,7 @@ import traceback
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
+from io import FileIO
 from queue import SimpleQueue
 from threading import Thread
 from typing import Any, TypeGuard
@@ -96,6 +97,10 @@ class Session:
             self._replies.add(reply)
             reply.add_done_callback(self._replies.discard)
 
+    def close(self) -> None:
+        """Admit nothing more."""
+        self._open = False
+
     async def drain(self) -> None:
         """Wait until every accepted call has its reply."""
         while self._replies:
@@ -106,7 +111,7 @@ class Session:
 
         A change already being committed still finishes.
         """
-        self._open = False
+        self.close()
         for request_id in self._active:
             self._cancel(request_id)
         await self.drain()
@@ -230,23 +235,32 @@ async def serve(
         output.put(None)
 
     finishing = asyncio.create_task(finish())
-    if await written:
+    try:
+        failure = await written
+    finally:
+        # After an interrupt too, when lines already read are still on their way.
+        session.close()
+    if failure:
         finishing.cancel()
         await session.abort()
-        raise TransportError("Standard output closed. Outstanding calls were cancelled.")
+        raise TransportError(
+            f"Standard output failed: {failure.strerror}. Outstanding calls were cancelled."
+        )
     if failure := ended.result():
         raise TransportError(f"Standard input failed: {failure.strerror}.")
 
 
 def _read_lines(source: int, deliver: Callable[[bytes], object]) -> None:
     parts: list[bytes] = []
-    while chunk := _read(source):
-        *lines, rest = chunk.split(b"\n")
-        for line in lines:
-            deliver(b"".join([*parts, line]))
-            parts.clear()
-        if rest:
-            parts.append(rest)
+    # Unlike os.read, a file object gives UTF-8 on a Windows terminal.
+    with open(source, "rb", buffering=0, closefd=False) as stream:
+        while chunk := _read(stream):
+            *lines, rest = chunk.split(b"\n")
+            for line in lines:
+                deliver(b"".join([*parts, line]))
+                parts.clear()
+            if rest:
+                parts.append(rest)
     if parts:
         deliver(b"".join(parts))
 
@@ -260,12 +274,10 @@ def _write_lines(sink: int, lines: SimpleQueue[bytes | None]) -> None:
 
 # A process that shares a descriptor can make it non-blocking for everyone. Wait, rather than
 # mistake that for the end of the input or a closed output.
-def _read(source: int) -> bytes:
-    while True:
-        try:
-            return os.read(source, CHUNK)
-        except BlockingIOError:
-            select.select([source], [], [])
+def _read(stream: FileIO) -> bytes:
+    while (chunk := stream.read(CHUNK)) is None:
+        select.select([stream], [], [])
+    return chunk
 
 
 def _write(sink: int, data: memoryview) -> int:

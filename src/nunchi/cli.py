@@ -37,12 +37,10 @@ def main() -> int:
     )
     parser.parse_args()
     try:
-        settings = _start()
+        asyncio.run(rpc.serve(OPERATIONS, _start(), source=0, sink=1))
     except StartupError as error:
         log.error("%s", error)
         return STARTUP_FAILED
-    try:
-        asyncio.run(rpc.serve(OPERATIONS, settings, source=0, sink=1))
     except rpc.TransportError as error:
         log.error("%s", error)
         return TRANSPORT_FAILED
