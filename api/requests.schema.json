@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Nunchi · request line",
-  "description": "Supported calls and cancellation notifications, alone or in a non-empty batch. Other notifications are ignored.",
+  "description": "Supported calls and cancellation notifications, alone or in a non-empty batch. Other notifications are ignored. Check the original ID tokens, including cancellation targets. Reject decimal or exponent notation even for whole numbers.",
   "oneOf": [
     {
       "oneOf": [

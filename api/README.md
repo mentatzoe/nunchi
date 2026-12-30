@@ -139,9 +139,24 @@ Use JSON Schema Draft 2020-12. Load each document from its file URI, resolve rel
 | One item in an accepted import | Resolve `#/$defs/event` within [record_events](requests/record_events.schema.json). |
 | Shared definitions | [Selectors](types/selectors.schema.json) · [Records and windows](types/records.schema.json) · [Assessments](types/assessments.schema.json) · [Settings](types/settings.schema.json) · [Protocol and errors](types/rpc.schema.json) |
 
-Each of the 23 operations takes a string or integer request ID. Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. Separate lines and JSON-RPC batches allow concurrent execution. Wait for a successful reply before sending a dependent call, including after a store change.
+Every call takes a [request ID](#request-ids). Use an object for named arguments. Only `list_rooms`, `fetch_settings` and `tool_definitions` may omit `params`, equivalent to `{}`. Each line carries a single JSON value. Responses may arrive out of order. Match each to its request before applying the method-specific schema. Separate lines and JSON-RPC batches allow concurrent execution. Wait for a successful reply before sending a dependent call, including after a store change.
 
 The schemas describe shape. Check identity, ordering, field interactions and stored state using the rules below and the linked operation specifications. For example, the schema accepts two event references from different rooms so the operation can return `invalid_input` for that selection. A valid schema alone cannot establish whether either record exists.
+
+## Request IDs
+
+Use a JSON string or an integer literal to identify one outstanding call. The reply preserves its type and exact value. The operation examples use strings such as `"req-8"`. The [batch example](examples/variants/batch.json) shows how to match replies to `"7"` and `7` when they arrive in reverse order. To cancel a call, send its ID unchanged in `params.id` of `$/cancelRequest`.
+
+| ID on the wire | Behaviour |
+| --- | --- |
+| `2`, `"2"`, `"2.0"` | Three distinct IDs. |
+| `9007199254740992`, `9007199254740993` | Two distinct integers. Use strings if the caller cannot preserve large integers. |
+| `2.0`, `2e0`, `1.0000000000000001` | Invalid, even if a decoder would round to an integer. |
+| `true`, `false`, `null` | Invalid. A missing ID denotes a notification. |
+
+Reject an invalid request ID before dispatch with `-32600` and `id: null`. In a batch, reject only that entry. Ignore an invalid cancellation target without replying or cancelling any call. These rules apply only to RPC IDs.
+
+**Validation.** JSON Schema treats `2.0` as an integer. Check the original number token before rounding or normalising it. The contract checker uses the `nunchi-rpc-id` format on the shared `Id` definition. Other validators must enforce the token rule separately if they ignore that format.
 
 ## Identifying records
 
@@ -634,6 +649,15 @@ Check the operation outcome first, then each requested item or assessment. A suc
 | [Option rejected by the provider](examples/variants/provider-rejects-option.json) | Inspect the judge’s effective options and source with `fetch_settings`. Only dependent jobs fail. Nunchi never drops a parameter, switches models or retries automatically. |
 
 **Locating invalid input.** For `-32602` (shape) and `1001` (domain rule), use `error.data.reason` and `error.data.path`. Use the message for human guidance. The reason is stable across wording changes. The path is a JSON Pointer relative to one request, even in a batch. For a missing field, point to its closest supplied container. An empty pointer means the request itself. For CLI and tool arguments, remove the leading `/params`. For an invalid import item use the same fields in that item’s error. A caller can use the pointer to correct its original input without exposing it in the error. Keep credentials, rejected values and raw provider errors out of diagnostics.
+
+**Connection errors.** If the connection name itself is invalid, return `-32602`, `invalid_parameter` and `/params/connections`. A URL pasted as a name can contain credentials. Never echo a rejected name, even in the pointer. If the name is valid, point to the offending field under that name. Escape `~` as `~0` and `/` as `~1`.
+
+| Rejected input | `error.data.path` |
+| --- | --- |
+| [Invalid connection name](examples/variants/invalid-connection-name.json), including an empty name | `/params/connections` |
+| [Invalid URL for a valid name](examples/variants/invalid-connection-url.json) under `work/eu~1` | `/params/connections/work~1eu~01/url` |
+
+Both failures return `settings_changed: false` and preserve active and saved settings.
 
 **Changing settings.** Submit related changes together. Nunchi checks the combined effect of `set` and `clear` before committing. A rejected change leaves the previous settings intact. A valid clear of an absent override succeeds. Use `fetch_settings` to see the inherited value and source. Neither a clear nor a suggestion edits any other scope.
 

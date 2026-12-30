@@ -165,7 +165,7 @@ After all three writes succeed, send the following request as one line. The exam
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 8,
+  "id": "req-8",
   "method": "request_reading",
   "params": {
     "participant": "Codex",
@@ -179,7 +179,7 @@ After all three writes succeed, send the following request as one line. The exam
 }
 ```
 
-The reply carries ID 8. The result identifies `question` as the sole target. It includes `offer`, `reply` and `question` as evidence. A timed-out excerpt tone assessment appears inside that result. A missing target fails the operation with `not_found`.
+The reply carries ID `"req-8"`. The result identifies `question` as the sole target. It includes `offer`, `reply` and `question` as evidence. A timed-out excerpt tone assessment appears inside that result. A missing target fails the operation with `not_found`.
 
 ## Selecting records
 
@@ -290,7 +290,7 @@ Use [named connections](../api/README.md#connections). Each binds a base URL, pr
 
 **Store path.** Resolve file values from the containing directory. Use the initial working directory for the environment and `configure`. The default is `nunchi/nunchi.sqlite` under the [local data directory](../api/README.md#start-up-and-store-paths). Reject an empty path or embedded NUL. Return the absolute path and persist it only if explicitly supplied for saving. An open failure surfaces on first use without fallback.
 
-**Changing configuration.** A malformed path, invalid connection, incomplete pair or unsafe provider URL in `configure` returns `-32602`. Reject user information, query strings and fragments in connection and provider URLs. Omit rejected values from errors and logs. Serialise changes. With `save: true`, atomically merge explicit non-secret changes into the user file. A failed save returns `storage_unavailable` and leaves active and saved settings intact. Publish the new configuration only after success. Keep each earlier call on its original configuration. Only judge selections are shared via the store.
+**Changing configuration.** A malformed path, invalid connection, incomplete pair or unsafe provider URL in `configure` returns `-32602`. Reject user information, query strings and fragments in connection and provider URLs. Omit rejected values from errors and logs. For an invalid connection name use `invalid_parameter` and `/params/connections`. For a field error under a valid name include the escaped name and field. Serialise changes. With `save: true`, atomically merge explicit non-secret changes into the user file. A failed save returns `storage_unavailable` and leaves active and saved settings intact. Publish the new configuration only after success. Keep each earlier call on its original configuration. Only judge selections are shared via the store.
 
 ### Effective settings
 
@@ -372,9 +372,9 @@ Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing 
 
 **Batches.** A non-empty JSON-RPC array groups independent calls. Return a single array of their replies. Omit notifications. Send nothing for an all-notification batch. An empty array is an invalid request. Separate lines may execute concurrently. Wait for the success reply before submitting dependent work.
 
-**Request IDs.** Keep IDs unique until completion. For a conflicting active ID, reject the new request as invalid with a null response ID. Preserve the original. A notification lacks an ID. Ignore notifications other than `$/cancelRequest` without executing operations or sending a reply.
+**Request IDs.** Accept JSON strings and integer literals. Check each ID before dispatch, including in batches. Reject decimal and exponent notation before numeric conversion. Preserve integer precision and distinguish numbers from strings. For an invalid or conflicting active ID return `-32600` with `id: null`. Leave other calls intact. A missing ID denotes a notification. Only `$/cancelRequest` has an effect. Ignore invalid `params.id` values silently. Match valid targets by type and value.
 
-**Cancellation example.** A notification with method `$/cancelRequest` and params `{"id":8}` asks Nunchi to stop request 8. If it succeeds, the original call receives error 1008. If request 8 already completed, its result stands. No second reply is sent.
+**Cancellation example.** Send `$/cancelRequest` with params `{"id":"req-8"}` to cancel the reading. Successful cancellation returns error 1008 on the original call. If the call already completed, its result stands. The notification receives no reply.
 
 ## Verification
 

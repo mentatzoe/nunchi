@@ -728,6 +728,7 @@
       }
     },
     "ConnectionName": {
+      "description": "A non-empty name distinct from a URL. If a key in configure.params.connections is invalid, report /params/connections and omit the rejected name.",
       "type": "string",
       "minLength": 1,
       "not": {

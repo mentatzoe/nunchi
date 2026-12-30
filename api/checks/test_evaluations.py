@@ -27,6 +27,7 @@ class EvaluationContracts(ContractCase):
         calls = [json.loads(line, object_pairs_hook=unique_keys) for line in output.splitlines()]
         self.assertEqual(len({call["id"] for call in calls}), len(calls))
         for call in calls:
+            self.assertIsInstance(call["id"], str)
             self.check("requests", call)
             self.check("requests/" + call["method"], call)
             self.params(call["method"], call["params"])

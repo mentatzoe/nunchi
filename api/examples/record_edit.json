@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 19,
+    "id": "req-19",
     "method": "record_edit",
     "params": {
       "original": {
@@ -17,7 +17,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 19,
+    "id": "req-19",
     "result": {
       "event": {
         "kind": "event",

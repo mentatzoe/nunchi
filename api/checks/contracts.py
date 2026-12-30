@@ -45,6 +45,13 @@ REGISTRY = Registry().with_resources(
 METHODS = load(API / "types/rpc.schema.json")["$defs"]["Method"]["enum"]
 
 
+@FORMATS.checks("nunchi-rpc-id")
+def rpc_id(value):
+    # json.loads distinguishes integer literals from decimal/exponent forms.
+    # A numerical equality check would equate 2 with 2.0, and True with 1.
+    return type(value) in (int, str)
+
+
 @FORMATS.checks("date-time", raises=(ValueError, OverflowError))
 def timestamp(value):
     # Timestamp's pattern checks syntax and precision. Check the calendar too.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Nunchi · response line",
-  "description": "Check the specific operation using its outstanding request ID. No line is sent for an all-notification batch.",
+  "description": "Check the specific operation using its outstanding request ID. Preserve the ID type and exact value. Use null for an invalid ID. No line is sent for an all-notification batch.",
   "oneOf": [
     {
       "anyOf": [

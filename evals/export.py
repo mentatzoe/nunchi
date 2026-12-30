@@ -127,5 +127,5 @@ if __name__ == "__main__":
     else:
         calls = social(scenes[args.case], args.ids)
     for number, (method, params) in enumerate(calls, 1):
-        request = dict(jsonrpc="2.0", id=number, method=method, params=params)
+        request = dict(jsonrpc="2.0", id=f"req-{number}", method=method, params=params)
         print(json.dumps(request, separators=(",", ":")))

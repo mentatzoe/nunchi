@@ -227,7 +227,7 @@ def navigation(groups):
         "Reference": [("connections", "Connections"), ("startup", "Start-up and store paths"),
                       ("supporting", "Supporting records"), ("events-admin", "Correcting and erasing events"),
                       ("updates", "Updating rooms and participants"),
-                      ("imports", "Import failures"), ("cli", "CLI output"), ("protocol", "Batch and cancellation"),
+                      ("imports", "Import failures"), ("cli", "CLI output"), ("protocol", "Request IDs, batches and cancellation"),
                       ("definitions", "Shared schemas")],
     }
     sidebar, menu = [], []
@@ -338,8 +338,9 @@ def render():
                        ("updates", "Updating rooms and participants"),
                        ("imports", "Import failures"), ("cli", "CLI output")):
         body.append(f'<section id="{key}"><h2>{title}</h2>' + documentation(title) + '</section>')
-    body.append('<section id="protocol"><h2>Batch and cancellation</h2>'
-                '<p class="desc">Match replies by request ID. Cancellation receives no separate reply. For a stopped import, <a href="#imports">inspect the processed items</a> before resuming.</p>'
+    body.append('<section id="protocol"><h2>Request IDs, batches and cancellation</h2>'
+                + documentation("Request IDs")
+                + '<p class="desc">Match replies by request ID. Cancellation receives no separate reply. For a stopped import, <a href="#imports">inspect the processed items</a> before resuming.</p>'
                 + "".join(variants[None]) + '</section>')
     body.append('<section id="definitions"><h2>Shared schemas</h2>'
                 '<p class="desc">Select a <code>$ref</code> to open its definition.</p>')

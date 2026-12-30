@@ -1,0 +1,28 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 233,
+    "method": "configure",
+    "params": {
+      "connections": {
+        "work/eu~1": {
+          "url": "https://gateway.example/v1?key=EXAMPLE_ONLY"
+        }
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 233,
+    "error": {
+      "code": -32602,
+      "message": "Use an HTTP(S) base URL without user information, query or fragment.",
+      "data": {
+        "reason": "invalid_endpoint",
+        "path": "/params/connections/work~1eu~01/url",
+        "settings_changed": false
+      }
+    }
+  }
+}
