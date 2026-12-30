@@ -286,6 +286,7 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
 
     async def test_a_save_replaces_the_file_in_one_step(self):
         self.host.write_config("# old\n")
+        before = self.path.read_bytes()
         states = []
 
         def observe(source, target):
@@ -297,7 +298,7 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
             self.send(call(1, provider=PAIR, save=True))
             await self.session.drain()
         # The new contents are complete before the old ones go.
-        self.assertEqual(states, [(self.path.read_bytes(), b"# old\n")])
+        self.assertEqual(states, [(self.path.read_bytes(), before)])
 
     def test_a_file_created_during_the_read_is_read(self):
         self.host.write_config("")
