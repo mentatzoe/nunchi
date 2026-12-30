@@ -135,8 +135,12 @@ class Process:
             self._process.stdin.write(encode(message))
         self._process.stdin.flush()
 
+    def line(self, timeout: float = TIMEOUT) -> bytes:
+        """The next line of output exactly as written."""
+        return self._lines.get(timeout=timeout)
+
     def reply(self, timeout: float = TIMEOUT) -> Any:
-        return json.loads(self._lines.get(timeout=timeout))
+        return json.loads(self.line(timeout))
 
     def ask(self, message: Any) -> Any:
         self.send(message)

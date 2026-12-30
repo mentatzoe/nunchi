@@ -33,7 +33,7 @@ INTERNAL_ERROR = -32603
 CANCEL_METHOD = "$/cancelRequest"
 MEMBERS = {"jsonrpc", "id", "method", "params"}
 
-type Id = str | int | float
+type Id = str | int
 
 CHUNK = 65536
 
@@ -309,9 +309,11 @@ def _failure(request_id: Id | None, error: RpcError) -> dict[str, Any]:
 
 
 def _is_id(value: object) -> TypeGuard[Id]:
-    """Accept what JSON Schema calls an integer or a string, such as 1 and 1.0."""
-    if isinstance(value, float):
-        return value.is_integer()
+    """Accept a string or an integer literal.
+
+    The decoder returns a float for every number written with a decimal point or exponent, so
+    the type still shows how the ID was written after its value has been rounded.
+    """
     return isinstance(value, str | int) and not isinstance(value, bool)
 
 
@@ -324,7 +326,7 @@ def _check_request(entry: object) -> dict[str, Any]:
     elif not isinstance(entry.get("method"), str):
         problem = "Supply the method as a string."
     elif "id" in entry and not _is_id(entry["id"]):
-        problem = "Supply the id as a string or integer."
+        problem = "Supply the id as a string or an integer without a decimal point or exponent."
     elif "params" in entry and not isinstance(entry["params"], dict | list):
         problem = "Supply params as an object."
     elif entry.keys() - MEMBERS:

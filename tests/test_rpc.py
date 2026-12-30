@@ -23,8 +23,20 @@ VALID = call(1, store_path="a.sqlite")
 CANCEL = "$/cancelRequest"
 
 
+# Each is, or rounds to, a whole number. None is an integer literal.
+INVALID_ID_TOKENS = ("2.0", "2e0", "2E+0", "20e-1", "1.0000000000000001", "1e-400", "-0.0",
+                     "9007199254740993.0", "1e400")
+
+
 def cancel(request_id):
     return {"jsonrpc": "2.0", "method": CANCEL, "params": {"id": request_id}}
+
+
+def spell(message, token):
+    """Encode a message with its "ID" placeholder replaced by the exact JSON token."""
+    text = json.dumps(message)
+    assert text.count('"ID"') == 1
+    return text.replace('"ID"', token).encode() + b"\n"
 
 
 class Framing(Case):
@@ -114,9 +126,46 @@ class Framing(Case):
                                   (bare | {"params": [{"save": True}]}, "/params")):
                 self.rejected(nunchi.ask(request), "invalid_parameter", path)
 
-    def test_integral_ids_echo_and_strings_stay_distinct(self):
-        outcome = self.host.run(*(call(n, store_path="a") for n in (0, "", "0", -1, 2.0, 10**30)))
-        self.assertEqual([reply["id"] for reply in outcome.replies], [0, "", "0", -1, 2, 10**30])
+    def test_ids_keep_their_type_and_exact_value(self):
+        tokens = ("0", "-1", "2", '""', '"0"', '"2"', '"2.0"', "9007199254740992",
+                  "9007199254740993", '"9007199254740993"', str(10**30))
+        with self.host.start() as nunchi:
+            for token in tokens:
+                with self.subTest(token=token):
+                    nunchi.send(spell(call("ID", store_path="a"), token))
+                    line = nunchi.line()
+                    self.result(json.loads(line))
+                    self.assertIn(b'"id":' + token.encode() + b",", line)
+            # All of them are distinct, so they can be active together.
+            entries = [spell(call("ID", store_path="a"), token).strip() for token in tokens]
+            replies = nunchi.ask(b"[" + b",".join(entries) + b"]\n")
+            for token, reply in zip(tokens, replies, strict=True):
+                self.result(reply)
+                self.assertEqual(json.dumps(reply["id"]), token)
+
+    def test_a_decimal_or_exponent_id_has_no_effect(self):
+        self.host.write_config('store_path = "saved.sqlite"\n')
+        before = self.host.config.read_bytes()
+        probe = call("probe", connections={"probe": {"url": "http://localhost"}})
+        change = call("ID", store_path="rejected.sqlite", save=True)
+        with self.host.start() as nunchi:
+            active = self.result(nunchi.ask(probe))
+            for token in INVALID_ID_TOKENS:
+                with self.subTest(token=token):
+                    self.error(nunchi.ask(spell(change, token)), -32600)
+                    self.assertEqual(self.result(nunchi.ask(probe)), active)
+                    # Only that entry of a batch fails, whichever valid ID it rounds to.
+                    valid = [call(n, connections={"probe": {"url": "http://localhost"}})
+                             for n in (0, 1, 2, 9007199254740992)]
+                    batch = b"[" + spell(change, token).strip() + b"," + encode(valid)[1:]
+                    first, *others = nunchi.ask(batch)
+                    self.error(first, -32600)
+                    self.assertEqual([reply["id"] for reply in others], [0, 1, 2, 9007199254740992])
+                    self.assertEqual([self.result(reply) for reply in others], [active] * 4)
+            self.assertEqual(nunchi.finish(), (0, ""))
+        self.assertEqual(self.host.config.read_bytes(), before)
+        self.assertEqual(self.started()[0]["store_path"],
+                         str(self.host.config.parent / "saved.sqlite"))
 
     def test_batches(self):
         notification = {"jsonrpc": "2.0", "method": "configure", "params": {"store_path": "no"}}
@@ -301,11 +350,11 @@ class Concurrency(unittest.IsolatedAsyncioTestCase, Case):
         self.assertEqual(stores, {1: "/a", 2: changed, 3: changed})
 
     async def test_a_conflicting_id_leaves_the_original_running(self):
-        self.send(call(1, "request_reading"), call(1, "fetch"), call(1.0, "fetch"),
+        self.send(call(1, "request_reading"), call(1, "fetch"),
                   {"jsonrpc": "2.0", "id": 1}, call("1", "fetch"))
         await self.settle()
         codes = [(reply["id"], reply["error"]["code"]) for reply in self.sent]
-        self.assertCountEqual(codes, [(None, -32600)] * 3 + [("1", 1004)])
+        self.assertCountEqual(codes, [(None, -32600)] * 2 + [("1", 1004)])
         self.gate.set()
         await self.session.drain()
         self.assertEqual(self.sent[-1], {"jsonrpc": "2.0", "id": 1, "result": {"store_path": "/a"}})
@@ -337,6 +386,24 @@ class Concurrency(unittest.IsolatedAsyncioTestCase, Case):
             self.assertEqual(reply["error"], {
                 "code": 1008, "message": "Request cancelled.",
                 "data": {"code": "cancelled", "part": "request_reading"}})
+
+    async def test_cancellation_needs_the_exact_id(self):
+        ids = (0, 1, 2, "2", 9007199254740992, 9007199254740993)
+        self.send(*(call(n, "request_reading") for n in ids))
+        await self.settle()
+        for token in INVALID_ID_TOKENS:
+            self.session.receive(spell(cancel("ID"), token))
+        await self.settle()
+        self.assertEqual(self.sent, [], "An invalid target cancels nothing and has no reply")
+        self.send(cancel("2"), cancel(9007199254740993))
+        await self.settle()
+        self.assertEqual([(reply["id"], reply["error"]["code"]) for reply in self.sent],
+                         [("2", 1008), (9007199254740993, 1008)])
+        self.gate.set()
+        await self.session.drain()
+        self.assertEqual([reply["id"] for reply in self.sent[2:]], [0, 1, 2, 9007199254740992])
+        for reply in self.sent[2:]:
+            self.assertIn("result", reply)
 
     async def test_cancellation_ignores_other_and_malformed_targets(self):
         self.send(call(1, "request_reading"), cancel(2), cancel("1"), cancel(True),

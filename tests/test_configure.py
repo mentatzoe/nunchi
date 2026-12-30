@@ -37,7 +37,7 @@ class Configure(Case):
             "configure": example("configure"),
             **{name: variant(name) for name in (
                 "connections", "connection-protocols", "save-store", "incomplete-provider",
-                "unsafe-provider")},
+                "unsafe-provider", "invalid-connection-name", "invalid-connection-url")},
         }.items():
             with self.subTest(name):
                 self.host = self.new_host()
