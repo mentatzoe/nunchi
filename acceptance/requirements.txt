@@ -1,0 +1,2 @@
+-r ../api/checks/requirements.txt
+PyYAML==6.0.5
