@@ -34,7 +34,9 @@
       "type": [
         "integer",
         "string"
-      ]
+      ],
+      "description": "A JSON string or an integer literal without a decimal point or exponent. Preserve type and exact value. Check the original token before numeric conversion. Applies to calls, replies and cancellation targets.",
+      "format": "nunchi-rpc-id"
     },
     "Cancel": {
       "type": "object",
@@ -49,10 +51,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": [
-                "integer",
-                "string"
-              ]
+              "$ref": "#/$defs/Id"
             }
           },
           "required": [
@@ -886,10 +885,7 @@
         "id": {
           "oneOf": [
             {
-              "type": [
-                "integer",
-                "string"
-              ]
+              "$ref": "#/$defs/Id"
             },
             {
               "type": "null"
@@ -1061,7 +1057,7 @@
       ]
     },
     "InputPath": {
-      "description": "JSON Pointer relative to the individual request. Point at the supplied field, or the closest supplied container for a missing field. Use the empty string only for missing params. Escape ~ as ~0 and / as ~1.",
+      "description": "JSON Pointer relative to the request. Point to the supplied field or, for a missing field, its closest supplied container. For an invalid connection name point to /params/connections without repeating the name. For an invalid field under a valid name include the name and field. Escape ~ as ~0 and / as ~1. Only missing params use the empty pointer.",
       "type": "string",
       "pattern": "^(?:/params(?:/(?:[^~/]|~[01])*)*)?$"
     },

@@ -125,7 +125,7 @@ The three interfaces cover the same 23 operations. Each name links to its inputs
 
 ### Calling the API
 
-For `nunchi rpc`, send one UTF-8 JSON value per line. Use named parameters and a unique string or integer ID per outstanding call. For a [CLI operation](../api/README.md#cli-output), supply its params on standard input. JSON output is the bare result or error. Text is the terminal default. Diagnostics use standard error.
+For `nunchi rpc`, send one UTF-8 JSON value per line. Use named parameters and a unique [request ID](../api/README.md#request-ids) per outstanding call. A JSON string and an integer literal are distinct even when they look alike. For example, `7` and `"7"` can be active together. Reject `7.0` and `7e0` before dispatch with `-32600` and a null reply ID. For a [CLI operation](../api/README.md#cli-output), supply its params on standard input. JSON output is the bare result or error. Text is the terminal default. Diagnostics use standard error.
 
 For example, to retrieve Alice’s question, send this request on one line. The layout here shows the fields.
 
@@ -161,7 +161,7 @@ Success returns `result`. If the event has never been recorded, the reply carrie
 
 Calls on separate lines can overlap. A JSON-RPC batch guarantees neither order nor atomicity. Wait for success before sending a dependent call. For example, wait for `configure` before writing to a new store and for `record_events` before reading those events. Each accepted call keeps its original configuration until it finishes.
 
-**Cancellation.** All 23 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` signals cancellation of a pending request and receives no response. Send one final reply for the original ID. Ignore cancellation after completion. Retain committed changes. A stopped import reports [processed items](../api/README.md#import-failures) in the original error.
+**Cancellation.** All 23 operations require an ID. Ignore calls without an ID, with one exception. A `$/cancelRequest` notification with `params.id` targets the exact ID of a pending request and receives no response. Ignore invalid targets. Send one final reply for the original ID. Ignore cancellation after completion. Retain committed changes. A stopped import reports [processed items](../api/README.md#import-failures) in the original error.
 
 ### Shared conventions
 
@@ -610,7 +610,7 @@ Use only locally authorised connections. Keep the question, subject, evidence an
 
 Evaluate each answer in a shared response separately. A missing, invalid or refused answer gives `invalid_result` for that question. A whole-response refusal, truncation or unreadable reply gives `invalid_result` for every dependent assessment. Keep all independent results.
 
-Use standard JSON-RPC errors for protocol failures. Operation errors give the numeric code, safe message, stable name in `error.data.code` and operation in `error.data.part`. For invalid input, give the [reason, field and correction](../api/README.md#recovering-from-errors). Keep settings changes atomic. Report item and judge failures in `result`, even if all fail. Preserve completed work. Never drop options or retry implicitly.
+Use standard JSON-RPC errors for protocol failures. Operation errors give the numeric code, safe message, stable name in `error.data.code` and operation in `error.data.part`. For invalid input, give the [reason, field and correction](../api/README.md#recovering-from-errors). For an invalid connection name, point to `/params/connections` without repeating the name. For an invalid field under a valid name, include the escaped name and the field. Keep settings changes atomic. Report item and judge failures in `result`, even if all fail. Preserve completed work. Never drop options or retry implicitly.
 
 **Application codes.** Replay interrupted writes with the same IDs to check which events committed.
 

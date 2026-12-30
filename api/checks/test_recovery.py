@@ -7,6 +7,26 @@ from test_identification import locate
 
 
 class Recovery(ContractCase):
+    def test_connection_error_paths(self):
+        for case, reason, path in (
+            ("invalid-connection-name", "invalid_parameter", "/params/connections"),
+            ("invalid-connection-url", "invalid_endpoint", "/params/connections/work~1eu~01/url"),
+        ):
+            with self.subTest(case=case):
+                pair = variant(case)
+                error = pair["response"]["error"]
+                self.assertEqual(error["code"], -32602)
+                self.assertEqual(error["data"], dict(reason=reason, path=path, settings_changed=False))
+                self.assertNotIn("EXAMPLE_ONLY", str(error))
+                obj, key = locate(pair["request"], path)
+                connections = pair["request"]["params"]["connections"]
+                if case == "invalid-connection-name":
+                    self.assertIs(obj[key], connections)
+                    for name in ("", "//host", "https://gateway.example"):
+                        self.params("configure", {"connections": {name: {"url": "https://ok.example"}}}, False)
+                else:
+                    self.assertEqual(obj[key], connections["work/eu~1"]["url"])
+
     def test_invalid_arguments_identify_the_field_across_all_operations(self):
         for method in METHODS:
             with self.subTest(method=method):

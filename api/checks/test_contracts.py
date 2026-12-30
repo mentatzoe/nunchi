@@ -98,6 +98,7 @@ class Exchanges(ContractCase):
                     continue
                 req, res = pair["request"], pair["response"]
                 valid = path.stem not in {
+                    "invalid-connection-name", "invalid-connection-url",
                     "invalid-params", "unsavable-window", "incomplete-provider", "unsafe-provider",
                     "reserved-option", "nested-credential", "partial-provider-clear", "unsupported-scope"
                 }
@@ -289,6 +290,36 @@ class Exchanges(ContractCase):
 
 
 class Protocol(ContractCase):
+    def test_rpc_id_tokens(self):
+        # Decode the original number spelling. Re-encoding a rounded value first
+        # could turn the very input under test into a different request.
+        tokens = ('2', '-3', '0', '"2"', '"2.0"', '9007199254740992', '9007199254740993')
+        invalid = ('2.0', '2e0', '2E+1', '1.0000000000000001', '9007199254740993.0',
+                   '1e-400', '1.5', 'true', 'false', 'null')
+        for token in tokens + invalid:
+            with self.subTest(token=token):
+                valid = token in tokens
+                call = json.loads('{"jsonrpc":"2.0","method":"configure","id":' + token +
+                                  ',"params":{"store_path":"test.sqlite","save":true}}')
+                cancel = json.loads('{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":' +
+                                    token + '}}')
+                self.check("requests", call, valid)
+                self.check("requests", cancel, valid)
+                self.check("requests", [example("list_rooms")["request"], call], valid)
+                reply = example("configure")["response"] | {"id": call["id"]}
+                self.check("responses/configure", reply, valid)
+                error = dict(jsonrpc="2.0", id=call["id"], error=dict(code=-32600, message="Invalid ID"))
+                self.check("responses", error, valid or token == "null")
+
+    def test_ids_preserve_type_and_value(self):
+        ids = json.loads('[2, "2", "2.0", 9007199254740992, 9007199254740993]')
+        self.assertEqual(len(set(ids)), len(ids))
+        for method in METHODS:
+            with self.subTest(method=method):
+                pair = example(method)
+                self.check(f"requests/{method}", pair["request"] | {"id": 2.0}, False)
+                self.check(f"responses/{method}", pair["response"] | {"id": 2.0}, False)
+
     def test_invalid_envelopes_and_arguments(self):
         for method in METHODS:
             with self.subTest(method=method):
