@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "set_excerpt_window · request",
-  "description": "Set or clear a room default, or the global default when room_id is absent. Save a count, duration, all history or since_last_spoke. A through window is valid only on an individual read. Supplying it here returns -32602 and leaves the default unchanged. A room ID can select settings before registration without creating a room.",
+  "description": "Set or clear a room default, or the global default when room_id is absent. Save a count, duration, all history or since_last_spoke. A through window is valid only on an individual read. Supplying it here returns -32602 and leaves the default unchanged. A room ID can select settings before registration without creating a room. A saved since_last_spoke window applies backwards only. Override it on forward reads.",
   "type": "object",
   "properties": {
     "jsonrpc": {

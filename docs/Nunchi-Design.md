@@ -180,7 +180,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 **Events.** Identify an event within one room. Use its ID or combine author, type, literal text and time. If Alice repeats a question, narrow the time range or explicitly ask for the latest match. The search range selects the message. The excerpt window controls the context around it.
 
-**Resolution.** Resolve the room, people and events in one snapshot. Each required match must identify one record before assessment starts. For no match (`1002 not_found`) or multiple matches (`1009 ambiguous_match`), `error.data.path` points to the first unresolved field in the original request. For example, `/params/targets/1` identifies the second target. Ambiguity also returns candidate references and a flag indicating whether more exist. A caller can narrow the criteria or retry with a chosen reference.
+**Resolution.** Resolve the room, people and events in one snapshot. Each required match must identify one record before assessment starts. When a required reference is missing (`1002 not_found`) or ambiguous (`1009 ambiguous_match`), `error.data.path` points to the first unresolved field in the original request. For example, `/params/targets/1` identifies the second target. Ambiguity also returns candidate references and a flag indicating whether more exist. A caller can narrow the criteria or retry with a chosen reference.
 
 [Lookup options by operation](../api/README.md#identification-by-operation) cover retrieval, assessments and effective settings. Writes, saved settings and links use stable IDs.
 
@@ -188,7 +188,7 @@ A caller can request a reading of Alice’s question without fetching IDs first.
 
 #### configure
 
-Set a store path, register named connections or select a default endpoint and model. Return the absolute store path, connections without secrets and the default provider, or `null` if none is available. With `save: true`, persist only supplied changes. Save a supplied path in absolute form.
+Set a store path, register named connections or select a default endpoint and model. Return the absolute store path, connections without secrets and the default provider, or `null` if no complete pair applies. With `save: true`, persist only supplied changes. Save a supplied path in absolute form. A newly selected default must match one connection after the change. See [connection checks](../api/README.md#connection-checks).
 
 #### tool_definitions
 
@@ -248,7 +248,7 @@ Given a room, return its participants with their roles and membership metadata i
 
 #### search_events
 
-Search one room by time, author, text or position. Combine all supplied filters. `before` and `after` exclude the named event. Text matching is literal and case-sensitive. Include `from_time` and exclude `to_time`. A positive `limit` caps one page. Continue with the same filters and limit whenever the result contains a `cursor`, even if the caller omitted `limit`. Reject a cursor used with a different search. After correction or erasure in that room, return `history_changed` for an otherwise valid cursor. Restart without the cursor.
+Search one room by time, author, text or position. Combine all supplied filters. `before` and `after` exclude the named event. Text matching is literal and case-sensitive. Include `from_time` and exclude `to_time`. A positive `limit` caps one page. Continue with the same filters and limit whenever the result contains a `cursor`, even if the caller omitted `limit`. Reject a cursor used with a different search. After correction or erasure in that room, return `history_changed` for an otherwise valid cursor. Restart without the cursor. Reject a reversed time interval or reversed event positions. Equal bounds give an empty range.
 
 For “since last spoke”, name the participant. On the first page, resolve the last message before the upper bound, or use the end of history as the anchor. Freeze both ends of the range. If Codex speaks again between pages, the next page still starts after the last result on the preceding page.
 
@@ -284,7 +284,7 @@ Set or clear [judge settings](#judge-settings) globally or by room ID, participa
 
 #### fetch_settings
 
-Supply either ID, both or neither. Names require registered records. Return [effective judge settings](#judge-settings), the excerpt window and each source.
+Supply either ID, both or neither. Names require registered records. Return [effective judge settings](#judge-settings), the excerpt window and each source. For each provider, show whether its selector matches one local connection.
 
 ### Four requests about Alice’s question
 
@@ -499,7 +499,7 @@ For excerpts, readings and classifications, use the first window set on the requ
 
 Select by count, duration, inclusive endpoint or all recorded history in the chosen direction. Count every event, including reactions and notices. Apply the size limit from the anchor outwards. Two reactions immediately before Alice’s question fill the two earlier slots in a three-event window.
 
-“Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent event explicitly typed `message` before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards. A default naming Codex uses Codex’s last message even for a reading requested for Alice. The message itself and anything earlier fall outside that window.
+“Since last spoke” uses the participant named in the selection rule. Start just after that participant’s most recent event explicitly typed `message` before the anchor. If they have never spoken, start at the first recorded event. This option applies only backwards. A default naming Codex uses Codex’s last message even for a reading requested for Alice. The message itself and anything earlier fall outside that window. A forward request with this rule returns `1001 incompatible_window`. Report the window source and point to the supplied rule or, for an inherited default, the direction. Supply a count on this read to keep the saved rule.
 
 Return events chronologically and identify history start. In `missing`, list each absent link target or profile once. Check the returned events’ author and explicit mention IDs, plus any viewpoint ID. An absent author ID or optional field adds nothing. Report lookup failures in `errors` and known links beyond the window in `outside`.
 
@@ -531,7 +531,7 @@ With [two targets and a window of two](../api/examples/variants/partial-window.j
 
 [delete_room](#delete_room) checks for events and deletes the room in one atomic operation. If another caller has already recorded an event, deletion requires an explicit request to remove history.
 
-Recording a channel change preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`.
+Recording a channel change preserves the original text and every supplied revision. Each edit or deletion is a distinct event with its own ID. Missing revised text means unknown. An empty string is supplied text. The caller can supply changes individually or import them with `record_events`. An event cannot link to its own full key as an edit or deletion. Reject that item or correction with `self_revision`. A different original can still arrive later.
 
 **What remains available.** A deletion notice preserves the earlier text, which remains searchable and available to judges until erased. Later changes stay outside the historical excerpt. The reading reports known edit and deletion references under `target_changes`. Use `fetch_related_events` to inspect the linked records.
 
@@ -588,7 +588,7 @@ A [custom prompt](../api/examples/variants/addressee-prompt.json) supplies guida
 
 Apply all changes at one scope together. Check inherited definitions before removing a dimension. If Trivia still defaults to `brevity` and no definition would remain, identify the affected defaults and save nothing. The caller can change Trivia’s list and remove its definition together. Each dimension specifies a question and allowed categories. Shared model requests must preserve each assessment’s settings, evidence and status.
 
-A stored endpoint and model override applies to every process using that store at the matching scope. Each process resolves the endpoint against its own permitted destinations and credentials. An unavailable or unauthorised endpoint fails that judge with `provider_failed`. Never route the request elsewhere.
+A stored endpoint and model override applies to every process using that store at the matching scope. Each process resolves the endpoint against its own permitted destinations and credentials. In `fetch_settings`, show the selected value and source with `resolution` set to `resolved`, `unknown_connection` or `ambiguous_connection`. Recheck against the executing process. An unavailable or unauthorised endpoint fails that judge with `provider_failed`. Never route the request elsewhere.
 
 The execution limit starts when the judge begins work. For a model request this is when it acquires a slot. Bound the wait separately. Report `timed_out` with the phase `queue` or `execution`. Completed parts remain available.
 
@@ -596,21 +596,27 @@ The execution limit starts when the judge begins work. For a model request this 
 
 [Store paths](../api/README.md#start-up-and-store-paths) in a file resolve from its directory. A relative path in the process environment or a call resolves from the working directory at start-up. Saving `trivia.sqlite` from `/home/alice/project` keeps that store across restarts unless a higher-priority source overrides it.
 
-An absent user file is valid. Read and parse configuration sources and check all connection definitions. Then apply precedence separately to the store path and provider pair. Validate only the selected path and provider URL. An unreadable or unparseable user file, invalid `NUNCHI_CONNECTIONS`, invalid connection definition or invalid selected value stops both command modes before opening a store. Report the source on standard error, leave standard output empty and exit non-zero.
+An absent user file is valid. Read and parse configuration sources and check all connection definitions. Then apply precedence separately to the store path and provider pair. Validate only the selected path and provider URL. An unreadable or unparseable user file, invalid `NUNCHI_CONNECTIONS`, invalid connection definition or malformed selected path or URL stops both command modes before opening a store. Report the source on standard error, leave standard output empty and exit non-zero.
 
-If the selected default lacks an endpoint or model at start-up, report the missing field on standard error and continue without a default. Never use a lower-priority pair. Only model judges requiring that default return `provider_failed`. In `fetch_settings`, omit `provider` for judges without a resolved pair. If a caller supplies an incomplete pair to `configure`, return `-32602` and leave settings unchanged.
+If the selected default lacks an endpoint or model at start-up, report the missing field on standard error and continue without a default. Never use a lower-priority pair. Only model judges requiring that default return `provider_failed`. Omit `provider` only when the judge has no complete pair. If a complete default has zero or multiple matches at start-up, warn with the source and remedy. Keep the selection, permit repairs and continue serving independent calls. If a caller supplies an incomplete pair to `configure`, return `-32602` and leave settings unchanged.
 
 A trusted caller can define [named connections](../api/README.md#connections) without a default provider. Each connection specifies how to reach the model, including the base URL, protocol and optional credential variable. Judges can select different connections and models. Callers sharing a store supply their own definitions and credentials.
 
 Choose a provider by connection name or exact, unique base URL and model. Connection definitions and provider selectors reject URL user information, query strings and fragments. Only an explicit connection definition authorises a destination. Replacing a definition drops its previous credential and workspace bindings. `configure` changes this process. With `save: true`, persist only supplied non-secret changes.
 
+**Checking a change.** Apply definitions and selection together. A name or exact URL must identify one connection when selected. Reject a change that breaks a working default. Keep the supplied name or URL. A name follows the connection if it moves. A URL stays fixed. If several names share a URL, select one by name. Return `1001 invalid_input` with the [reason and input path](../api/README.md#connection-checks) and `settings_changed: false`.
+
+**Saving a default.** A process can use a temporary connection. Saving only a default that relies on it fails. Include the definition in the save or supply it through the environment. Check both active and persisted changes before committing either. A successful save cannot guarantee future access to credentials or a model.
+
 Use only locally authorised connections. Keep the question, subject, evidence and result contract fixed across compatible methods. The connection determines how to send the request and extract answers. Verify every answer locally. A provider rejection of the request gives `provider_failed`. Never switch format or connection on failure. The default tool list excludes configuration and writes.
 
 ### Errors
 
+**Error prevention.** Check inputs before side effects, and dependencies against the combined change before commit. Reject the smallest independent unit. A profile patch succeeds or fails as a whole. A failed import item leaves other items eligible. A judge failure preserves the evidence and independent results. Give the caller a precise location, a stable reason and a safe correction. [Examples and recovery](../api/README.md#error-prevention).
+
 Evaluate each answer in a shared response separately. A missing, invalid or refused answer gives `invalid_result` for that question. A whole-response refusal, truncation or unreadable reply gives `invalid_result` for every dependent assessment. Keep all independent results.
 
-Use standard JSON-RPC errors for protocol failures. Operation errors give the numeric code, safe message, stable name in `error.data.code` and operation in `error.data.part`. For invalid input, give the [reason, field and correction](../api/README.md#recovering-from-errors). For an invalid connection name, point to `/params/connections` without repeating the name. For an invalid field under a valid name, include the escaped name and the field. Keep settings changes atomic. Report item and judge failures in `result`, even if all fail. Preserve completed work. Never drop options or retry implicitly.
+Use standard JSON-RPC errors for protocol failures. Operation errors give the numeric code, safe message, stable name in `error.data.code` and operation in `error.data.part`. For invalid input, give the [reason, field and correction](../api/README.md#recovering-from-errors). For an invalid connection name, point to `/params/connections` without repeating the name. For an invalid field under a valid name, include the escaped name and the field. Keep settings changes atomic. Report item and judge failures in `result`, even if all fail. Preserve completed work. Never drop options or retry implicitly. A call-level `not_found` always points to the first missing reference, including on writes.
 
 **Application codes.** Replay interrupted writes with the same IDs to check which events committed.
 
@@ -713,7 +719,7 @@ Use fixed judge outputs across all three interfaces. Compare results, statuses a
 - **Correction.** Correct a timestamp, retry, then submit a stale correction. Verify the ordering, inbound links, conflict and recovery.
 - **Erasure.** Erase a question with its confirmed edit. Retry the import, follow the remaining deletion notice and check fresh assessments after restart.
 - **Settings and tools.** Clear limits and windows to verify precedence. Verify default definitions exclude configuration and writes. Select `delete_room` alone and invoke the returned method through a test host against an empty room.
-- **Providers.** Disconnect the configured endpoint. Expect `provider_failed` without fallback. Return an unsupported category and expect `invalid_result`. Change the base URL in `.env` while a key is present in the environment. Check that neither the key nor the evidence reaches an unauthorised destination.
+- **Providers.** Disconnect the configured endpoint. Expect `provider_failed` without fallback. Return an unsupported category and expect `invalid_result`. Change the base URL in `.env` while a key is present in the environment. Check that neither the key nor the evidence reaches an unauthorised destination. Run the [connection checks](../evals/README.md#connection-resolution) before introducing model calls. Later compare inspection and execution on two hosts sharing one store.
 - **Storage.** Append a later event and import an earlier one during a reading. Only the later event increases the count. Delete the room during another reading and verify the count is unavailable. After an upgrade, check that an incompatible older process rejects both reads and writes.
 
 ### Recognising conversation

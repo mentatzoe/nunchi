@@ -121,7 +121,7 @@ python -m pip install -r api/checks/requirements.txt
 python -m unittest discover -s api/checks -v
 ```
 
-The checks load the local schemas and match requests to replies by ID. The [event administration checks](checks/test_event_administration.py) cover exact identities, stale changes, confirmed revisions and replay. The [recovery checks](checks/test_recovery.py) verify error locations, suggested corrections, scope constraints and preservation of independent results in the examples. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [record and provider checks](checks/test_core.py) cover record updates, import failures, provider selectors and three successive `fetch` retries. The [path and settings checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects.
+The checks load the local schemas and match requests to replies by ID. The [event administration checks](checks/test_event_administration.py) cover exact identities, stale changes, confirmed revisions and replay. The [recovery checks](checks/test_recovery.py) verify error locations, suggested corrections, scope constraints and preservation of independent results in the examples. The [capability checks](checks/test_capabilities.py) exercise optional evidence and the corresponding results. The [record and provider checks](checks/test_core.py) cover record updates, import failures, provider selectors and three successive `fetch` retries. The [path and settings checks](checks/test_public_contracts.py) cover absolute paths in responses, incomplete pairs and settings without a default. The suite covers valid and invalid examples, lookup retries, links, archived input formats and the [single-page review](review/render.py). No store or model is required. During implementation, run these alongside the [behavioural checks](../evals/README.md#verification-checks). Schema validation alone cannot confirm which records a running library selects. The [error prevention checks](checks/test_prevention.py) cover configuration sequences, effective providers, lookup paths, revision identity and read boundaries.
 
 To rebuild the offline review from this checkout, run `python api/review/render.py`. It writes `Nunchi-API-review.html` under `build/`. The first example link in each operation row above determines which exchange appears expanded. To check an existing copy, run `python api/checks/test_review.py path/to/Nunchi-API-review.html`.
 
@@ -335,7 +335,7 @@ schema_models = ["audience-model"]
 
 **Choosing judges.** The [gateway example](examples/variants/connection-protocols.json) sets Chat Completions as the default. The [room settings](examples/variants/classification-providers.json) leave recognition on that default, select Responses for addressees and use Decisions for tone and the custom `brevity` dimension when requested. The two connections on the same gateway need distinct names. Each judge still selects only `endpoint` and `model`. An ambiguous URL or a protocol that cannot perform the assessment fails that judge with `provider_failed` before dispatch.
 
-**Provider selectors.** The same URL rules apply to connection definitions and provider selections, including judge overrides. Use a connection name or an HTTP(S) base URL without user information, query or fragment. Connection names cannot look like URLs. Keep credentials in the environment. Reject an [unsafe provider URL](examples/variants/unsafe-provider.json) with `-32602` before changing settings. Never repeat a rejected value in a diagnostic, response or log.
+**Provider selectors.** The same URL rules apply to connection definitions and provider selections, including judge overrides. Use a connection name or an HTTP(S) base URL without user information, query or fragment. Connection names cannot look like URLs. Keep credentials in the environment. Reject an [unsafe provider URL](examples/variants/unsafe-provider.json) with `-32602` before changing settings. Never repeat a rejected value in a diagnostic, response or log. An explicit default also has to resolve locally. Judge overrides may be shared across hosts.
 
 **Generative answers.** List an exact model ID in `schema_models` only after verifying schema enforcement for that model, endpoint and protocol. In the TOML example only `audience-model` on `work` uses it. An unlisted model or an absent or empty list selects JSON text. Validate every answer locally. Never probe, retry or switch protocols or formats on rejection.
 
@@ -355,11 +355,30 @@ schema_models = ["audience-model"]
 
 **Partial answers.** In a shared request, each question identifies the events to assess. With compatible settings, a [refusal for excerpt tone](examples/variants/excerpt-tone-refusal.json) leaves target tone available. A missing, invalid or refused answer gives `invalid_result` for that question. A refusal of the whole response or a truncated or unreadable reply gives `invalid_result` for every dependent question. Nunchi never retries by dropping options, changing format or switching connections.
 
-**Credentials.** Resolve `key_env` only in the calling process environment. Omit it for a connection without a key. Select by name or by an exact, unique base URL. Use a name if several connections share a URL. An unavailable binding or missing required key fails the affected judge with `provider_failed`, without sending data elsewhere. A bare URL never acquires another destination’s credential.
+**Credentials.** Resolve `key_env` only in the calling process environment. Omit it for a connection without a key. Select by name or by an exact, unique base URL. Use a name if several connections share a URL. An unavailable binding or missing required key fails the affected judge with `provider_failed`, without sending data elsewhere. A bare URL never acquires another destination’s credential. Report an unresolved selector on inspection even when its judge is unused.
 
 **Changing stores.** Each accepted call keeps its configuration until completion, including every event of an import. Serialise configuration changes within the process. Publish a new configuration atomically after validation and any requested save succeed. Wait for a successful `configure` reply before submitting a write that depends on it. A new line alone gives no ordering guarantee. If saving fails, return [`1004 storage_unavailable`](examples/variants/save-failed.json) and retain the old settings in memory and on disk.
 
 **Saving settings.** Define and select a connection in the same call. Replacing a name replaces its whole definition, including any workspace. Omitting `protocol` restores Chat Completions. Omitting `key_env` or `schema_models` drops the prior binding or list. Return definitions as supplied, keeping omitted fields absent. An invalid protocol or `schema_models` on Decisions rejects the entire `configure` call with `-32602`. With `save: true`, atomically persist only explicitly supplied non-secret changes. Preserve unrelated entries. Never write or return key values. A failed update leaves both the active and saved configuration unchanged. Judge selections are shared in the store. Connection definitions and credentials stay with the host.
+
+## Connection checks
+
+`configure` selects the default for this process. A supplied endpoint must match one connection by name or by exact base URL. Apply all definitions in the request before checking the selection. Return and persist the selector as supplied. A name follows that connection when its URL changes. A URL continues to select that address and must still have exactly one match. A successful match identifies a destination for the selected pair. It says nothing about the key, model or service availability.
+
+| Starting state and request | Outcome |
+| --- | --- |
+| No definitions. [Select a misspelled name](examples/variants/unknown-connection.json). | `unknown_connection`. Correct the name or include its definition. |
+| [Two protocols share a gateway](examples/variants/connection-protocols.json). [Select the URL](examples/variants/ambiguous-connection.json). | `ambiguous_connection`. [Select a name](examples/variants/select-name.json) to choose the protocol. |
+| [Define and select a unique URL](examples/variants/select-url.json). [Move its only connection](examples/variants/default-loses-connection.json). | `unknown_connection`. Replace the default in the same request. Adding a second match would give `ambiguous_connection`. |
+| In a fresh process, [define a temporary connection](examples/variants/temporary-connection.json). [Save just its name and model](examples/variants/session-only-connection.json). | `session_only_connection`. [Save the definition and selection together](examples/variants/persist-connection.json) or supply the definition through the environment. |
+
+**Atomicity.** Reject an unresolved selection or a change that breaks a previously unique default with `1001 invalid_input` and `settings_changed: false`. Point to `/params/provider/endpoint` when supplied, otherwise to `/params/connections`. Keep both the process and the file unchanged. An unresolved start-up default does not block unrelated changes or repairs. Explicitly selecting it again requires a match.
+
+**Persistence.** For `save: true` check both the proposed active configuration and the updated file with the same environment definitions, excluding process-only changes. Check a supplied pair even when an environment default would mask it. Protect a previously unique saved default when replacing definitions. If a new selection matches only a temporary definition, return `session_only_connection`. If a change removes a saved default’s only match, return `unknown_connection`. Multiple matches give `ambiguous_connection`. Never copy temporary or environment values into the file implicitly. A later change of environment can change resolution.
+
+**Inspection.** `set_judge_settings` stores a well-formed pair even if this process cannot use it. Each `fetch_settings` provider includes `value`, `source` and `resolution`. One match gives `resolved`. With [no match](examples/variants/inspect-unknown-connection.json) or [several matches](examples/variants/inspect-ambiguous-connection.json), keep the pair and report `unknown_connection` or `ambiguous_connection`. Omit the provider only when no complete pair applies. Inspection makes no network request and returns no key material.
+
+**Execution.** Resolve each required pair again against the configuration captured for that call. A missing or ambiguous connection fails only the affected judge with `provider_failed`, `configuration_error` and `retryable: false`. Check local compatibility and credentials before sending evidence. Never try another destination. A missing key does not erase the pair.
 
 ## Start-up and store paths
 
@@ -372,9 +391,10 @@ The same start-up rules apply to `nunchi rpc` and individual CLI operations. Val
 | No user file | Continue with the other sources. |
 | No default provider specified | Continue without a warning. Recording, fetching and judges with their own providers still work. |
 | The selected source supplies only a valid endpoint or only a model | Name the source and missing field on standard error. Continue without a default. Ignore lower-priority pairs, even complete ones. |
+| The selected pair is well formed but matches no connection or several | Keep the pair. Warn on stderr with the source, reason and correction. Continue without fallback. A later `configure` can repair it. |
 | An existing user file cannot be read or parsed, a connection definition is malformed, `NUNCHI_CONNECTIONS` is invalid, or a selected provider URL or store path is malformed | Identify the source on standard error without printing its contents. Exit non-zero with empty standard output. Accept no calls and leave all stores untouched. |
 
-**Without a default.** Recording and fetching remain available. A model judge that needs the default returns `provider_failed` in its assessment. Other judges run normally. [Effective settings without a default](examples/variants/settings-without-default.json) keep Trivia’s recognition override and omit `provider` wherever no pair resolves. A successful `configure` returns `provider: null` until a complete default is set. Missing credentials affect execution only. They do not erase a configured pair.
+**Without a default.** Recording and fetching remain available. A model judge that needs the default returns `provider_failed` in its assessment. Other judges run normally. [Effective settings without a default](examples/variants/settings-without-default.json) keep Trivia’s recognition override and omit `provider` wherever no complete pair applies. A successful `configure` returns `provider: null` until a complete default is set. A complete but unresolved start-up pair remains visible. Missing credentials affect execution only. They do not erase a configured pair.
 
 **After start-up.** An [incomplete provider in a call](examples/variants/incomplete-provider.json) rejects the entire `configure` request with `-32602`. Active and saved settings stay unchanged. A complete pair can restore the default for subsequent calls.
 
@@ -518,7 +538,7 @@ If the import reply is lost, replay the original input with the same event IDs a
 
 **Saved defaults.** A room ID can select a window before the room is registered. Use `set_excerpt_window` to save a count, duration, `all` or `since_last_spoke` for one room or globally. A saved `since_last_spoke` rule uses `participant_id`.
 
-**Fixed boundaries.** Pass `through` directly to `fetch_excerpt`, `request_reading` or `classify`. The boundary can be an [event](examples/variants/excerpt-by-time.json) or a timestamp. Attempting to save either returns `-32602` before any lookup or change to settings.
+**Fixed boundaries.** Pass `through` directly to `fetch_excerpt`, `request_reading` or `classify`. The boundary can be an [event](examples/variants/excerpt-by-time.json) or a timestamp. Attempting to save either returns `-32602` before any lookup or change to settings. For `fetch_excerpt`, reject a boundary on the wrong side of the anchor with `1001 invalid_input`.
 
 | Window value | Selection |
 | --- | --- |
@@ -629,6 +649,24 @@ Use the failed entry’s `assessment.error.path` to locate the name in the origi
 
 In a reading, `unrequested` takes precedence when classifications are excluded. If all targets qualify for omission, requested classifications remain `omitted`. Otherwise, report each unknown name once against the eligible targets. Only tone gets a separate excerpt assessment.
 
+## Error prevention
+
+Check each rule when its inputs are known. Reject an invalid request before changing state. Check references and dependencies against the proposed state in one transaction. For independent items or assessments, preserve the parts that can succeed. A failure should identify what the caller can correct without exposing rejected values.
+
+| Caller action | Behaviour and recovery |
+| --- | --- |
+| [Add memberships](examples/variants/missing-membership-room.json) | A missing room rejects the whole profile patch. `1002 not_found` points to the first missing reference, including its array index. |
+| [Import a self-linked edit](examples/variants/self-linked-import.json) | Only that item fails with `self_revision`. Other items commit. A different original may arrive later. |
+| [Edit](examples/variants/self-edit.json) or [delete](examples/variants/self-deletion.json) using the original event’s own key | The recording status reports `self_revision` at `/params/event_id`. Give the change a distinct ID. |
+| [Correct an event to refer to itself as a revision](examples/variants/self-linked-correction.json) | `1001 invalid_input` with reason `self_revision` points to the offending replacement link. The original remains intact. |
+| Search with [reversed times](examples/variants/reversed-time-range.json) or [reversed event positions](examples/variants/reversed-event-range.json) | `1001 reversed_range` points to the upper bound. Check offsets or room order. Equal bounds and valid filters with no overlap produce an empty search. |
+| [Send a backward rule on a forward read](examples/variants/forward-request-window.json) | `1001 incompatible_window` points to `/params/window/rule`. `window_source` is `request`. |
+| [Inherit a backward rule on a forward read](examples/variants/forward-room-window.json) | `1001 incompatible_window` points to `/params/direction`. `window_source` is `room` or `global`. [Override the window for this read](examples/variants/future-events.json) without changing the default. |
+
+**Event identity.** Compare the full room and event IDs on `edits` and `deletes` links, including those in imports and replacements. A link to a different room with the same event ID is a different key. Reject a self-link without storing the change or reserving a new key. The check also applies when the original has yet to arrive.
+
+**Range checks.** Compare explicit `from_time` and `to_time` as UTC instants, including in event selectors. Point to the supplied `to_time`. Resolve `after` and `before` once in room order and point to `before` if reversed. Compare each pair independently. A valid combination can still find no events.
+
 ## Recovering from errors
 
 Check the operation outcome first, then each requested item or assessment. A successful call can include individual failures. JSON-RPC, the CLI and tools use the same statuses.
@@ -647,6 +685,8 @@ Check the operation outcome first, then each requested item or assessment. A suc
 | [Failed judge](examples/variants/partial-reading.json) or [unavailable event count](examples/variants/room-replaced.json) | Keep completed results. A failed count appears in `newer_events.error`. A new reading can see different evidence and incur another model call. |
 | [Option conflicts with the selected connection](examples/variants/addressee-option-conflict.json) | Inspect the [effective options and their source](examples/variants/inherited-addressee-options.json). Correct them at that scope or override them for the affected judge. No request was sent for that judge. |
 | [Option rejected by the provider](examples/variants/provider-rejects-option.json) | Inspect the judge’s effective options and source with `fetch_settings`. Only dependent jobs fail. Nunchi never drops a parameter, switches models or retries automatically. |
+
+**Missing records.** Every call-level `1002` and `1009` identifies the first unresolved input with `error.data.path`. For a missing destination room, a recording failure points to `/params/room_id` on import or `/params/original/room_id` on a shortcut. Later changes to evidence during a reading remain part failures.
 
 **Locating invalid input.** For `-32602` (shape) and `1001` (domain rule), use `error.data.reason` and `error.data.path`. Use the message for human guidance. The reason is stable across wording changes. The path is a JSON Pointer relative to one request, even in a batch. For a missing field, point to its closest supplied container. An empty pointer means the request itself. For CLI and tool arguments, remove the leading `/params`. For an invalid import item use the same fields in that item’s error. A caller can use the pointer to correct its original input without exposing it in the error. Keep credentials, rejected values and raw provider errors out of diagnostics.
 

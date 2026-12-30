@@ -1,0 +1,123 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-inspect-unknown-connection",
+    "method": "fetch_settings",
+    "params": {
+      "room_id": "Trivia",
+      "participant_id": "Codex"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-inspect-unknown-connection",
+    "result": {
+      "settings": {
+        "recognition": {
+          "provider": {
+            "value": {
+              "endpoint": "local-chat",
+              "model": "example-model"
+            },
+            "source": "room",
+            "resolution": "unknown_connection"
+          },
+          "execution_timeout_ms": {
+            "value": 5000,
+            "source": "room"
+          },
+          "queue_timeout_ms": {
+            "value": 2000,
+            "source": "configured"
+          },
+          "input_limit_bytes": {
+            "value": 16384,
+            "source": "configured"
+          },
+          "omission_min_confidence": {
+            "value": 1.0,
+            "source": "configured"
+          },
+          "omit_non_conversational": {
+            "value": true,
+            "source": "configured"
+          }
+        },
+        "addressees": {
+          "execution_timeout_ms": {
+            "value": 8000,
+            "source": "configured"
+          },
+          "queue_timeout_ms": {
+            "value": 2000,
+            "source": "configured"
+          },
+          "input_limit_bytes": {
+            "value": 16384,
+            "source": "configured"
+          }
+        },
+        "classifications": {
+          "tone": {
+            "targets": {
+              "execution_timeout_ms": {
+                "value": 8000,
+                "source": "configured"
+              },
+              "queue_timeout_ms": {
+                "value": 2000,
+                "source": "configured"
+              },
+              "input_limit_bytes": {
+                "value": 16384,
+                "source": "configured"
+              }
+            },
+            "excerpt": {
+              "execution_timeout_ms": {
+                "value": 8000,
+                "source": "configured"
+              },
+              "queue_timeout_ms": {
+                "value": 2000,
+                "source": "configured"
+              },
+              "input_limit_bytes": {
+                "value": 16384,
+                "source": "configured"
+              }
+            }
+          }
+        },
+        "dimensions": {
+          "tone": {
+            "value": {
+              "question": "How does the wording come across in this conversation to the specified participant, if any?",
+              "categories": [
+                "matter_of_fact",
+                "warm",
+                "enthusiastic",
+                "playful",
+                "tense",
+                "hostile",
+                "mixed",
+                "unclear"
+              ]
+            },
+            "source": "configured"
+          }
+        },
+        "default_dimensions": {
+          "value": [
+            "tone"
+          ],
+          "source": "configured"
+        }
+      },
+      "excerpt_window": {
+        "window": 3,
+        "source": "room"
+      }
+    }
+  }
+}

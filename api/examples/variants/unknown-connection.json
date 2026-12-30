@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-unknown-connection",
+    "method": "configure",
+    "params": {
+      "provider": {
+        "endpoint": "caht",
+        "model": "recognition-model"
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-unknown-connection",
+    "error": {
+      "code": 1001,
+      "message": "No connection matches the default. Use a configured name or define the connection in this call.",
+      "data": {
+        "code": "invalid_input",
+        "part": "configure",
+        "reason": "unknown_connection",
+        "path": "/params/provider/endpoint",
+        "settings_changed": false
+      }
+    }
+  }
+}

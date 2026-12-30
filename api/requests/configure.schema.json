@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "configure · request",
-  "description": "Change the store, named connections or default provider. Wait for success before sending dependent calls. In-flight calls retain their original settings. Persist only explicit non-secret changes when save is true.",
+  "description": "Apply a patch atomically. Resolve a supplied default against the combined set of connections. Keep working defaults valid, including when saving only some settings. Save only explicit changes. No provider contact or store open.",
   "type": "object",
   "properties": {
     "jsonrpc": {

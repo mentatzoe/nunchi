@@ -1,0 +1,35 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-select-url",
+    "method": "configure",
+    "params": {
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1"
+        }
+      },
+      "provider": {
+        "endpoint": "https://gateway.example/api/v1",
+        "model": "recognition-model"
+      },
+      "save": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-select-url",
+    "result": {
+      "store_path": "/home/alice/project/trivia.sqlite",
+      "provider": {
+        "endpoint": "https://gateway.example/api/v1",
+        "model": "recognition-model"
+      },
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1"
+        }
+      }
+    }
+  }
+}

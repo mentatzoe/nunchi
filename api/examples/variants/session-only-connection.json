@@ -1,0 +1,29 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-session-only-connection",
+    "method": "configure",
+    "params": {
+      "provider": {
+        "endpoint": "chat",
+        "model": "recognition-model"
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-session-only-connection",
+    "error": {
+      "code": 1001,
+      "message": "The default depends on an unsaved connection. Include its definition in this save or provide it through the environment.",
+      "data": {
+        "code": "invalid_input",
+        "part": "configure",
+        "reason": "session_only_connection",
+        "path": "/params/provider/endpoint",
+        "settings_changed": false
+      }
+    }
+  }
+}
