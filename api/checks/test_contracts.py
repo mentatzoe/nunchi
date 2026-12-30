@@ -361,6 +361,9 @@ class Protocol(ContractCase):
                   1004: "storage_unavailable", 1005: "provider_failed",
                   1006: "invalid_result", 1007: "timed_out", 1008: "cancelled"}
         lookup_paths = {
+            "set_room": "/params/parent_id", "set_participant": "/params/memberships/1/room_id",
+            "delete_room": "/params/room_id", "correct_event": "/params/expected",
+            "erase_event": "/params/event",
             "fetch": "/params/reference", "list_rooms": "/params/parent",
             "list_participants": "/params/room", "search_events": "/params/room",
             "fetch_excerpt": "/params/anchor", "fetch_related_events": "/params/event",
@@ -374,7 +377,12 @@ class Protocol(ContractCase):
                     data = {"part": method, "code": name}
                     if code == 1001:
                         data.update(reason="domain_rule", path="/params")
-                    if code == 1002 and method in lookup_paths:
+                    if code == 1001 and method in {"configure", "set_excerpt_window", "set_judge_settings"}:
+                        data["settings_changed"] = False
+                    if code == 1002:
+                        if method not in lookup_paths:
+                            # Only operations that require a record can fail a call-level lookup.
+                            continue
                         data["path"] = lookup_paths[method]
                     if code == 1008 and method == "record_events":
                         data["processed"] = []

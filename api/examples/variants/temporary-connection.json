@@ -1,0 +1,28 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-temporary-connection",
+    "method": "configure",
+    "params": {
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1"
+        }
+      },
+      "save": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-temporary-connection",
+    "result": {
+      "store_path": "/home/alice/project/trivia.sqlite",
+      "provider": null,
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1"
+        }
+      }
+    }
+  }
+}

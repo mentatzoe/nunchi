@@ -1,0 +1,30 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-default-loses-connection",
+    "method": "configure",
+    "params": {
+      "connections": {
+        "chat": {
+          "url": "https://new.example/v1"
+        }
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-default-loses-connection",
+    "error": {
+      "code": 1001,
+      "message": "This change removes the only match for the default URL. Select a new default in the same call.",
+      "data": {
+        "code": "invalid_input",
+        "part": "configure",
+        "reason": "unknown_connection",
+        "path": "/params/connections",
+        "settings_changed": false
+      }
+    }
+  }
+}

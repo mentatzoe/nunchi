@@ -36,6 +36,8 @@ class Recovery(ContractCase):
                     data = dict(reason="invalid_parameter", path="/params/unexpected")
                     if code == 1001:
                         data.update(part=method, code="invalid_input", reason="domain_rule")
+                    if method in {"configure", "set_judge_settings", "set_excerpt_window"}:
+                        data["settings_changed"] = False
                     err = dict(code=code, message="Correct the indicated field.", data=data)
                     response = dict(jsonrpc="2.0", id=1, error=err)
                     self.check(schema, response)
@@ -252,7 +254,10 @@ class RoomSettings(ContractCase):
             self.assertEqual(saved["scope"], pair["request"]["params"]["scope"])
             self.assertEqual(saved["settings"], pair["request"]["params"]["set"])
             for field, value in saved["settings"]["recognition"].items():
-                expected["settings"]["recognition"][field] = dict(value=value, source=source)
+                effective = dict(value=value, source=source)
+                if field == "provider":
+                    effective["resolution"] = "resolved"
+                expected["settings"]["recognition"][field] = effective
         self.assertEqual(window["response"]["result"], expected["excerpt_window"])
         self.assertEqual(inspect["response"]["result"], expected)
         for params in (scope, args, dict(room=room_id, participant_id=args["participant_id"])):

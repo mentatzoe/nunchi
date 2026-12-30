@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fetch_excerpt · request",
-  "description": "Resolve one event or time anchor. Use a room on the call or a room ID on the anchor. Apply the window after resolving the anchor.",
+  "description": "Resolve one event or time anchor. Use a room on the call or a room ID on the anchor. Apply the window after resolving the anchor. A forward read cannot use since_last_spoke. Return 1001 incompatible_window with window_source and a pointer to the supplied rule or direction.",
   "type": "object",
   "properties": {
     "jsonrpc": {

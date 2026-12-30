@@ -19,7 +19,8 @@
               "endpoint": "local-chat",
               "model": "example-model"
             },
-            "source": "room"
+            "source": "room",
+            "resolution": "resolved"
           },
           "execution_timeout_ms": {
             "value": 5000,

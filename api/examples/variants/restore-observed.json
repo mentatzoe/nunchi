@@ -19,7 +19,8 @@
               "endpoint": "local-chat",
               "model": "example-model"
             },
-            "source": "room"
+            "source": "room",
+            "resolution": "resolved"
           },
           "execution_timeout_ms": {
             "value": 5000,
@@ -48,7 +49,8 @@
               "endpoint": "local-chat",
               "model": "example-model"
             },
-            "source": "configured"
+            "source": "configured",
+            "resolution": "resolved"
           },
           "execution_timeout_ms": {
             "value": 8000,
@@ -71,7 +73,8 @@
                   "endpoint": "local-chat",
                   "model": "example-model"
                 },
-                "source": "configured"
+                "source": "configured",
+                "resolution": "resolved"
               },
               "execution_timeout_ms": {
                 "value": 8000,
@@ -92,7 +95,8 @@
                   "endpoint": "local-chat",
                   "model": "example-model"
                 },
-                "source": "configured"
+                "source": "configured",
+                "resolution": "resolved"
               },
               "execution_timeout_ms": {
                 "value": 8000,

@@ -44,7 +44,8 @@
         "error": {
           "code": "not_found",
           "part": "events[0]",
-          "message": "Destination room not found."
+          "message": "Destination room not found.",
+          "path": "/params/room_id"
         }
       },
       {
@@ -57,7 +58,8 @@
         "error": {
           "code": "not_found",
           "part": "events[1]",
-          "message": "Destination room not found."
+          "message": "Destination room not found.",
+          "path": "/params/room_id"
         }
       },
       {
@@ -70,7 +72,8 @@
         "error": {
           "code": "not_found",
           "part": "events[2]",
-          "message": "Destination room not found."
+          "message": "Destination room not found.",
+          "path": "/params/room_id"
         }
       }
     ]

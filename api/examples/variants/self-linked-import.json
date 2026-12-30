@@ -1,0 +1,77 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-self-linked-import",
+    "method": "record_events",
+    "params": {
+      "room_id": "Trivia",
+      "events": [
+        {
+          "event_id": "offer",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:00Z",
+          "author_id": "Alice",
+          "content": "I can do it if nobody else wants to?"
+        },
+        {
+          "event_id": "bad-edit",
+          "type": "edit",
+          "links": [
+            {
+              "relation": "edits",
+              "target": {
+                "kind": "event",
+                "room_id": "Trivia",
+                "event_id": "bad-edit"
+              }
+            }
+          ]
+        },
+        {
+          "event_id": "question",
+          "type": "message",
+          "timestamp": "2026-12-01T18:00:08Z",
+          "author_id": "Alice",
+          "content": "Codex, are you hosting the first round then? What time?"
+        }
+      ]
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-self-linked-import",
+    "result": [
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "offer"
+        },
+        "status": "recorded"
+      },
+      {
+        "status": "failed",
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "bad-edit"
+        },
+        "error": {
+          "code": "invalid_input",
+          "part": "events[1]",
+          "reason": "self_revision",
+          "path": "/params/events/1/links/0/target",
+          "message": "The edit must reference a different event."
+        }
+      },
+      {
+        "event": {
+          "kind": "event",
+          "room_id": "Trivia",
+          "event_id": "question"
+        },
+        "status": "recorded"
+      }
+    ]
+  }
+}

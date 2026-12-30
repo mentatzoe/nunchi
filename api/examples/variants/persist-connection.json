@@ -1,0 +1,35 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-persist-connection",
+    "method": "configure",
+    "params": {
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1"
+        }
+      },
+      "provider": {
+        "endpoint": "chat",
+        "model": "recognition-model"
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-persist-connection",
+    "result": {
+      "store_path": "/home/alice/project/trivia.sqlite",
+      "provider": {
+        "endpoint": "chat",
+        "model": "recognition-model"
+      },
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1"
+        }
+      }
+    }
+  }
+}
