@@ -52,4 +52,4 @@ python evals/export.py build-lookup          # The requests for one recognition 
 ruff check && ruff format --check src && mypy
 ```
 
-The tests start the installed `nunchi` command with a temporary home directory, so your own settings neither affect them nor change.
+The tests start the installed `nunchi` command with a temporary home directory, so your own settings neither affect them nor change. [Continuous integration](.github/workflows/ci.yml) runs the contract checks, tests and export on Linux, macOS and Windows against a regular, non-editable installation. Static analysis runs on Linux and also checks the types of the Windows code.
