@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "correct_event · request",
-  "description": "Repair an import using two complete event records with the same room and event IDs. Apply only if the stored record still matches expected. Use record_edit for a change in the conversation.",
+  "description": "Repair an import using two complete event records with the same room and event IDs. Apply only if the stored record still matches expected. Use record_edit for a change in the conversation. A replacement cannot edit or delete itself.",
   "type": "object",
   "properties": {
     "jsonrpc": {

@@ -1,0 +1,36 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-self-deletion",
+    "method": "record_deletion",
+    "params": {
+      "original": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "event_id": "question",
+      "timestamp": "2026-12-01T18:02:00Z",
+      "author_id": "Alice"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-self-deletion",
+    "result": {
+      "status": "failed",
+      "event": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "question"
+      },
+      "error": {
+        "code": "invalid_input",
+        "part": "record_deletion",
+        "reason": "self_revision",
+        "path": "/params/event_id",
+        "message": "Use a different event ID for the deletion."
+      }
+    }
+  }
+}

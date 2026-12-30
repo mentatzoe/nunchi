@@ -1,0 +1,35 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-forward-request-window",
+    "method": "fetch_excerpt",
+    "params": {
+      "anchor": {
+        "kind": "event",
+        "room_id": "Trivia",
+        "event_id": "reply"
+      },
+      "direction": "forward",
+      "window": {
+        "rule": "since_last_spoke",
+        "participant_id": "Codex",
+        "limit": 10
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-forward-request-window",
+    "error": {
+      "code": 1001,
+      "message": "The request window uses since_last_spoke. Supply a count for this forward read or read backwards.",
+      "data": {
+        "code": "invalid_input",
+        "part": "fetch_excerpt",
+        "reason": "incompatible_window",
+        "path": "/params/window/rule",
+        "window_source": "request"
+      }
+    }
+  }
+}

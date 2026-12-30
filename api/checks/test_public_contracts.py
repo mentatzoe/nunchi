@@ -350,7 +350,7 @@ class AssessmentBoundaries(ContractCase):
         audience = inspection["response"]["result"]["settings"]["addressees"]
         self.assertEqual(audience["options"], {"source": "global",
                                               "value": settings["addressees"]["options"]})
-        self.assertEqual(audience["provider"], {"source": "room",
+        self.assertEqual(audience["provider"], {"source": "room", "resolution": "resolved",
                                                "value": room["set"]["addressees"]["provider"]})
         endpoint = audience["provider"]["value"]["endpoint"]
         self.assertEqual(connections[endpoint]["protocol"], "responses")

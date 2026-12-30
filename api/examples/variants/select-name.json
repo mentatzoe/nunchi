@@ -1,0 +1,52 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-select-name",
+    "method": "configure",
+    "params": {
+      "provider": {
+        "endpoint": "chat",
+        "model": "recognition-model"
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-select-name",
+    "result": {
+      "store_path": "/home/alice/project/trivia.sqlite",
+      "provider": {
+        "endpoint": "chat",
+        "model": "recognition-model"
+      },
+      "connections": {
+        "chat": {
+          "url": "https://gateway.example/api/v1",
+          "protocol": "chat_completions",
+          "key_env": "CHAT_KEY"
+        },
+        "analysis": {
+          "url": "https://api.example/v1",
+          "protocol": "responses",
+          "key_env": "RESPONSES_KEY"
+        },
+        "messages": {
+          "url": "https://messages.example/v1",
+          "protocol": "anthropic_messages",
+          "key_env": "MESSAGES_KEY",
+          "workspace_id": "wrkspc_01Example"
+        },
+        "interactions": {
+          "url": "https://models.example/v1beta",
+          "protocol": "gemini_interactions",
+          "key_env": "INTERACTIONS_KEY"
+        },
+        "choices": {
+          "url": "https://gateway.example/api/v1",
+          "protocol": "openrouter_decisions",
+          "key_env": "DECISIONS_KEY"
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 5,
+    "id": "req-5",
     "method": "record_events",
     "params": {
       "room_id": "Trivia",
@@ -32,7 +32,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 5,
+    "id": "req-5",
     "result": [
       {
         "event": {

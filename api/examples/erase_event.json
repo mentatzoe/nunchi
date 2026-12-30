@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 183,
+    "id": "req-183",
     "method": "erase_event",
     "params": {
       "event": {
@@ -20,7 +20,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 183,
+    "id": "req-183",
     "result": {
       "event": {
         "kind": "event",

@@ -606,6 +606,72 @@
                       "path"
                     ]
                   }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "code"
+                    ],
+                    "properties": {
+                      "code": {
+                        "const": "not_found"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "path"
+                    ],
+                    "if": {
+                      "properties": {
+                        "part": {
+                          "enum": [
+                            "record_edit",
+                            "record_deletion"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "path": {
+                          "const": "/params/original/room_id"
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "path": {
+                          "const": "/params/room_id"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "reason"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "const": "self_revision"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "path"
+                    ],
+                    "properties": {
+                      "code": {
+                        "const": "invalid_input"
+                      },
+                      "path": {
+                        "pattern": "^/params/(event_id|events/[0-9]+/links/[0-9]+/target)$"
+                      }
+                    }
+                  }
                 }
               ]
             },
@@ -620,7 +686,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Compare against the current stored event, including any explicit import correction. A reserved erased ID or an edits link to one fails with invalid_input and reason event_erased. Unrelated items can still succeed."
+      "description": "Compare against the current stored event, including any explicit import correction. A reserved erased ID or an edits link to one fails with invalid_input and reason event_erased. Unrelated items can still succeed. Reject an edits or deletes link to the same room and event ID as self_revision. An absent original with a different key is allowed."
     },
     "LookupError": {
       "type": "object",

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "search_events · request",
-  "description": "Resolve one room, any named participants and exclusive bounds before searching. Return all matches in pages. Repeat the same filters on continuation.",
+  "description": "Resolve one room, any named participants and exclusive bounds before searching. Return all matches in pages. Repeat the same filters on continuation. Reject reversed time or event bounds with 1001 reversed_range. Equal exclusive bounds give an empty range.",
   "type": "object",
   "properties": {
     "jsonrpc": {

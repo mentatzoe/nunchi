@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": "req-2",
     "method": "set_room",
     "params": {
       "room_id": "Trivia",
@@ -14,7 +14,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": "req-2",
     "result": {
       "room_id": "Trivia",
       "type": "group",

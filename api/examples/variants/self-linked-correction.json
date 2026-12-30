@@ -1,0 +1,49 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-self-linked-correction",
+    "method": "correct_event",
+    "params": {
+      "expected": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:08Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?"
+      },
+      "replacement": {
+        "room_id": "Trivia",
+        "event_id": "question",
+        "type": "message",
+        "timestamp": "2026-12-01T18:00:08Z",
+        "author_id": "Alice",
+        "content": "Codex, are you hosting the first round then? What time?",
+        "links": [
+          {
+            "relation": "deletes",
+            "target": {
+              "kind": "event",
+              "room_id": "Trivia",
+              "event_id": "question"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-self-linked-correction",
+    "error": {
+      "code": 1001,
+      "message": "A deletion must reference a different event.",
+      "data": {
+        "code": "invalid_input",
+        "part": "correct_event",
+        "reason": "self_revision",
+        "path": "/params/replacement/links/0/target"
+      }
+    }
+  }
+}

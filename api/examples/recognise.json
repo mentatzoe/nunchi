@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 9,
+    "id": "req-9",
     "method": "recognise",
     "params": {
       "event": {
@@ -14,7 +14,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 9,
+    "id": "req-9",
     "result": {
       "event": {
         "kind": "event",

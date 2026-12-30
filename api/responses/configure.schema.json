@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "configure · response",
-  "description": "Return the effective absolute store path and connection definitions without secrets. A null provider means no complete default pair. Failed updates leave the prior configuration intact.",
+  "description": "Return the active store path, provider pair and connection definitions without secrets. Preserve the selected name or URL exactly. Null means no complete pair. A rejected provider selection returns 1001, a reason, the input path and settings_changed false. Neither active nor saved settings change.",
   "oneOf": [
     {
       "type": "object",

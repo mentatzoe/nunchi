@@ -1,0 +1,28 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 232,
+    "method": "configure",
+    "params": {
+      "connections": {
+        "https://gateway.example?key=EXAMPLE_ONLY": {
+          "url": "https://gateway.example/v1"
+        }
+      },
+      "save": true
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 232,
+    "error": {
+      "code": -32602,
+      "message": "Use a non-empty connection name that does not look like a URL.",
+      "data": {
+        "reason": "invalid_parameter",
+        "path": "/params/connections",
+        "settings_changed": false
+      }
+    }
+  }
+}

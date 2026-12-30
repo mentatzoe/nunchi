@@ -15,7 +15,7 @@
               "$ref": "#/$defs/BaseURL"
             }
           ],
-          "description": "Select a locally defined name or its exact, unique base URL. The connection determines the protocol. Selection never registers a destination or transfers a credential."
+          "description": "A connection name or exact base URL. A local default must resolve uniquely when selected. A stored judge override resolves separately in each process. Selection never registers a destination or transfers credentials."
         },
         "model": {
           "type": "string",
@@ -205,26 +205,7 @@
       "type": "object",
       "properties": {
         "provider": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "$ref": "#/$defs/Provider"
-            },
-            "source": {
-              "enum": [
-                "participant_in_room",
-                "participant",
-                "room",
-                "global",
-                "configured"
-              ]
-            }
-          },
-          "required": [
-            "value",
-            "source"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/EffectiveProvider"
         },
         "prompt": {
           "type": "object",
@@ -349,26 +330,7 @@
       "type": "object",
       "properties": {
         "provider": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "$ref": "#/$defs/Provider"
-            },
-            "source": {
-              "enum": [
-                "participant_in_room",
-                "participant",
-                "room",
-                "global",
-                "configured"
-              ]
-            }
-          },
-          "required": [
-            "value",
-            "source"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/EffectiveProvider"
         },
         "prompt": {
           "type": "object",
@@ -728,6 +690,7 @@
       }
     },
     "ConnectionName": {
+      "description": "A non-empty name distinct from a URL. If a key in configure.params.connections is invalid, report /params/connections and omit the rejected name.",
       "type": "string",
       "minLength": 1,
       "not": {
@@ -902,6 +865,37 @@
       "items": {
         "$ref": "#/$defs/OptionValue"
       }
+    },
+    "EffectiveProvider": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Provider"
+        },
+        "source": {
+          "enum": [
+            "participant_in_room",
+            "participant",
+            "room",
+            "global",
+            "configured"
+          ]
+        },
+        "resolution": {
+          "enum": [
+            "resolved",
+            "unknown_connection",
+            "ambiguous_connection"
+          ],
+          "description": "Match against current local definitions. One match is resolved, zero is unknown_connection and multiple matches give ambiguous_connection. Inspection does not test credentials, compatibility or reachability."
+        }
+      },
+      "required": [
+        "value",
+        "source",
+        "resolution"
+      ],
+      "additionalProperties": false
     }
   }
 }

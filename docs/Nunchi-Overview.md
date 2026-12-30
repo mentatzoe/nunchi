@@ -19,7 +19,7 @@ Integrations with caller applications are **out of scope**. These include MCP br
 | [API contracts](../api/README.md) | JSON schemas and examples for all 23 operations | Agreed |
 | [Technical design] | Python implementation and JSON-RPC call sequences | Agreed |
 | [Implementation plan] | Tasks, dependencies, acceptance criteria and evaluations | Agreed |
-| Build and verification | Evidence that the library works as intended | Implementation paused |
+| Build and verification | Evidence that the library works as intended | In progress |
 
 The [implementation plan] verifies [conversation recognition](../evals/README.md#recognition-cases) on isolated events first. Once that is verified, the first social reading uses the Trivia exchange to interpret Alice’s question.
 

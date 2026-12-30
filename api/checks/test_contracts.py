@@ -98,6 +98,7 @@ class Exchanges(ContractCase):
                     continue
                 req, res = pair["request"], pair["response"]
                 valid = path.stem not in {
+                    "invalid-connection-name", "invalid-connection-url",
                     "invalid-params", "unsavable-window", "incomplete-provider", "unsafe-provider",
                     "reserved-option", "nested-credential", "partial-provider-clear", "unsupported-scope"
                 }
@@ -115,6 +116,7 @@ class Exchanges(ContractCase):
                 for call in requests:
                     reply = by_id[call["id"]]
                     if path.parent == API / "examples":
+                        self.assertIsInstance(call["id"], str)
                         self.assertEqual(call["method"], path.stem)
                         self.assertIn("result", reply)
                     self.check_pair(call, reply, valid, path.stem)
@@ -289,6 +291,51 @@ class Exchanges(ContractCase):
 
 
 class Protocol(ContractCase):
+    def test_rpc_id_tokens(self):
+        # Decode the original number spelling. Re-encoding a rounded value first
+        # could turn the very input under test into a different request.
+        tokens = ('2', '-3', '0', '"2"', '"2.0"', '9007199254740992', '9007199254740993')
+        invalid = ('2.0', '2e0', '2E+1', '1.0000000000000001', '9007199254740993.0',
+                   '1e-400', '1.5', 'true', 'false', 'null')
+        for token in tokens + invalid:
+            with self.subTest(token=token):
+                valid = token in tokens
+                call = json.loads('{"jsonrpc":"2.0","method":"configure","id":' + token +
+                                  ',"params":{"store_path":"test.sqlite","save":true}}')
+                cancel = json.loads('{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":' +
+                                    token + '}}')
+                self.check("requests", call, valid)
+                self.check("requests", cancel, valid)
+                self.check("requests", [example("list_rooms")["request"], call], valid)
+                reply = example("configure")["response"] | {"id": call["id"]}
+                self.check("responses/configure", reply, valid)
+                error = dict(jsonrpc="2.0", id=call["id"], error=dict(code=-32600, message="Invalid ID"))
+                self.check("responses", error, valid or token == "null")
+
+    def test_operation_id_types(self):
+        for method in METHODS:
+            pair = example(method)
+            for value in (2, "2", "2.0", "日本語 🌱", 9007199254740992, 9007199254740993, 2.0):
+                with self.subTest(method=method, value=value):
+                    valid = type(value) is not float
+                    self.check(f"requests/{method}", pair["request"] | {"id": value}, valid)
+                    self.check(f"responses/{method}", pair["response"] | {"id": value}, valid)
+
+    def test_mixed_batch_matches_by_id(self):
+        pair = variant("batch")
+        calls = pair["request"]
+        self.assertEqual([call["id"] for call in calls], ["7", 7])
+        self.assertEqual([reply["id"] for reply in pair["response"]], [7, "7"])
+        for call, reply in zip(calls, reversed(pair["response"]), strict=True):
+            self.assertEqual(reply, example(call["method"])["response"] | {"id": call["id"]})
+
+    def test_cancel_reading_by_string_id(self):
+        reading = example("request_reading")["request"]
+        cancel = variant("cancel-notification")
+        self.assertEqual(cancel["params"]["id"], reading["id"])
+        self.assertEqual(variant("cancelled")["request"], reading)
+        self.assertNotIn("id", cancel)
+
     def test_invalid_envelopes_and_arguments(self):
         for method in METHODS:
             with self.subTest(method=method):
@@ -314,6 +361,9 @@ class Protocol(ContractCase):
                   1004: "storage_unavailable", 1005: "provider_failed",
                   1006: "invalid_result", 1007: "timed_out", 1008: "cancelled"}
         lookup_paths = {
+            "set_room": "/params/parent_id", "set_participant": "/params/memberships/1/room_id",
+            "delete_room": "/params/room_id", "correct_event": "/params/expected",
+            "erase_event": "/params/event",
             "fetch": "/params/reference", "list_rooms": "/params/parent",
             "list_participants": "/params/room", "search_events": "/params/room",
             "fetch_excerpt": "/params/anchor", "fetch_related_events": "/params/event",
@@ -327,7 +377,12 @@ class Protocol(ContractCase):
                     data = {"part": method, "code": name}
                     if code == 1001:
                         data.update(reason="domain_rule", path="/params")
-                    if code == 1002 and method in lookup_paths:
+                    if code == 1001 and method in {"configure", "set_excerpt_window", "set_judge_settings"}:
+                        data["settings_changed"] = False
+                    if code == 1002:
+                        if method not in lookup_paths:
+                            # Only operations that require a record can fail a call-level lookup.
+                            continue
                         data["path"] = lookup_paths[method]
                     if code == 1008 and method == "record_events":
                         data["processed"] = []

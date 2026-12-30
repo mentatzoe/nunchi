@@ -34,7 +34,9 @@
       "type": [
         "integer",
         "string"
-      ]
+      ],
+      "description": "A JSON string or an integer literal without a decimal point or exponent. Preserve type and exact value. Check the original token before numeric conversion. Applies to calls, replies and cancellation targets.",
+      "format": "nunchi-rpc-id"
     },
     "Cancel": {
       "type": "object",
@@ -49,10 +51,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "type": [
-                "integer",
-                "string"
-              ]
+              "$ref": "#/$defs/Id"
             }
           },
           "required": [
@@ -168,6 +167,14 @@
             "null"
           ],
           "description": "True for transient failures, false when a change is needed, null if unknown. No automatic retries."
+        },
+        "window_source": {
+          "enum": [
+            "request",
+            "room",
+            "global"
+          ],
+          "description": "Origin of the backwards-only rule in a forward excerpt. Override a saved rule on this read."
         }
       },
       "required": [
@@ -254,12 +261,12 @@
         },
         {
           "if": {
+            "required": [
+              "code"
+            ],
             "properties": {
               "code": {
                 "const": "not_found"
-              },
-              "part": {
-                "$ref": "#/$defs/ReadMethod"
               }
             }
           },
@@ -288,7 +295,7 @@
               "path": {
                 "type": "string",
                 "pattern": "^/params(?:/(?:[^~/]|~[01])+)+$",
-                "description": "JSON Pointer to the first unresolved field in the original request. Required for not_found and ambiguous_match on reads, including lookups by ID. Array indices start at zero."
+                "description": "Point to the first unresolved reference in the original request, including on writes. Array indices start at zero."
               }
             }
           }
@@ -463,6 +470,229 @@
                   }
                 }
               ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code",
+              "part"
+            ],
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "part": {
+                "enum": [
+                  "configure",
+                  "set_excerpt_window",
+                  "set_judge_settings"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "settings_changed"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "unknown_connection",
+                  "ambiguous_connection",
+                  "session_only_connection"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "part": {
+                "const": "configure"
+              },
+              "path": {
+                "enum": [
+                  "/params/provider/endpoint",
+                  "/params/connections"
+                ]
+              }
+            },
+            "required": [
+              "settings_changed",
+              "path"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "incompatible_window"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "part": {
+                "const": "fetch_excerpt"
+              },
+              "code": {
+                "const": "invalid_input"
+              },
+              "path": {
+                "enum": [
+                  "/params/direction",
+                  "/params/window/rule"
+                ]
+              },
+              "window_source": {
+                "enum": [
+                  "request",
+                  "room",
+                  "global"
+                ]
+              }
+            },
+            "required": [
+              "window_source",
+              "path"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "window_source"
+            ],
+            "properties": {
+              "window_source": {
+                "enum": [
+                  "request",
+                  "room",
+                  "global"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "incompatible_window"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason",
+              "window_source"
+            ],
+            "properties": {
+              "reason": {
+                "const": "incompatible_window"
+              },
+              "window_source": {
+                "const": "request"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "const": "/params/window/rule"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "window_source"
+            ],
+            "properties": {
+              "window_source": {
+                "enum": [
+                  "room",
+                  "global"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "const": "/params/direction"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "reversed_range"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "part": {
+                "enum": [
+                  "search_events",
+                  "fetch",
+                  "fetch_related_events",
+                  "fetch_excerpt",
+                  "recognise",
+                  "request_reading",
+                  "classify"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "self_revision"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "invalid_input"
+              },
+              "part": {
+                "const": "correct_event"
+              }
             }
           }
         }
@@ -718,14 +948,34 @@
             ]
           },
           "then": {
-            "required": [
-              "reason"
-            ],
-            "properties": {
-              "code": {
-                "const": "invalid_input"
+            "oneOf": [
+              {
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "code": {
+                    "const": "invalid_input"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "code": {
+                    "const": "not_found"
+                  },
+                  "part": {
+                    "pattern": "^(record_edit|record_deletion|events\\[[0-9]+\\])$"
+                  },
+                  "path": {
+                    "enum": [
+                      "/params/room_id",
+                      "/params/original/room_id"
+                    ]
+                  }
+                }
               }
-            }
+            ]
           }
         },
         {
@@ -886,10 +1136,7 @@
         "id": {
           "oneOf": [
             {
-              "type": [
-                "integer",
-                "string"
-              ]
+              "$ref": "#/$defs/Id"
             },
             {
               "type": "null"
@@ -1061,7 +1308,7 @@
       ]
     },
     "InputPath": {
-      "description": "JSON Pointer relative to the individual request. Point at the supplied field, or the closest supplied container for a missing field. Use the empty string only for missing params. Escape ~ as ~0 and / as ~1.",
+      "description": "JSON Pointer relative to the request. Point to the supplied field or, for a missing field, its closest supplied container. For an invalid connection name point to /params/connections without repeating the name. For an invalid field under a valid name include the name and field. Escape ~ as ~0 and / as ~1. Only missing params use the empty pointer.",
       "type": "string",
       "pattern": "^(?:/params(?:/(?:[^~/]|~[01])*)*)?$"
     },

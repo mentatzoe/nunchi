@@ -1,0 +1,26 @@
+{
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "case-reversed-time-range",
+    "method": "search_events",
+    "params": {
+      "room_id": "Trivia",
+      "from_time": "2026-12-01T18:00:08Z",
+      "to_time": "2026-12-01T18:00:00Z"
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "case-reversed-time-range",
+    "error": {
+      "code": 1001,
+      "message": "The end precedes the start. Check both timestamps and their offsets.",
+      "data": {
+        "code": "invalid_input",
+        "part": "search_events",
+        "reason": "reversed_range",
+        "path": "/params/to_time"
+      }
+    }
+  }
+}

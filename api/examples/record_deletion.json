@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 20,
+    "id": "req-20",
     "method": "record_deletion",
     "params": {
       "original": {
@@ -16,7 +16,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 20,
+    "id": "req-20",
     "result": {
       "event": {
         "kind": "event",

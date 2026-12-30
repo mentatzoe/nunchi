@@ -222,12 +222,13 @@ def navigation(groups):
                    ("evidence", "Event evidence"), ("identification", "Identifying records"),
                    ("ambiguity", "Ambiguity and retries"), ("decisions", "Defaults and edge cases"),
                    ("assessments", "Interpreting assessment results"),
-                   ("dimensions", "Selecting classification dimensions"), ("recovery", "Recovering from errors")],
+                   ("dimensions", "Selecting classification dimensions"), ("prevention", "Error prevention"), ("recovery", "Recovering from errors")],
         **{title: [(m, m) for m in methods] for title, methods in groups.items()},
-        "Reference": [("connections", "Connections"), ("startup", "Start-up and store paths"),
+        "Reference": [("connections", "Connections"), ("checks", "Connection checks"),
+                      ("startup", "Start-up and store paths"),
                       ("supporting", "Supporting records"), ("events-admin", "Correcting and erasing events"),
                       ("updates", "Updating rooms and participants"),
-                      ("imports", "Import failures"), ("cli", "CLI output"), ("protocol", "Batch and cancellation"),
+                      ("imports", "Import failures"), ("cli", "CLI output"), ("protocol", "Request IDs, batches and cancellation"),
                       ("definitions", "Shared schemas")],
     }
     sidebar, menu = [], []
@@ -285,7 +286,7 @@ def introduction():
       </div>
       <p class="fine">Illustrative assessments. <a href="#assessments">How to read the results</a> · <a href="#capabilities">Capabilities</a> ·
       <a href="#evidence">Event evidence</a> · <a href="#identification">Lookup options</a> ·
-      <a href="#ambiguity">Ambiguity and retries</a> · <a href="#events-admin">Correction and erasure</a> · <a href="#recovery">Recovering from errors</a> ·
+      <a href="#ambiguity">Ambiguity and retries</a> · <a href="#events-admin">Correction and erasure</a> · <a href="#checks">Connection checks</a> · <a href="#prevention">Error prevention</a> · <a href="#recovery">Recovering from errors</a> ·
       <a href="#examples-variants-reading-by-id">The same reading by ID</a></p>
     </section>"""
 
@@ -333,13 +334,15 @@ def render():
             )
     for key, title in (("assessments", "Interpreting assessment results"),
                        ("dimensions", "Selecting classification dimensions"),
-                       ("recovery", "Recovering from errors"), ("connections", "Connections"), ("startup", "Start-up and store paths"),
+                       ("prevention", "Error prevention"), ("recovery", "Recovering from errors"), ("connections", "Connections"), ("checks", "Connection checks"),
+                      ("startup", "Start-up and store paths"),
                        ("supporting", "Supporting records"), ("events-admin", "Correcting and erasing events"),
                        ("updates", "Updating rooms and participants"),
                        ("imports", "Import failures"), ("cli", "CLI output")):
         body.append(f'<section id="{key}"><h2>{title}</h2>' + documentation(title) + '</section>')
-    body.append('<section id="protocol"><h2>Batch and cancellation</h2>'
-                '<p class="desc">Match replies by request ID. Cancellation receives no separate reply. For a stopped import, <a href="#imports">inspect the processed items</a> before resuming.</p>'
+    body.append('<section id="protocol"><h2>Request IDs, batches and cancellation</h2>'
+                + documentation("Request IDs")
+                + '<p class="desc">Match replies by request ID. Cancellation receives no separate reply. For a stopped import, <a href="#imports">inspect the processed items</a> before resuming.</p>'
                 + "".join(variants[None]) + '</section>')
     body.append('<section id="definitions"><h2>Shared schemas</h2>'
                 '<p class="desc">Select a <code>$ref</code> to open its definition.</p>')
