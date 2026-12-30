@@ -55,7 +55,7 @@ def _start() -> Settings:
     except OSError:
         raise StartupError("The starting directory is not available.") from None
     user_file = user_file_path(os.environ)
-    configuration, warnings = load(os.environ, directory, user_file)
+    settings, warnings = load(os.environ, directory, user_file)
     for warning in warnings:
         log.warning("%s", warning)
-    return Settings(configuration, directory, user_file)
+    return settings

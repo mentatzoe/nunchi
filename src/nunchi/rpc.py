@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from nunchi.configuration import Settings
 from nunchi.operations import (
     Context,
+    InputError,
     Operation,
     OperationError,
     ParameterError,
@@ -182,6 +183,8 @@ class Session:
             return _failure(call.id, call.operation.failed(error.name, error.message))
         except ParameterError as error:
             return _failure(call.id, call.operation.invalid(error.problem))
+        except InputError as error:
+            return _failure(call.id, call.operation.refused(error.problem))
         except Exception as error:
             # An exception's text can quote its input, so log only its type and origin.
             origin = traceback.extract_tb(error.__traceback__)[-1]

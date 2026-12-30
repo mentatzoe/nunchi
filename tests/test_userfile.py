@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Event
 from unittest import mock
 
+import tomlkit
 from support import Case, call, variant
 
 from nunchi import userfile
@@ -22,6 +23,7 @@ LOCAL = {"url": "http://localhost:11434/v1"}
 FULL = {"url": "https://gateway.example/v1", "protocol": "responses", "key_env": "KEY",
         "schema_models": ["a", "b"]}
 PAIR = {"endpoint": "a", "model": "m"}
+CHAT = {"a": LOCAL}
 
 
 class Merging(Case):
@@ -41,7 +43,7 @@ store_path = "/a.sqlite"   # the usual one
 future = { nested = [1, 2,] }
 
 [provider] # default
-endpoint = "old"
+endpoint = "b"
 model = "old"
 
 [connections.b]
@@ -64,7 +66,7 @@ two"""
             entry = ("[connections.c]", f'url = "{LOCAL["url"]}"')
             self.assertEqual([line for line in added.splitlines() if line not in entry],
                              text.splitlines())
-            self.assertEqual(self.save(text, provider={"endpoint": "old", "model": "new"}),
+            self.assertEqual(self.save(text, provider={"endpoint": "b", "model": "new"}),
                              text.replace('model = "old"', 'model = "new"'))
 
     def test_every_way_of_writing_connections(self):
@@ -104,10 +106,10 @@ two"""
 
     def test_only_supplied_changes_are_saved(self):
         with self.host.start(NUNCHI_STORE="env.sqlite", NUNCHI_ENDPOINT="a", NUNCHI_MODEL="m",
-                             NUNCHI_CONNECTIONS=json.dumps({"env": LOCAL})) as nunchi:
+                             NUNCHI_CONNECTIONS=json.dumps({"env": LOCAL, "a": FULL})) as nunchi:
             self.result(nunchi.ask(call(1, connections={"session": LOCAL})))
             result = self.result(nunchi.ask(call(2, connections={"saved": FULL}, save=True)))
-            self.assertEqual(result["connections"].keys(), {"env", "session", "saved"})
+            self.assertEqual(result["connections"].keys(), {"a", "env", "session", "saved"})
         self.assertEqual(tomllib.loads(self.host.config.read_text(encoding="utf-8")),
                          {"connections": {"saved": FULL}})
 
@@ -125,14 +127,14 @@ two"""
         real.chmod(0o640)
         self.host.config.parent.mkdir(parents=True)
         self.host.config.symlink_to(real)
-        self.result(self.host.run(call(1, provider=PAIR, save=True)).replies[0])
+        self.result(self.host.run(call(1, provider=PAIR, connections=CHAT, save=True)).replies[0])
         self.assertTrue(self.host.config.is_symlink())
         self.assertTrue(real.read_text().startswith("# mine\n"))
         self.assertEqual(tomllib.loads(real.read_text())["provider"], PAIR)
         self.assertEqual(real.stat().st_mode & 0o777, 0o640)
         # A file of our own making is private.
         self.host.config.unlink()
-        self.result(self.host.run(call(1, provider=PAIR, save=True)).replies[0])
+        self.result(self.host.run(call(1, provider=PAIR, connections=CHAT, save=True)).replies[0])
         self.assertEqual(self.host.config.stat().st_mode & 0o777, 0o600)
 
 
@@ -199,7 +201,7 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
     async def asyncSetUp(self):
         self.sent = []
         self.path = self.host.config
-        self.settings = Settings(Configuration("/a", None, {}), self.host.work, self.path)
+        self.settings = Settings(Configuration("/a", None, {}), self.host.work, self.path, {})
         self.session = Session(OPERATIONS, self.settings,
                                lambda line: self.sent.append(json.loads(line)))
 
@@ -226,12 +228,36 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
             {"store_path": store, "provider": PAIR, "connections": {"a": LOCAL}},
             {"store_path": store, "provider": PAIR, "connections": {"a": FULL}}])
 
+    async def test_a_default_is_checked_against_the_file_that_the_save_finds(self):
+        shared = {"url": FULL["url"]}
+        self.send(call(0, connections={"a": shared}, save=True))
+        await self.session.drain()
+        url = {"endpoint": FULL["url"], "model": "m"}
+        for number, (params, reason, field) in enumerate((
+            # Another process adds a second match for a default that this one selects.
+            ({"provider": url}, "ambiguous_connection", "provider/endpoint"),
+            # Another process saves a default whose only match this one replaces.
+            ({"connections": {"a": LOCAL}}, "unknown_connection", "connections"),
+        )):
+            with self.held():
+                self.send(call(1, save=True, **params))
+                await asyncio.sleep(0.1)
+                theirs = ({"provider": url, "connections": {"a": shared}} if number
+                          else {"connections": {"a": shared, "b": shared}})
+                self.path.write_text(tomlkit.dumps(theirs), encoding="utf-8")
+                self.assertEqual(len(self.sent), number + 1)
+            before, active = self.path.read_bytes(), self.settings.current
+            await self.session.drain()
+            self.refused_selection(self.sent[-1], reason, field)
+            self.assertEqual(self.path.read_bytes(), before)
+            self.assertIs(self.settings.current, active)
+
     async def test_cancelling_a_waiting_save_changes_nothing(self):
         cancelled = {"code": 1008, "message": "Request cancelled.",
                      "data": {"code": "cancelled", "part": "configure"}}
         with self.held():
             self.send(call(1, store_path="b", save=True))
-            self.send(call(2, provider=PAIR))
+            self.send(call(2, provider=PAIR, connections=CHAT))
             await asyncio.sleep(0.1)
             for request_id in (1, 2):
                 self.send({"jsonrpc": "2.0", "method": "$/cancelRequest",
@@ -249,10 +275,10 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
         merge, reached, finished = userfile._merge, asyncio.Event(), Future()
         loop = asyncio.get_running_loop()
 
-        def slow(target, changes):
+        def slow(*arguments):
             loop.call_soon_threadsafe(reached.set)
             finished.result(timeout=10)
-            merge(target, changes)
+            merge(*arguments)
 
         userfile._merge = slow
         self.addCleanup(setattr, userfile, "_merge", merge)
@@ -295,7 +321,7 @@ class Simultaneous(unittest.IsolatedAsyncioTestCase, Case):
 
         replace = os.replace
         with mock.patch.object(userfile.os, "replace", observe):
-            self.send(call(1, provider=PAIR, save=True))
+            self.send(call(1, provider=PAIR, connections=CHAT, save=True))
             await self.session.drain()
         # The new contents are complete before the old ones go.
         self.assertEqual(states, [(self.path.read_bytes(), before)])

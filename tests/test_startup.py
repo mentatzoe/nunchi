@@ -20,6 +20,7 @@ PAIR = {"endpoint": "a", "model": "m"}
 SECRET = "EXAMPLE_ONLY"
 UNSAFE = f"https://user:{SECRET}@gateway.example/v1"
 BOTH = {"NUNCHI_ENDPOINT": "a", "NUNCHI_MODEL": "m"}
+DEFINED = {"NUNCHI_CONNECTIONS": json.dumps({"a": LOCAL})}
 
 
 class Startup(Case):
@@ -99,7 +100,7 @@ class Precedence(Startup):
         self.assertEqual(result["store_path"], str(self.host.work / "env.sqlite"))
         self.assertEqual(result["provider"], {"endpoint": "dotenv", "model": "dotenv"})
 
-        result, diagnostics = self.started(**BOTH)
+        result, diagnostics = self.started(**BOTH, **DEFINED)
         self.assertEqual((result["store_path"], result["provider"]), (dotenv_store, PAIR))
         self.assertEqual(diagnostics, "")
 
@@ -210,6 +211,49 @@ class IncompleteDefault(Startup):
         self.refused("NUNCHI_ENDPOINT", "process environment", NUNCHI_ENDPOINT=UNSAFE)
 
 
+class UnresolvedDefault(Startup):
+    """A complete default that does not identify one connection."""
+
+    SHARED = "https://shared.example/v1"
+    FILE = ('store_path = "/a.sqlite"\n[provider]\nendpoint = "lower"\nmodel = "lower"\n'
+            f'[connections.lower]\nurl = "{SHARED}"\n[connections.other]\nurl = "{SHARED}"\n')
+
+    def test_it_stays_selected_with_a_warning_that_names_the_source(self):
+        dotenv = str(self.host.work / ".env")
+        for endpoint, reason in (("upper", "unknown_connection"),
+                                 ("https://unregistered.example/v1", "unknown_connection"),
+                                 (self.SHARED, "ambiguous_connection")):
+            pair = {"endpoint": endpoint, "model": "private-model"}
+            variables = {"NUNCHI_ENDPOINT": endpoint, "NUNCHI_MODEL": "private-model"}
+            lines = "".join(f"{name}={value}\n" for name, value in variables.items())
+            in_file = self.FILE.replace('"lower"\nmodel = "lower"',
+                                        f'"{endpoint}"\nmodel = "private-model"')
+            for text, project, env, source in (
+                (self.FILE, "", variables, "NUNCHI_ENDPOINT in the process environment"),
+                (self.FILE, lines, {}, f"NUNCHI_ENDPOINT in {dotenv}"),
+                (in_file, "", {}, f"provider.endpoint in {self.host.config}"),
+            ):
+                with self.subTest(source=source, endpoint=endpoint):
+                    self.host.write_config(text)
+                    self.host.write_dotenv(project)
+                    result, diagnostics = self.started(**env)
+                    # The complete pair below it is not a fallback.
+                    self.assertEqual(result["provider"], pair)
+                    self.assertEqual(len(diagnostics.splitlines()), 1)
+                    for part in (source, reason, "Define" if "unknown" in reason else "by name"):
+                        self.assertIn(part, diagnostics)
+                    for value in (endpoint, "private-model", "lower"):
+                        self.assertNotIn(value, diagnostics)
+
+    def test_no_warning_for_one_match_without_its_key(self):
+        connections = json.dumps({"a": GATEWAY})
+        for endpoint in ("a", GATEWAY["url"]):
+            result, diagnostics = self.started(
+                NUNCHI_ENDPOINT=endpoint, NUNCHI_MODEL="m", NUNCHI_CONNECTIONS=connections)
+            self.assertEqual(result["provider"], {"endpoint": endpoint, "model": "m"})
+            self.assertEqual(diagnostics, "")
+
+
 class Refusals(Startup):
     def test_unreadable_or_invalid_user_file(self):
         path = str(self.host.config)
@@ -292,7 +336,7 @@ class Refusals(Startup):
         self.host.write_config(
             f'store_path = ""\n[provider]\nendpoint = "{UNSAFE}"\nmodel = "m"\n')
         path = str(self.host.config)
-        result, diagnostics = self.started(**BOTH, NUNCHI_STORE="a.sqlite")
+        result, diagnostics = self.started(**BOTH, **DEFINED, NUNCHI_STORE="a.sqlite")
         self.assertEqual((result["provider"], diagnostics), (PAIR, ""))
         self.refused("store_path", path, **BOTH)
         self.refused("provider.endpoint", path, NUNCHI_STORE="a.sqlite")
@@ -328,7 +372,7 @@ class DotEnv(Startup):
         self.host.write_dotenv(
             "\ufeff# comment\nexport NUNCHI_ENDPOINT='a'\nNUNCHI_MODEL=\"m\" # comment\n"
             "DATABASE_URL=${NUNCHI_MODEL}\nthis is not a setting\nNUNCHI_STORE='${HOME}.sqlite'\n")
-        result, diagnostics = self.started()
+        result, diagnostics = self.started(**DEFINED)
         self.assertEqual(result["provider"], PAIR)
         # Values are literal, so nothing expands.
         self.assertEqual(result["store_path"], str(self.host.work / "${HOME}.sqlite"))

@@ -28,6 +28,8 @@ echo '{"jsonrpc":"2.0","id":1,"method":"configure","params":{"store_path":"trivi
 
 Add `"save": true` to keep a change for later processes. Without it, the change lasts as long as the process.
 
+A default provider has to [match one defined connection](api/README.md#connection-checks), by name or exact base URL. A saved default also has to match after a restart, so save a new connection in the same call.
+
 Settings come from the process environment, then `.env` in the starting directory, then the user's `config.toml`. The API documents the [settings](api/README.md#connections) and the [start-up rules](api/README.md#start-up-and-store-paths). Diagnostics go to standard error and never quote a rejected value.
 
 | Exit status | Meaning |

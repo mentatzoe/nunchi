@@ -9,10 +9,12 @@ import re
 import sys
 import tomllib
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 from dotenv.parser import parse_stream
 from pydantic import MISSING, TypeAdapter, ValidationError
@@ -23,6 +25,7 @@ from nunchi.contract import (
     AbsolutePath,
     ConfigureParams,
     Connection,
+    Problem,
     Provider,
     StorePath,
     first_problem,
@@ -37,6 +40,37 @@ CONNECTIONS_VARIABLE = "NUNCHI_CONNECTIONS"
 _DOTENV_SETTING = re.compile(r"^[^\S\n]*(export\s+)?'?NUNCHI_", re.MULTILINE)
 _STORE_PATH: TypeAdapter[str] = TypeAdapter(StorePath)
 _ABSOLUTE_PATH: TypeAdapter[str] = TypeAdapter(AbsolutePath)
+
+type Resolution = Literal["resolved", "unknown_connection", "ambiguous_connection"]
+
+# What to do about a default that does not identify one connection. A definition can only cost
+# a default its match if that default is a URL, because no change removes a name.
+_UNRESOLVED_AT_START = {
+    "unknown_connection": "matches no connection (unknown_connection). Define the connection or "
+    "select another default with configure.",
+    "ambiguous_connection": "matches several connections (ambiguous_connection). Select one of "
+    "them by name.",
+}
+_UNRESOLVED_SELECTION = {
+    "unknown_connection": "No connection matches the default. Use a configured name or define the "
+    "connection in this call.",
+    "ambiguous_connection": "Several connections use this URL. Select a connection by name.",
+}
+_UNRESOLVED_SAVED_SELECTION = {
+    "session_only_connection": "The default depends on an unsaved connection. Include its "
+    "definition in this save or provide it through the environment.",
+    "ambiguous_connection": "Several saved connections use this URL. Select a connection by name.",
+}
+_OVERRIDDEN_SELECTION = (
+    f"{CONNECTIONS_VARIABLE} replaces this connection at the next start. Change its definition "
+    "there or select another connection."
+)
+_LOST_MATCH = {
+    "unknown_connection": "This change removes the only match for the {} URL. Select a new "
+    "default in the same call.",
+    "ambiguous_connection": "This change adds another match for the {} URL. Select a default by "
+    "name in the same call.",
+}
 
 
 @dataclass(frozen=True)
@@ -56,20 +90,42 @@ class InvalidPathError(ValueError):
     """A store path that this host or the JSON contract cannot represent."""
 
 
+class SelectionError(Exception):
+    """A change would leave a default provider without exactly one connection."""
+
+    def __init__(self, reason: str, params: ConfigureParams, message: str) -> None:
+        super().__init__(message)
+        supplied = params.provider is not MISSING
+        location = ("provider", "endpoint") if supplied else ("connections",)
+        self.problem = Problem(reason, location, message)
+
+
 class Settings:
     """The active configuration and the only way to change it."""
 
-    def __init__(self, configuration: Configuration, directory: Path, user_file: Path) -> None:
+    def __init__(
+        self,
+        configuration: Configuration,
+        directory: Path,
+        user_file: Path,
+        environment: Mapping[str, Connection],
+    ) -> None:
+        """Take the connections that the process environment defines apart from the rest.
+
+        They apply again at the next start, unlike changes made during this session.
+        """
         self.current = configuration
         self._directory = directory
         self._user_file = user_file
+        self._environment = environment
         self._changing = asyncio.Lock()
 
     async def change(self, params: ConfigureParams) -> Configuration:
         """Apply every supplied change or none, saving first if asked.
 
-        Raises InvalidPathError for an unusable store path and userfile.SaveError if the
-        user file cannot be updated.
+        Raises InvalidPathError for an unusable store path, SelectionError for a default
+        without exactly one connection and userfile.SaveError if the user file cannot be
+        updated.
         """
         updates: dict[str, Any] = {}
         saved = params.model_dump(mode="json", exclude={"save"})
@@ -84,10 +140,89 @@ class Settings:
                     {**self.current.connections, **params.connections}
                 )
             changed = replace(self.current, **updates)
+            self._check_session(params, changed)
             if params.save:
-                await userfile.save(self._user_file, saved)
+                await userfile.save(self._user_file, saved, partial(self._check_saved, params))
             self.current = changed
             return changed
+
+    def _check_session(self, params: ConfigureParams, changed: Configuration) -> None:
+        reason = _resolve_change(
+            params, self.current.provider, self.current.connections, changed.connections
+        )
+        if reason == "resolved":
+            return
+        if params.provider is not MISSING:
+            raise SelectionError(reason, params, _UNRESOLVED_SELECTION[reason])
+        raise SelectionError(reason, params, _LOST_MATCH[reason].format("default"))
+
+    def _check_saved(
+        self, params: ConfigureParams, before: dict[str, Any], after: dict[str, Any]
+    ) -> None:
+        """Check the user file as the next start in this environment would combine it.
+
+        This covers a saved default that a higher-priority source hides for now.
+        """
+        definitions = _usable_connections(after)
+        reason: str = _resolve_change(
+            params,
+            _saved_provider(before),
+            {**_usable_connections(before), **self._environment},
+            {**definitions, **self._environment},
+        )
+        if reason == "resolved":
+            return
+        if params.provider is MISSING:
+            raise SelectionError(reason, params, _LOST_MATCH[reason].format("saved default"))
+        if reason == "unknown_connection":
+            # The session does have a match, or the change would have failed before the save.
+            reason = "session_only_connection"
+            if resolve(params.provider.endpoint, definitions) == "resolved":
+                raise SelectionError(reason, params, _OVERRIDDEN_SELECTION)
+        raise SelectionError(reason, params, _UNRESOLVED_SAVED_SELECTION[reason])
+
+
+def resolve(endpoint: str, connections: Mapping[str, Connection]) -> Resolution:
+    """Match an endpoint by connection name or exact base URL, without contacting it."""
+    if endpoint in connections:
+        return "resolved"  # A name never looks like a URL, so no URL can match as well.
+    matches = sum(connection.url == endpoint for connection in connections.values())
+    if matches == 1:
+        return "resolved"
+    return "ambiguous_connection" if matches else "unknown_connection"
+
+
+def _resolve_change(
+    params: ConfigureParams,
+    default: Provider | None,
+    before: Mapping[str, Connection],
+    after: Mapping[str, Connection],
+) -> Resolution:
+    """Resolve the default that a change selects or, without one, a default that works now.
+
+    A default that is already unresolved must not stand in the way of other changes.
+    """
+    if params.provider is not MISSING:
+        return resolve(params.provider.endpoint, after)
+    if default is not None and resolve(default.endpoint, before) == "resolved":
+        return resolve(default.endpoint, after)
+    return "resolved"
+
+
+def _usable_connections(file: Mapping[str, Any]) -> dict[str, Connection]:
+    """Leave out definitions edited since the start that the next start would refuse."""
+    usable: dict[str, Connection] = {}
+    for name, definition in file.get("connections", {}).items():
+        with suppress(ValidationError):
+            usable |= CONNECTIONS.validate_python({name: definition})
+    return usable
+
+
+def _saved_provider(file: Mapping[str, Any]) -> Provider | None:
+    try:
+        return Provider.model_validate(file.get("provider"))
+    except ValidationError:
+        return None
 
 
 def absolute_path(value: str, base: Path) -> str:
@@ -159,21 +294,21 @@ class _Source:
 
 def load(
     environ: Mapping[str, str], directory: Path, user_file: Path
-) -> tuple[Configuration, list[str]]:
+) -> tuple[Settings, list[str]]:
     """Combine the configuration sources and return any warnings with the result.
 
     Every connection definition must be valid, even one replaced by name. The store path
-    and default provider are checked only in the source that precedence selects.
+    and default provider are checked only in the source that precedence selects. A complete
+    default stays selected even if it does not identify one connection.
     """
     warnings: list[str] = []
     file = _read_user_file(user_file)
     unknown = file.keys() - {"store_path", "provider", "connections"}
     if unknown:
         warnings.append(f"{user_file}: ignoring {len(unknown)} unrecognised top-level setting(s).")
-    connections = {
-        **_connections(file.get("connections", {}), f"connections in {user_file}"),
-        **_environment_connections(environ),
-    }
+    saved = _connections(file.get("connections", {}), f"connections in {user_file}")
+    environment = _environment_connections(environ)
+    connections = {**saved, **environment}
     sources = [
         _Source("the process environment", directory, VARIABLES, _from_variables(environ)),
         _read_dotenv(directory / ".env", warnings),
@@ -186,10 +321,10 @@ def load(
     ]
     configuration = Configuration(
         _select_store_path(sources, environ),
-        _select_provider(sources, warnings),
+        _select_provider(sources, connections, warnings),
         MappingProxyType(connections),
     )
-    return configuration, warnings
+    return Settings(configuration, directory, user_file, environment), warnings
 
 
 def _read_user_file(path: Path) -> dict[str, Any]:
@@ -299,7 +434,9 @@ def _select_store_path(sources: list[_Source], environ: Mapping[str, str]) -> st
     raise StartupError(f"{label}: {message}")
 
 
-def _select_provider(sources: list[_Source], warnings: list[str]) -> Provider | None:
+def _select_provider(
+    sources: list[_Source], connections: Mapping[str, Connection], warnings: list[str]
+) -> Provider | None:
     source = next((source for source in sources if "provider" in source.values), None)
     if source is None:
         return None
@@ -323,6 +460,12 @@ def _select_provider(sources: list[_Source], warnings: list[str]) -> Provider | 
             "Continuing without a default provider."
         )
         return None
+    resolution = resolve(checked.endpoint, connections)
+    if resolution != "resolved":
+        warnings.append(
+            f"{source.label('endpoint')} {_UNRESOLVED_AT_START[resolution]} "
+            "The default provider stays selected but cannot be used until then."
+        )
     return checked
 
 

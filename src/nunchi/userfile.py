@@ -48,6 +48,10 @@ else:
         fcntl.flock(handle, fcntl.LOCK_UN)
 
 
+type Check = Callable[[dict[str, Any], dict[str, Any]], None]
+"""Raises to refuse a save, given the file's settings before and after it."""
+
+
 class SaveError(Exception):
     """The file could not be updated and keeps its contents. The text gives a safe reason."""
 
@@ -73,15 +77,16 @@ def read_bytes(path: Path) -> bytes | None:
     return _while_shared(path.read_bytes)
 
 
-async def save(path: Path, changes: dict[str, Any]) -> None:
+async def save(path: Path, changes: dict[str, Any], check: Check) -> None:
     """Merge changes into the file atomically, or raise SaveError and leave it as it was.
 
     Each connection in ``changes`` replaces the whole entry of that name. Other entries,
-    comments and formatting survive. A cancelled save stops only if it has yet to begin
-    writing. Otherwise it finishes, so that the caller learns what is on disk.
+    comments and formatting survive. ``check`` runs in another thread while no other process
+    can save. A cancelled save stops only if it has yet to begin writing. Otherwise it
+    finishes, so that the caller learns what is on disk.
     """
     abandoned = Event()
-    saving = asyncio.create_task(asyncio.to_thread(_save, path, changes, abandoned))
+    saving = asyncio.create_task(asyncio.to_thread(_save, path, changes, check, abandoned))
     while not saving.done():
         try:
             await asyncio.wait({saving})
@@ -91,14 +96,14 @@ async def save(path: Path, changes: dict[str, Any]) -> None:
         raise asyncio.CancelledError
 
 
-def _save(path: Path, changes: dict[str, Any], abandoned: Event) -> bool:
+def _save(path: Path, changes: dict[str, Any], check: Check, abandoned: Event) -> bool:
     try:
         # Follow a link so that saving updates its target instead of replacing the link.
         target = Path(os.path.realpath(path))
         target.parent.mkdir(parents=True, exist_ok=True)
         with _exclusive(target.with_name(f"{target.name}.lock"), abandoned) as acquired:
             if acquired:
-                _merge(target, changes)
+                _merge(target, changes, check)
             return acquired
     except OSError as error:
         raise SaveError(error.strerror or type(error).__name__) from error
@@ -123,22 +128,25 @@ def _exclusive(path: Path, abandoned: Event) -> Iterator[bool]:
             _unlock(stream.fileno())
 
 
-def _merge(target: Path, changes: dict[str, Any]) -> None:
-    before = read_bytes(target)
-    if before is not None and not os.access(target, os.W_OK):
+def _merge(target: Path, changes: dict[str, Any], check: Check) -> None:
+    data = read_bytes(target)
+    if data is not None and not os.access(target, os.W_OK):
         # Replacing the file only needs a writable directory. Respect its own mode.
         raise SaveError("it is read-only")
-    _replace(target, _merged((before or b"").decode(), changes).encode())
-
-
-def _merged(before: str, changes: dict[str, Any]) -> str:
-    expected = tomllib.loads(before)
-    entries = expected.get("connections", {})
+    text = (data or b"").decode()
+    before = tomllib.loads(text)
+    entries = before.get("connections", {})
     if not isinstance(entries, dict):
         raise SaveError("connections is not a table")
-    expected |= changes
+    after = before | changes
     if "connections" in changes:
-        expected["connections"] = entries | changes["connections"]
+        after["connections"] = entries | changes["connections"]
+    check(before, after)
+    _replace(target, _edited(text, changes, after).encode())
+
+
+def _edited(before: str, changes: dict[str, Any], expected: dict[str, Any]) -> str:
+    """Write the changes into the text so that it parses to the expected settings."""
     # tomlkit mishandles some layouts, such as a new table below a parent written with dotted
     # keys, where an inline table works. Use only a result that holds the intended settings.
     for new_table in (tomlkit.table, tomlkit.inline_table):

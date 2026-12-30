@@ -9,6 +9,7 @@ from support import Case, call, example, variant
 
 LOCAL = {"url": "http://localhost:11434/v1"}
 PAIR = {"endpoint": "local-chat", "model": "example-model"}
+CHAT = {"local-chat": LOCAL}
 SECRET = "EXAMPLE_ONLY"
 UNSAFE_URLS = (
     f"https://user:{SECRET}@gateway.example/v1",
@@ -37,7 +38,8 @@ class Configure(Case):
             "configure": example("configure"),
             **{name: variant(name) for name in (
                 "connections", "connection-protocols", "save-store", "incomplete-provider",
-                "unsafe-provider", "invalid-connection-name", "invalid-connection-url")},
+                "unsafe-provider", "invalid-connection-name", "invalid-connection-url",
+                "unknown-connection", "select-url", "temporary-connection", "persist-connection")},
         }.items():
             with self.subTest(name):
                 self.host = self.new_host()
@@ -82,12 +84,6 @@ class Configure(Case):
         outcome = self.host.run(call(1, connections=names, save=True))
         self.assertEqual(self.result(outcome.replies[0])["connections"], names)
         self.assertEqual(self.started()[0]["connections"], names)
-
-    def test_a_pair_may_name_a_connection_that_is_not_defined_yet(self):
-        outcome = self.host.run(call(1, provider=PAIR), call(2, connections={"local-chat": LOCAL}))
-        results = {reply["id"]: self.result(reply) for reply in outcome.replies}
-        self.assertEqual(results[1]["provider"], PAIR)
-        self.assertEqual(results[2]["provider"], PAIR)
 
     def test_rejections_name_the_rule_and_field(self):
         connection = {"url": "http://localhost"}
@@ -145,7 +141,7 @@ class Configure(Case):
                     self.assertTrue(error["message"])
                     # Valid changes beside the invalid one must not take effect either.
                     mixed = {"store_path": "no", "provider": PAIR, "save": True,
-                             "connections": {"no": LOCAL}} | params
+                             "connections": CHAT} | params
                     if params and params != {"save": True}:
                         self.rejected(nunchi.ask(call(2, **mixed)), reason, path)
             self.assertEqual(self.result(nunchi.ask(probe)), active)
@@ -155,7 +151,7 @@ class Configure(Case):
 
     def test_unsafe_urls_are_rejected_without_repeating_them(self):
         with self.host.start() as nunchi:
-            self.result(nunchi.ask(call(0, provider=PAIR, save=True)))
+            self.result(nunchi.ask(call(0, provider=PAIR, connections=CHAT, save=True)))
             replies = []
             for url in UNSAFE_URLS:
                 with self.subTest(url=url):
@@ -175,7 +171,7 @@ class Configure(Case):
         self.assertEqual((status, diagnostics), (0, ""))
         self.assertNotIn(SECRET, json.dumps(replies))
         self.assertNotIn(SECRET, self.host.config.read_text(encoding="utf-8"))
-        self.assertEqual(self.saved(), {"provider": PAIR})
+        self.assertEqual(self.saved(), {"provider": PAIR, "connections": CHAT})
 
     def test_other_rejected_values_are_not_repeated(self):
         connection = {"url": "http://localhost"}
@@ -198,7 +194,10 @@ class Configure(Case):
             incomplete = variant("incomplete-provider")
             self.assertEqual(nunchi.ask(incomplete["request"]), incomplete["response"])
             self.assertIsNone(self.result(nunchi.ask(call(1, store_path="a")))["provider"])
-            self.assertEqual(self.result(nunchi.ask(call(2, provider=PAIR)))["provider"], PAIR)
+            self.refused_selection(nunchi.ask(call(2, provider=PAIR)),
+                                   "unknown_connection", "provider/endpoint")
+            repair = call(2, provider=PAIR, connections=CHAT)
+            self.assertEqual(self.result(nunchi.ask(repair))["provider"], PAIR)
             self.assertEqual(nunchi.ask(incomplete["request"]), incomplete["response"])
             self.assertEqual(self.result(nunchi.ask(call(3, store_path="b")))["provider"], PAIR)
 
@@ -229,6 +228,230 @@ class Configure(Case):
                          str(self.host.work / "~" / "a.sqlite"))
         self.assertEqual(self.host.files(), {"work/file"})
         self.assertEqual(blocker.read_text(), "not a directory")
+
+
+class Defaults(Case):
+    """Selecting a default provider, now and for the next start."""
+
+    ENDPOINT = "provider/endpoint"
+    URL = "https://gateway.example/v1"
+
+    def state(self, nunchi):
+        """Return the active settings, by way of a definition that no default uses."""
+        return self.result(nunchi.ask(call("state", connections={"probe": {"url": "http://p"}})))
+
+    def contents(self):
+        return self.host.config.read_bytes() if self.host.config.exists() else None
+
+    def refuse(self, nunchi, reason, field, **params):
+        """Expect a refusal that leaves the session and the file as they were."""
+        active, contents = self.state(nunchi), self.contents()
+        # A valid change beside the refused one must not take effect either.
+        reply = nunchi.ask(call("refused", **{"store_path": "refused.sqlite"} | params))
+        message = self.refused_selection(reply, reason, field)
+        self.assertEqual(self.state(nunchi), active)
+        self.assertEqual(self.contents(), contents)
+        return message
+
+    def restarted(self, **env):
+        """Return the default provider of a new process, which must have no complaint."""
+        result, diagnostics = self.started(**env)
+        self.assertEqual(diagnostics, "")
+        return result["provider"]
+
+    def exchange(self, nunchi, name):
+        """Send a published request and expect its published response."""
+        document = variant(name)
+        reply = nunchi.ask(document["request"])
+        text = json.dumps(document["response"])
+        store = json.dumps(str(self.host.work / "trivia.sqlite"))
+        self.assertEqual(reply, json.loads(
+            text.replace('"/home/alice/project/trivia.sqlite"', store)))
+        return document["request"]["params"]
+
+    def test_an_unknown_selector_is_refused_with_and_without_a_working_default(self):
+        with self.host.start() as nunchi:
+            for default in ({}, {"provider": PAIR, "connections": CHAT, "save": True}):
+                if default:
+                    self.result(nunchi.ask(call(1, **default)))
+                for endpoint in ("caht", "https://unregistered.example/v1", LOCAL["url"] + "/"):
+                    for save in (False, True):
+                        with self.subTest(endpoint=endpoint, default=bool(default), save=save):
+                            message = self.refuse(
+                                nunchi, "unknown_connection", self.ENDPOINT, save=save,
+                                provider={"endpoint": endpoint, "model": "m"},
+                                connections={"other": {"url": "http://other"}})
+                            self.assertNotIn(endpoint, message)
+            self.assertEqual(nunchi.finish(), (0, ""))
+        self.assertEqual(self.restarted(), PAIR)
+
+    def test_a_connection_can_be_defined_and_selected_together_without_its_key(self):
+        definition = {"url": self.URL, "key_env": "ABSENT_KEY"}
+        for endpoint in ("work", self.URL):
+            with self.subTest(endpoint=endpoint):
+                self.host = self.new_host()
+                pair = {"endpoint": endpoint, "model": "m"}
+                outcome = self.host.run(
+                    call(1, provider=pair, connections={"work": definition}, save=True))
+                self.assertEqual(self.result(outcome.replies[0])["provider"], pair)
+                self.assertEqual(outcome.stderr, "")
+                self.assertEqual(tomllib.loads(self.host.config.read_text(encoding="utf-8")),
+                                 {"provider": pair, "connections": {"work": definition}})
+                self.assertEqual(self.restarted(), pair)
+
+    def test_a_shared_url_needs_a_name(self):
+        with self.host.start(NUNCHI_STORE="trivia.sqlite") as nunchi:
+            self.exchange(nunchi, "connection-protocols")
+            self.exchange(nunchi, "ambiguous-connection")
+            self.exchange(nunchi, "select-name")
+
+    def test_a_url_default_keeps_exactly_one_match(self):
+        with self.host.start(NUNCHI_STORE="trivia.sqlite") as nunchi:
+            pair = self.exchange(nunchi, "select-url")["provider"]
+            url = pair["endpoint"]
+            self.exchange(nunchi, "default-loses-connection")
+            moved = {"chat": {"url": "https://new.example/v1"}}
+            self.refuse(nunchi, "unknown_connection", "connections", connections=moved)
+            self.refuse(nunchi, "ambiguous_connection", "connections",
+                        connections={"second": {"url": url}})
+            self.assertEqual(self.contents(), None)
+            # The same changes succeed with a selection that suits them.
+            pair = {"endpoint": "https://new.example/v1", "model": "m"}
+            result = self.result(nunchi.ask(call(1, provider=pair, connections=moved, save=True)))
+            self.assertEqual(result["provider"], pair)
+            named = {"endpoint": "second", "model": "m"}
+            second = {"second": {"url": pair["endpoint"]}}
+            result = self.result(nunchi.ask(call(2, provider=named, connections=second, save=True)))
+            self.assertEqual(result["provider"], named)
+        self.assertEqual(self.restarted(), named)
+
+    def test_a_named_default_follows_its_connection(self):
+        moved = {"local-chat": {"url": self.URL}}
+        with self.host.start() as nunchi:
+            self.result(nunchi.ask(call(1, provider=PAIR, connections=CHAT, save=True)))
+            shared = {"second": {"url": self.URL}}
+            result = self.result(nunchi.ask(call(2, connections=moved | shared, save=True)))
+            self.assertEqual(result["provider"], PAIR)
+        result, diagnostics = self.started()
+        self.assertEqual((result["provider"], diagnostics), (PAIR, ""))
+        self.assertEqual(result["connections"], moved | shared)
+
+    def test_a_saved_default_cannot_depend_on_a_temporary_connection(self):
+        with self.host.start(NUNCHI_STORE="trivia.sqlite") as nunchi:
+            self.exchange(nunchi, "temporary-connection")
+            pair = self.exchange(nunchi, "session-only-connection")["provider"]
+            self.assertIsNone(self.contents())
+            self.refuse(nunchi, "session_only_connection", self.ENDPOINT, save=True,
+                        provider={"endpoint": "https://gateway.example/api/v1", "model": "m"})
+            # The session itself may use it.
+            self.assertEqual(self.result(nunchi.ask(call(1, provider=pair)))["provider"], pair)
+        self.assertIsNone(self.restarted())
+        with self.host.start(NUNCHI_STORE="trivia.sqlite") as nunchi:
+            self.exchange(nunchi, "persist-connection")
+        self.assertEqual(self.restarted(), pair)
+
+    def test_a_temporary_replacement_does_not_count_as_saved(self):
+        self.host.write_config(f'[connections.work]\nurl = "{self.URL}"\n')
+        with self.host.start() as nunchi:
+            self.result(nunchi.ask(call(1, connections={"work": LOCAL})))
+            self.refuse(nunchi, "session_only_connection", self.ENDPOINT, save=True,
+                        provider={"endpoint": LOCAL["url"], "model": "m"})
+            self.refuse(nunchi, "unknown_connection", self.ENDPOINT, save=True,
+                        provider={"endpoint": self.URL, "model": "m"})
+
+    def test_an_environment_definition_supports_a_saved_default(self):
+        env = {"NUNCHI_CONNECTIONS": json.dumps(CHAT)}
+        for endpoint in ("local-chat", LOCAL["url"]):
+            with self.subTest(endpoint=endpoint):
+                self.host = self.new_host()
+                pair = {"endpoint": endpoint, "model": "m"}
+                self.result(self.host.run(call(1, provider=pair, save=True), **env).replies[0])
+                self.assertEqual(tomllib.loads(self.host.config.read_text(encoding="utf-8")),
+                                 {"provider": pair})
+                self.assertEqual(self.restarted(**env), pair)
+        # The saved URL stays protected while the session uses another default.
+        with self.host.start(**env, NUNCHI_ENDPOINT="local-chat", NUNCHI_MODEL="m") as nunchi:
+            message = self.refuse(nunchi, "ambiguous_connection", "connections",
+                                  connections={"second": LOCAL}, save=True)
+            self.assertIn("saved default", message)
+
+    def test_the_environment_can_override_a_definition_in_the_same_save(self):
+        env = {"NUNCHI_CONNECTIONS": json.dumps(CHAT)}
+        moved = {"local-chat": {"url": self.URL}}
+        pair = {"endpoint": self.URL, "model": "m"}
+        with self.host.start(**env) as nunchi:
+            message = self.refuse(nunchi, "session_only_connection", self.ENDPOINT,
+                                  provider=pair, connections=moved, save=True)
+            self.assertIn("NUNCHI_CONNECTIONS", message)
+            # It works for this session alone.
+            self.result(nunchi.ask(call(1, provider=pair, connections=moved)))
+        self.assertIsNone(self.contents())
+
+    def test_a_hidden_saved_default_keeps_its_match(self):
+        self.host.write_config(
+            f'[provider]\nendpoint = "{self.URL}"\nmodel = "saved"\n'
+            f'[connections.work]\nurl = "{self.URL}"\n')
+        env = {"NUNCHI_ENDPOINT": "local-chat", "NUNCHI_MODEL": "m",
+               "NUNCHI_CONNECTIONS": json.dumps(CHAT)}
+        moved = {"work": {"url": "https://new.example"}}
+        with self.host.start(**env) as nunchi:
+            message = self.refuse(nunchi, "unknown_connection", "connections",
+                                  connections=moved, save=True)
+            self.assertIn("saved default", message)
+            self.refuse(nunchi, "ambiguous_connection", "connections",
+                        connections={"second": {"url": self.URL}}, save=True)
+            # The hidden default does not concern the session, and other changes still save.
+            self.result(nunchi.ask(call(1, connections=moved)))
+            self.result(nunchi.ask(call(2, connections={"more": LOCAL}, save=True)))
+            # A selection is checked although the environment hides it at the next start.
+            self.refuse(nunchi, "session_only_connection", self.ENDPOINT, save=True,
+                        provider={"endpoint": "https://new.example", "model": "m"})
+            replaced = {"endpoint": "work", "model": "m"}
+            self.result(nunchi.ask(call(3, connections=moved, provider=replaced, save=True)))
+        self.assertEqual(self.restarted(NUNCHI_CONNECTIONS=env["NUNCHI_CONNECTIONS"]), replaced)
+
+    def test_an_unresolved_default_allows_other_changes_and_repairs(self):
+        gateway = f'[connections.a]\nurl = "{self.URL}"\n[connections.b]\nurl = "{self.URL}"\n'
+        for endpoint, reason, repair in (
+            ("local-chat", "unknown_connection", CHAT),
+            (self.URL, "ambiguous_connection", {"b": LOCAL}),
+        ):
+            with self.subTest(reason=reason):
+                self.host = self.new_host()
+                pair = {"endpoint": endpoint, "model": "m"}
+                self.host.write_config(
+                    f'[provider]\nendpoint = "{endpoint}"\nmodel = "m"\n{gateway}')
+                with self.host.start() as nunchi:
+                    self.assertEqual(self.state(nunchi)["provider"], pair)
+                    for params in ({"store_path": "b"}, {"connections": {"more": {"url": "http://m"}}}):
+                        reply = nunchi.ask(call(1, save=True, **params))
+                        self.assertEqual(self.result(reply)["provider"], pair)
+                    # Selecting it again needs a match, even though it is already selected.
+                    self.refuse(nunchi, reason, self.ENDPOINT, provider=pair)
+                    result = self.result(nunchi.ask(call(2, connections=repair, save=True)))
+                    self.assertEqual(result["provider"], pair)
+                    # Once repaired it is protected.
+                    if endpoint == self.URL:
+                        self.refuse(nunchi, reason, "connections",
+                                    connections={"b": {"url": self.URL}})
+                self.assertEqual(self.restarted(), pair)
+
+    def test_the_file_is_checked_as_it_is_now(self):
+        with self.host.start() as nunchi:
+            self.result(nunchi.ask(call(1, connections=CHAT, save=True)))
+            for text, reason in (
+                ("", "session_only_connection"),
+                ('[connections.local-chat]\nurl = "http://a b"\n', "session_only_connection"),
+                (f'[connections.a]\nurl = "{LOCAL["url"]}"\n'
+                 f'[connections.b]\nurl = "{LOCAL["url"]}"\n', "ambiguous_connection"),
+            ):
+                with self.subTest(text=text):
+                    self.host.write_config(text)
+                    self.refuse(nunchi, reason, self.ENDPOINT, save=True,
+                                provider={"endpoint": LOCAL["url"], "model": "m"})
+            self.host.write_config("")
+            self.result(nunchi.ask(call(2, provider=PAIR, connections=CHAT, save=True)))
+        self.assertEqual(self.restarted(), PAIR)
 
 
 if __name__ == "__main__":

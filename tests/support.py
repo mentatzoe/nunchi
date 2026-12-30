@@ -186,6 +186,16 @@ class Case(ContractCase):
         )
         return error
 
+    def refused_selection(self, reply: Any, reason: str, field: str) -> str:
+        """Check a 1001 reply about the default provider and return its message."""
+        self.check("responses/configure", reply)
+        error = reply["error"]
+        self.assertEqual(error["code"], 1001)
+        self.assertEqual(error["data"], {
+            "code": "invalid_input", "part": "configure", "reason": reason,
+            "path": f"/params/{field}", "settings_changed": False})
+        return error["message"]
+
     def started(self, **env: str) -> tuple[dict[str, Any], str]:
         """Start a process. Return its configuration at that point and its diagnostics."""
         # No operation in this version only reads the configuration, so define a connection too.

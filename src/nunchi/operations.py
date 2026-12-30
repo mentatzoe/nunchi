@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from nunchi.configuration import Configuration, InvalidPathError, Settings
+from nunchi.configuration import Configuration, InvalidPathError, SelectionError, Settings
 from nunchi.contract import (
     INVALID_PARAMETER,
     ConfigureParams,
@@ -21,7 +21,7 @@ from nunchi.userfile import SaveError
 log = logging.getLogger("nunchi")
 
 INVALID_PARAMS = -32602
-APPLICATION_CODES = {"storage_unavailable": 1004, "cancelled": 1008}
+APPLICATION_CODES = {"invalid_input": 1001, "storage_unavailable": 1004, "cancelled": 1008}
 
 
 class Effect(Enum):
@@ -51,7 +51,15 @@ class OperationError(Exception):
 
 
 class ParameterError(Exception):
-    """Invalid parameters that only the handler could detect."""
+    """Malformed parameters that only the handler could detect."""
+
+    def __init__(self, problem: Problem) -> None:
+        super().__init__(problem.message)
+        self.problem = problem
+
+
+class InputError(Exception):
+    """Well-formed parameters that break a rule of the operation."""
 
     def __init__(self, problem: Problem) -> None:
         super().__init__(problem.message)
@@ -91,10 +99,19 @@ class Operation[P: BaseModel, R: BaseModel]:
         return self._invalid(pointer("params", *problem.location), problem)
 
     def _invalid(self, path: str, problem: Problem) -> RpcError:
-        data: dict[str, Any] = {"reason": problem.reason, "path": path}
+        return RpcError(INVALID_PARAMS, problem.message, self._details(path, problem))
+
+    def _details(self, path: str, problem: Problem) -> dict[str, Any]:
+        details: dict[str, Any] = {"reason": problem.reason, "path": path}
         if self.effect is Effect.SETTINGS:
-            data["settings_changed"] = False
-        return RpcError(INVALID_PARAMS, problem.message, data)
+            details["settings_changed"] = False
+        return details
+
+    def refused(self, problem: Problem) -> RpcError:
+        """Report well-formed input that breaks a rule, with the field to correct."""
+        error = self.failed("invalid_input", problem.message)
+        details = self._details(pointer("params", *problem.location), problem)
+        return RpcError(error.code, error.message, {**(error.data or {}), **details})
 
     def failed(self, name: str, message: str) -> RpcError:
         """Report an application error against this operation."""
@@ -112,6 +129,8 @@ async def _configure(context: Context, params: ConfigureParams) -> ConfigureResu
     except InvalidPathError as error:
         problem = Problem(INVALID_PARAMETER, ("store_path",), str(error))
         raise ParameterError(problem) from None
+    except SelectionError as error:
+        raise InputError(error.problem) from None
     except SaveError as error:
         log.error("The user file could not be saved: %s.", error)
         raise OperationError(

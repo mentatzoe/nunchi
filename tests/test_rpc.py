@@ -314,7 +314,7 @@ class Concurrency(unittest.IsolatedAsyncioTestCase, Case):
         operations = {name: Operation(name, Nothing, Report, Effect.NONE, handler)
                       for name, handler in handlers.items()}
         initial = Configuration("/a", None, {})
-        self.settings = Settings(initial, self.host.work, Path(self.host.config))
+        self.settings = Settings(initial, self.host.work, Path(self.host.config), {})
         self.session = Session(operations | {"configure": CONFIGURE}, self.settings,
                                lambda line: self.sent.append(json.loads(line)))
 
