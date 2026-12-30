@@ -49,6 +49,7 @@ class Baseline(unittest.TestCase):
         calls = list(map(json.loads, output.splitlines()))
         for call in calls:
             schema("requests").validate(call)
+            self.assertIsInstance(call["id"], str)
         self.assertEqual(calls[0]["method"], "set_room")
         self.assertEqual(calls[0]["params"], case["room"])
         self.assertTrue(all(c["method"] == "set_participant" for c in calls[1:-2]))
@@ -110,12 +111,32 @@ class Baseline(unittest.TestCase):
         ):
             with self.subTest(line=line), self.assertRaises((ValueError, AssertionError, ValidationError)):
                 decode(line)
-        replies = [good, good | {"id": "1"}]
+        replies = [good | {"id": 1}, good | {"id": "1"}]
         self.assertEqual(by_id(replies, "1", 1)["1"], replies[1])
         with self.assertRaises(AssertionError):
-            by_id([good, good], 1, 2)
+            by_id([replies[0], replies[0]], 1, 2)
         with self.assertRaises(AssertionError):
             parameter_error(example("variants/unsafe-provider")["response"], "/params")
+
+    def test_number_token_rule_applies_only_to_ids(self):
+        # Preserve the published fractional score and confidence. No assessment
+        # or store operation is run by the foundation suite.
+        schema("responses").validate(example("recognise")["response"])
+        batch = example("variants/batch")
+        schema("responses").validate(batch["response"])
+        replies = by_id(batch["response"], *(call["id"] for call in batch["request"]))
+        for call in batch["request"]:
+            schema("responses/" + call["method"]).validate(replies[call["id"]])
+
+        error = {"code": -32600, "message": "Invalid request", "data": {"fraction": 0.25}}
+        valid = {"jsonrpc": "2.0", "id": None, "error": error}
+        self.assertEqual(decode(encoded(valid)), valid)
+        for item in (example("configure")["response"], valid):
+            for token in (b"1.0", b"1e0", b"1.0000000000000001", b"1e-400"):
+                raw = encoded(item | {"id": "TOKEN"}).replace(b'"TOKEN"', token)
+                for line in (raw, b"[" + encoded(valid).rstrip() + b"," + raw.rstrip() + b"]\n"):
+                    with self.subTest(line=line), self.assertRaises(ValidationError):
+                        decode(line)
 
     def test_evaluation_file_detection(self):
         archive = io.BytesIO()
@@ -174,6 +195,12 @@ class PipeChecks(unittest.IsolatedAsyncioTestCase):
         case = example("configure")
         async with self.playback(encoded(case["response"])) as rpc:
             self.assertEqual(success(await rpc.exchange(case["request"])), case["response"]["result"])
+
+    async def test_decimal_reply_cannot_match_integer_call(self):
+        case = example("configure")
+        async with self.playback(encoded(case["response"] | {"id": 1.0})) as rpc:
+            with self.assertRaises((AssertionError, ValidationError)):
+                await rpc.exchange(case["request"] | {"id": 1})
 
     async def test_missing_extra_and_mismatched_responses_fail(self):
         case = example("configure")

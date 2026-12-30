@@ -80,7 +80,7 @@ def run(args, work):
     if not exe.is_file() or not os.access(exe, os.X_OK):
         sys.exit(f"No executable nunchi command installed by {wheel.name}")
     env.update(ACCEPTANCE_COMMAND=str(exe), ACCEPTANCE_WHEEL=str(wheel), ACCEPTANCE_PYTHON=str(product))
-    tests("test_package", "test_rpc", "test_startup", "test_configure")
+    tests("test_package", "test_rpc", "test_startup", "test_configure", "test_connections")
 
 
 def main():

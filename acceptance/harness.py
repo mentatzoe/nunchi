@@ -21,6 +21,14 @@ TIMEOUT = 15  # Test harness watchdog, not an application latency requirement.
 KEY = "SYNTHETIC_KEY_75c63"
 REJECTED = "REJECTED_VALUE_eba91"
 PROBE = {"observe": {"url": "https://observe.example/v1"}}
+FORMATS = FormatChecker()
+
+
+@FORMATS.checks("nunchi-rpc-id")
+def rpc_id(value):
+    # json.loads preserves an integer token as int, but decimals and exponents
+    # become floats. Even a float equal to an integer is not an RPC ID.
+    return type(value) in (int, str)
 
 
 def example(name):
@@ -38,7 +46,7 @@ def registry():
 @cache
 def schema(name, fragment=""):
     uri = (API / (name + ".schema.json")).as_uri() + fragment
-    return Draft202012Validator({"$ref": uri}, registry=registry(), format_checker=FormatChecker())
+    return Draft202012Validator({"$ref": uri}, registry=registry(), format_checker=FORMATS)
 
 
 def request(identity, **params):
@@ -76,7 +84,11 @@ def by_id(replies, *expected):
     if not isinstance(replies, list):
         raise AssertionError("Expected a batch array")
     ids = [reply["id"] for reply in replies]
-    if len(ids) != len(expected) or len(set(ids)) != len(ids) or set(ids) != set(expected):
+    if (
+        len(ids) != len(expected)
+        or len(set(ids)) != len(ids)
+        or {(type(i), i) for i in ids} != {(type(i), i) for i in expected}
+    ):
         raise AssertionError(f"Expected IDs {expected!r}, got {ids!r}")
     return {reply["id"]: reply for reply in replies}
 
@@ -121,7 +133,11 @@ class Session:
     async def exchange(self, call):
         await self.send(call)
         reply = await self.receive()
-        if not isinstance(reply, dict) or reply["id"] != call["id"]:
+        if (
+            not isinstance(reply, dict)
+            or type(reply["id"]) is not type(call["id"])
+            or reply["id"] != call["id"]
+        ):
             raise AssertionError(f"Expected one reply for {call['id']!r}, got {reply!r}")
         return reply
 
@@ -193,6 +209,9 @@ class Host:
         self.config.parent.mkdir(parents=True, exist_ok=True)
         self.config.write_text(contents, encoding="utf-8")
 
+    def config_bytes(self):
+        return self.config.read_bytes() if self.config.exists() else None
+
     def saved(self):
         contents = self.config.read_bytes()
         check_private(contents, "user file")
@@ -200,10 +219,13 @@ class Host:
         check_private(encoded(saved), "parsed user file")
         return saved
 
-    def check_files(self):
+    def check_files(self, *rejected):
         for path in self.root.rglob("*"):
             if path.is_file() and not path.is_symlink():
-                check_private(path.read_bytes(), path.name)
+                contents = path.read_bytes()
+                check_private(contents, path.name)
+                if any(text and text.encode() in contents for text in rejected):
+                    raise AssertionError(f"Exposed a rejected name in {path.name}")
 
 
 class RpcCase(unittest.IsolatedAsyncioTestCase):
@@ -224,3 +246,31 @@ class RpcCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result, {"store_path": str(path), "provider": provider, "connections": connections}
         )
+
+    def assertConnectionError(self, reply, reason, params):
+        path = "/params/provider/endpoint" if "provider" in params else "/params/connections"
+        data = failure(reply, 1001)
+        self.assertEqual(data["code"], "invalid_input")
+        self.assertEqual(data["part"], "configure")
+        self.assertEqual(data["reason"], reason)
+        self.assertEqual(data["path"], path)
+        self.assertIs(data["settings_changed"], False)
+
+    async def assertConnectionRejected(self, host, rpc, active, reason, **params):
+        call = request("reject", **params)
+        # This must be a well-formed patch, distinct from parameter validation.
+        schema("requests/configure").validate(call)
+        before = host.config_bytes()
+        reply = await rpc.exchange(call)
+        after = host.config_bytes()
+        observed = await rpc.observe()
+        expected = active | {"connections": active["connections"] | PROBE}
+        if "result" in reply:
+            self.fail(
+                f"Expected 1001 {reason}, got success. "
+                f"Active settings changed: {observed != expected}. File changed: {before != after}."
+            )
+        self.assertConnectionError(reply, reason, params)
+        self.assertEqual(after, before)
+        self.assertEqual(observed, expected)
+        self.assertEqual(host.config_bytes(), before)

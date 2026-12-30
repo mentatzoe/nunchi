@@ -4,6 +4,7 @@ from harness import REJECTED
 
 
 URL = "https://gateway.example/team/v1"
+INVALID_NAMES = ("", "https://invalid-name.example", "//host")
 PAIR = {"endpoint": "work", "model": "model-1"}
 WORK = {
     "url": URL,
@@ -76,9 +77,8 @@ def invalid_changes():
         yield {"provider": PAIR | {"endpoint": url}}, "/params/provider/endpoint", "invalid_endpoint"
     for connections in ({}, [], None):
         yield {"connections": connections}, "/params/connections", None
-    for name in ("", "https://gateway.example", "//host"):
-        pointer = name.replace("/", "~1")
-        yield {"connections": {name: WORK}}, "/params/connections/" + pointer, None
+    for name in INVALID_NAMES:
+        yield {"connections": {name: WORK}}, "/params/connections", "invalid_parameter"
     for definition, suffix in bad_definitions():
         suffixes = (suffix,) if isinstance(suffix, str) else suffix
         pointers = tuple("/params/connections/work" + end for end in suffixes)

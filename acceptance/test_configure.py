@@ -6,7 +6,7 @@ import os
 import unittest
 from contextlib import contextmanager
 
-from cases import PAIR, URL, WORK, rejected_calls
+from cases import INVALID_NAMES, PAIR, URL, WORK, rejected_calls
 from harness import (
     KEY,
     PROBE,
@@ -32,6 +32,17 @@ protocol = "anthropic_messages"
 workspace_id = "workspace_2"
 schema_models = ["model-1"]
 """
+
+
+def correct_field(call, path, value):
+    """Follow the returned JSON Pointer and replace an existing object field."""
+    *parents, key = (part.replace("~1", "/").replace("~0", "~") for part in path.split("/")[1:])
+    field = call
+    for token in parents:
+        field = field[token]
+    if key not in field:
+        raise AssertionError(f"Pointer does not resolve: {path}")
+    field[key] = value
 
 
 @contextmanager
@@ -128,40 +139,13 @@ class Configure(RpcCase):
                 with self.subTest(endpoint=endpoint):
                     pair = {"endpoint": endpoint, "model": "same-model"}
                     result = await rpc.configure(provider=pair)
-                    # The schema allows either representation of a unique binding.
-                    selected = result["provider"]
-                    choices = [pair]
-                    if endpoint == connections["analysis"]["url"]:
-                        choices.append(pair | {"endpoint": "analysis"})
-                    self.assertIn(selected, choices)
-                    self.assertState(result, self.host.default, connections, selected)
+                    self.assertState(result, self.host.default, connections, pair)
                     self.assertState(
                         await rpc.configure(connections=connections),
                         self.host.default,
                         connections,
-                        selected,
+                        pair,
                     )
-
-    async def test_selection_never_creates_or_guesses_a_binding(self):
-        # The contracts defer some resolution failures to execution. Test the
-        # invariant shared by an early refusal and a deferred lookup.
-        shared = {"one": {"url": URL}, "two": {"url": URL, "protocol": "responses"}}
-        for selector in (URL, "https://unregistered.example/v1", "unknown-name"):
-            with self.subTest(selector=selector):
-                host = self.new_host()
-                async with self.rpc(host) as rpc:
-                    await rpc.configure(connections=shared)
-                    pair = {"endpoint": selector, "model": "m"}
-                    reply = await rpc.exchange(request(7, provider=pair))
-                    if "result" in reply:
-                        selected = success(reply)["provider"]
-                        self.assertIn(selected, [None, pair])
-                        self.assertState(success(reply), host.default, shared, selected)
-                    else:
-                        self.assertNotIn(reply["error"]["code"], (-32700, -32600, -32601, -32603))
-                        selected = None
-                    self.assertState(await rpc.observe(), host.default, shared | PROBE, selected)
-                self.assertFalse(host.config.exists())
 
     async def test_whole_entry_replacement_and_selective_persistence(self):
         host = self.host
@@ -215,6 +199,7 @@ class Configure(RpcCase):
         host = self.host
         host.write(TOML)
         previous = host.saved()
+        original = host.config.read_bytes()
         async with self.rpc(WORK_KEY=KEY) as rpc:
             # Distinct in-memory values catch rollback to disk instead of to the active state.
             active = {"endpoint": "work", "model": "active"}
@@ -224,7 +209,7 @@ class Configure(RpcCase):
                     call = request(index, **params)
                     reply = await rpc.exchange(call)
                     parameter_error(reply, pointer, reason)
-                    self.assertEqual(host.saved(), previous)
+                    self.assertEqual(host.config.read_bytes(), original)
                     self.assertState(await rpc.observe(), host.cwd / "live.sqlite", BASE | PROBE, active)
             corrected = {"endpoint": "work", "model": "fixed"}
             self.assertState(
@@ -236,15 +221,57 @@ class Configure(RpcCase):
         self.assertEqual(host.saved(), previous | {"provider": corrected})
         host.check_files()
 
+    async def test_rejected_name_or_url_is_private_and_correctable(self):
+        # A rejected name points to the container. A valid name must be
+        # preserved and escaped when the rejected value is a field below it.
+        good = {"work/eu~1": {"url": URL}}
+        cases = [("name", None), ("url", None)] + [("name", name) for name in INVALID_NAMES]
+        for variant, name in cases:
+            with self.subTest(variant=variant, name=name):
+                host = self.new_host()
+                host.write(TOML)
+                original = host.config.read_bytes()
+                case = example(f"variants/invalid-connection-{variant}")
+                call = case["request"]
+                if name is not None:
+                    call["params"]["connections"] = {name: WORK}
+                rejected = tuple(call["params"]["connections"]) if variant == "name" else ()
+                async with self.rpc(host) as rpc:
+                    await rpc.configure(store_path="live.sqlite")
+                    reply = await rpc.exchange(call)
+                    self.assertEqual(failure(reply, -32602), case["response"]["error"]["data"])
+                    self.assertEqual(host.config.read_bytes(), original)
+                    self.assertState(await rpc.observe(), host.cwd / "live.sqlite", BASE | PROBE, PAIR)
+                    async with self.rpc(host) as restarted:
+                        self.assertState(
+                            await restarted.observe(),
+                            host.config.parent / "file.sqlite",
+                            BASE | PROBE,
+                            PAIR,
+                        )
+                    correct_field(call, reply["error"]["data"]["path"], URL if variant == "url" else good)
+                    retry = success(await rpc.exchange(call))
+                    self.assertState(retry, host.cwd / "live.sqlite", BASE | PROBE | good, PAIR)
+                for key in rejected:
+                    if key:
+                        self.assertNotIn(key, json.dumps(reply))
+                        self.assertNotIn(key, rpc.stderr)
+                self.assertEqual(host.saved()["connections"], BASE | good)
+                host.check_files(*rejected)
+
     async def test_published_failures_and_retry_at_escaped_pointer(self):
         host = self.host
         host.write(TOML)
+        original = host.config.read_bytes()
         async with self.rpc() as rpc:
+            await rpc.configure(store_path="live.sqlite")
             for name in ("unsafe-provider", "incomplete-provider"):
                 case = example("variants/" + name)
                 reply = await rpc.exchange(case["request"])
                 expected = case["response"]["error"]
                 self.assertEqual(failure(reply, expected["code"]), expected["data"])
+                self.assertEqual(host.config.read_bytes(), original)
+                self.assertState(await rpc.observe(), host.cwd / "live.sqlite", BASE | PROBE, PAIR)
             name = "a/b~c"
             params = {"connections": {name: {"url": URL, "key_env": "not-valid!"}}, "save": True}
             path = "/params/connections/a~1b~0c/key_env"
@@ -253,13 +280,9 @@ class Configure(RpcCase):
             again = by_id(await rpc.receive(), 2)[2]
             parameter_error(again, path, reason)
             self.assertEqual(host.saved()["connections"], BASE)
-            self.assertState(await rpc.observe(), host.config.parent / "file.sqlite", BASE | PROBE, PAIR)
+            self.assertState(await rpc.observe(), host.cwd / "live.sqlite", BASE | PROBE, PAIR)
             corrected = request(3, **params)
-            field = corrected
-            *parents, key = path.split("/")[1:]
-            for token in parents:
-                field = field[token.replace("~1", "/").replace("~0", "~")]
-            field[key] = "NOW_VALID"
+            correct_field(corrected, path, "NOW_VALID")
             result = success(await rpc.exchange(corrected))
             self.assertEqual(result["connections"][name]["key_env"], "NOW_VALID")
         host.check_files()

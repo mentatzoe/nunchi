@@ -16,6 +16,19 @@ ENV = r"(?i)NUNCHI_(?:STORE|MODEL|ENDPOINT|CONNECTIONS)|\benv(?:ironment)?\b"
 BINDINGS = {"work": {"url": URL}}
 TABLE = f'[connections.work]\nurl = "{URL}"\n'
 DEFAULT = '[provider]\nendpoint = "work"\nmodel = "model-1"\n'
+MISSING = "missing-startup-name"
+SECOND = f'[connections.other]\nurl = "{URL}"\n'
+REASONS = {
+    MISSING: (
+        r"(?i)unknown|unregistered|not (?:found|defined|configured)|no (?:matching )?(?:connection|match)"
+        r"|zero matches|does(?:n't| not) match|matches (?:nothing|none|no )"
+    ),
+    URL: r"(?i)ambiguous|several|multiple|more than one|not unique",
+}
+CORRECTION = (
+    r"(?i)\b(?:select|choose|specify|use|define|add|register|configure|set|change|supply|"
+    r"provide|correct|update|remove|try|check|fix)\b"
+)
 
 
 class Startup(RpcCase):
@@ -112,6 +125,72 @@ class Startup(RpcCase):
                         )
                     self.assertRegex(rpc.stderr, source)
                     self.assertIn(missing, rpc.stderr.lower())
+
+    async def test_unresolved_winner_stays_visible_and_can_be_repaired(self):
+        for source in (ENV, DOT, FILE):
+            for selector, reason in REASONS.items():
+                with self.subTest(source=source, selector=selector):
+                    host = self.new_host()
+                    pair = {"endpoint": selector, "model": "private-startup-model"}
+                    winner = f'[provider]\nendpoint = "{selector}"\nmodel = "{pair["model"]}"\n'
+                    definitions = BINDINGS if selector == MISSING else BINDINGS | {"other": {"url": URL}}
+                    host.write(
+                        (winner if source == FILE else DEFAULT)
+                        + TABLE
+                        + (SECOND if selector == URL else "")
+                    )
+                    original = host.config.read_bytes()
+                    env = {"NUNCHI_ENDPOINT": selector, "NUNCHI_MODEL": pair["model"]}
+                    if source == DOT:
+                        host.dotenv.write_text(
+                            f"NUNCHI_ENDPOINT={selector}\nNUNCHI_MODEL={pair['model']}\n", encoding="utf-8"
+                        )
+                    async with self.rpc(host, **(env if source == ENV else {})) as rpc:
+                        active = await rpc.configure(store_path="before")
+                        self.assertState(active, host.cwd / "before", definitions, pair)
+                        if selector == MISSING:
+                            repair = {MISSING: {"url": "https://repair.example/v1"}}
+                            result = await rpc.configure(connections=repair)
+                            definitions = definitions | repair
+                        else:
+                            pair = pair | {"endpoint": "work"}
+                            result = await rpc.configure(provider=pair)
+                        self.assertState(result, host.cwd / "before", definitions, pair)
+                        self.assertState(
+                            await rpc.configure(store_path="after"), host.cwd / "after", definitions, pair
+                        )
+                    self.assertEqual(host.config.read_bytes(), original)
+                    self.assertNotIn(selector, rpc.stderr)
+                    self.assertNotIn(pair["model"], rpc.stderr)
+                    self.assertRegex(rpc.stderr, source)
+                    self.assertRegex(rpc.stderr, reason)
+                    self.assertRegex(rpc.stderr, CORRECTION)
+
+    async def test_explicitly_reselecting_an_unresolved_default_requires_a_match(self):
+        for selector, reason in ((MISSING, "unknown_connection"), (URL, "ambiguous_connection")):
+            with self.subTest(reason=reason):
+                host = self.new_host()
+                host.write(DEFAULT + TABLE + (SECOND if selector == URL else ""))
+                definitions = BINDINGS if selector == MISSING else BINDINGS | {"other": {"url": URL}}
+                env = {"NUNCHI_ENDPOINT": selector, "NUNCHI_MODEL": "startup-model"}
+                pair = {"endpoint": selector, "model": env["NUNCHI_MODEL"]}
+                async with self.rpc(host, **env) as rpc:
+                    active = await rpc.configure(store_path="temporary")
+                    self.assertState(active, host.cwd / "temporary", definitions, pair)
+                    await self.assertConnectionRejected(host, rpc, active, reason, provider=pair, save=True)
+                async with self.rpc(host, **env) as restarted:
+                    self.assertState(await restarted.observe(), host.default, definitions | PROBE, pair)
+
+    async def test_unique_default_with_missing_key_is_usable_for_configuration(self):
+        self.host.write(DEFAULT + TABLE + 'key_env = "UNSET_CHAT_KEY"\n')
+        definitions = {"work": {"url": URL, "key_env": "UNSET_CHAT_KEY"}}
+        async with self.rpc() as rpc:
+            self.assertState(await rpc.configure(store_path="a"), self.host.cwd / "a", definitions, PAIR)
+            self.assertState(await rpc.configure(provider=PAIR), self.host.cwd / "a", definitions, PAIR)
+        self.assertNotRegex(
+            rpc.stderr,
+            r"(?i)missing (?:api )?(?:key|credential)|UNSET_CHAT_KEY.*(?:unset|not set|missing)|unknown_connection|ambiguous_connection",
+        )
 
     async def test_validate_only_selected_values(self):
         host = self.host
