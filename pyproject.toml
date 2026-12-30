@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.33,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nunchi"
+version = "0.1.0.dev0"
+description = "Social readings of shared conversations, over JSON-RPC"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14,<3",
+    "python-dotenv>=1.2,<2",
+    "tomlkit>=0.15,<1",
+]
+
+[project.scripts]
+nunchi = "nunchi.cli:main"
+
+[dependency-groups]
+# The tests build the archives without a network, so they need the build backend installed.
+dev = ["hatchling>=1.33,<2", "mypy==2.5.0", "ruff==0.17.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nunchi"]
+
+# Name what ships. Evaluation data, contract checks and tests stay out of both archives.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/nunchi", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+include = ["src/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+files = ["src"]
