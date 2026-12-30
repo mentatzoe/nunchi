@@ -165,7 +165,7 @@ After all three writes succeed, send the following request as one line. The exam
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 8,
+  "id": "req-8",
   "method": "request_reading",
   "params": {
     "participant": "Codex",
@@ -179,7 +179,7 @@ After all three writes succeed, send the following request as one line. The exam
 }
 ```
 
-The reply carries ID 8. The result identifies `question` as the sole target. It includes `offer`, `reply` and `question` as evidence. A timed-out excerpt tone assessment appears inside that result. A missing target fails the operation with `not_found`.
+The reply carries ID `"req-8"`. The result identifies `question` as the sole target. It includes `offer`, `reply` and `question` as evidence. A timed-out excerpt tone assessment appears inside that result. A missing target fails the operation with `not_found`.
 
 ## Selecting records
 
@@ -374,7 +374,7 @@ Use [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with the line framing 
 
 **Request IDs.** Accept JSON strings and integer literals. Check each ID before dispatch, including in batches. Reject decimal and exponent notation before numeric conversion. Preserve integer precision and distinguish numbers from strings. For an invalid or conflicting active ID return `-32600` with `id: null`. Leave other calls intact. A missing ID denotes a notification. Only `$/cancelRequest` has an effect. Ignore invalid `params.id` values silently. Match valid targets by type and value.
 
-**Cancellation example.** A notification with method `$/cancelRequest` and params `{"id":8}` asks Nunchi to stop request 8. If it succeeds, the original call receives error 1008. If request 8 already completed, its result stands. No second reply is sent.
+**Cancellation example.** Send `$/cancelRequest` with params `{"id":"req-8"}` to cancel the reading. Successful cancellation returns error 1008 on the original call. If the call already completed, its result stands. The notification receives no reply.
 
 ## Verification
 

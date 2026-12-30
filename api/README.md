@@ -145,7 +145,7 @@ The schemas describe shape. Check identity, ordering, field interactions and sto
 
 ## Request IDs
 
-Use a JSON string or an integer literal. An ID identifies one outstanding call. The reply preserves its type and exact value. Use the same ID in `$/cancelRequest` under `params.id`.
+Use a JSON string or an integer literal to identify one outstanding call. The reply preserves its type and exact value. The operation examples use strings such as `"req-8"`. The [batch example](examples/variants/batch.json) shows how to match replies to `"7"` and `7` when they arrive in reverse order. To cancel a call, send its ID unchanged in `params.id` of `$/cancelRequest`.
 
 | ID on the wire | Behaviour |
 | --- | --- |

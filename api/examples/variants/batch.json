@@ -2,7 +2,7 @@
   "request": [
     {
       "jsonrpc": "2.0",
-      "id": 7,
+      "id": "7",
       "method": "fetch",
       "params": {
         "reference": {
@@ -14,7 +14,7 @@
     },
     {
       "jsonrpc": "2.0",
-      "id": 11,
+      "id": 7,
       "method": "list_rooms",
       "params": {}
     }
@@ -22,7 +22,7 @@
   "response": [
     {
       "jsonrpc": "2.0",
-      "id": 11,
+      "id": 7,
       "result": [
         {
           "room_id": "Trivia",
@@ -36,7 +36,7 @@
     },
     {
       "jsonrpc": "2.0",
-      "id": 7,
+      "id": "7",
       "result": {
         "reference": {
           "kind": "event",

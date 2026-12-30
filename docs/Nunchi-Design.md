@@ -131,7 +131,7 @@ For example, to retrieve Alice’s question, send this request on one line. The 
 
 ```text
 {
-  "jsonrpc": "2.0", "id": 7,
+  "jsonrpc": "2.0", "id": "req-7",
   "method": "fetch",
   "params": {
     "reference": {
@@ -146,7 +146,7 @@ Success returns `result`. If the event has never been recorded, the reply carrie
 
 ```text
 {
-  "jsonrpc": "2.0", "id": 7,
+  "jsonrpc": "2.0", "id": "req-7",
   "error": {
     "code": 1002, "message": "Event not found",
     "data": {

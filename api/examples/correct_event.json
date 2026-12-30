@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 178,
+    "id": "req-178",
     "method": "correct_event",
     "params": {
       "expected": {
@@ -24,7 +24,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 178,
+    "id": "req-178",
     "result": {
       "event": {
         "kind": "event",

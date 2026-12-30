@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 1,
+    "id": "req-1",
     "method": "configure",
     "params": {
       "store_path": "trivia.sqlite",
@@ -19,7 +19,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 1,
+    "id": "req-1",
     "result": {
       "store_path": "/home/alice/project/trivia.sqlite",
       "provider": {

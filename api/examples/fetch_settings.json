@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 17,
+    "id": "req-17",
     "method": "fetch_settings",
     "params": {
       "room_id": "Trivia",
@@ -10,7 +10,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 17,
+    "id": "req-17",
     "result": {
       "settings": {
         "recognition": {

@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 22,
+    "id": "req-22",
     "method": "delete_participant",
     "params": {
       "participant_id": "Codex"
@@ -9,7 +9,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 22,
+    "id": "req-22",
     "result": null
   }
 }

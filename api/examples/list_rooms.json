@@ -1,13 +1,13 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 11,
+    "id": "req-11",
     "method": "list_rooms",
     "params": {}
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 11,
+    "id": "req-11",
     "result": [
       {
         "room_id": "Trivia",

@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 8,
+    "id": "req-8",
     "method": "request_reading",
     "params": {
       "participant": "Codex",
@@ -17,7 +17,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 8,
+    "id": "req-8",
     "result": {
       "room_id": "Trivia",
       "participant": "Codex",

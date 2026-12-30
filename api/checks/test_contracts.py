@@ -116,6 +116,7 @@ class Exchanges(ContractCase):
                 for call in requests:
                     reply = by_id[call["id"]]
                     if path.parent == API / "examples":
+                        self.assertIsInstance(call["id"], str)
                         self.assertEqual(call["method"], path.stem)
                         self.assertIn("result", reply)
                     self.check_pair(call, reply, valid, path.stem)
@@ -311,14 +312,29 @@ class Protocol(ContractCase):
                 error = dict(jsonrpc="2.0", id=call["id"], error=dict(code=-32600, message="Invalid ID"))
                 self.check("responses", error, valid or token == "null")
 
-    def test_ids_preserve_type_and_value(self):
-        ids = json.loads('[2, "2", "2.0", 9007199254740992, 9007199254740993]')
-        self.assertEqual(len(set(ids)), len(ids))
+    def test_operation_id_types(self):
         for method in METHODS:
-            with self.subTest(method=method):
-                pair = example(method)
-                self.check(f"requests/{method}", pair["request"] | {"id": 2.0}, False)
-                self.check(f"responses/{method}", pair["response"] | {"id": 2.0}, False)
+            pair = example(method)
+            for value in (2, "2", "2.0", "日本語 🌱", 9007199254740992, 9007199254740993, 2.0):
+                with self.subTest(method=method, value=value):
+                    valid = type(value) is not float
+                    self.check(f"requests/{method}", pair["request"] | {"id": value}, valid)
+                    self.check(f"responses/{method}", pair["response"] | {"id": value}, valid)
+
+    def test_mixed_batch_matches_by_id(self):
+        pair = variant("batch")
+        calls = pair["request"]
+        self.assertEqual([call["id"] for call in calls], ["7", 7])
+        self.assertEqual([reply["id"] for reply in pair["response"]], [7, "7"])
+        for call, reply in zip(calls, reversed(pair["response"]), strict=True):
+            self.assertEqual(reply, example(call["method"])["response"] | {"id": call["id"]})
+
+    def test_cancel_reading_by_string_id(self):
+        reading = example("request_reading")["request"]
+        cancel = variant("cancel-notification")
+        self.assertEqual(cancel["params"]["id"], reading["id"])
+        self.assertEqual(variant("cancelled")["request"], reading)
+        self.assertNotIn("id", cancel)
 
     def test_invalid_envelopes_and_arguments(self):
         for method in METHODS:

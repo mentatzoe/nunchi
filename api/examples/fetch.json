@@ -1,7 +1,7 @@
 {
   "request": {
     "jsonrpc": "2.0",
-    "id": 7,
+    "id": "req-7",
     "method": "fetch",
     "params": {
       "reference": {
@@ -13,7 +13,7 @@
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 7,
+    "id": "req-7",
     "result": {
       "reference": {
         "kind": "event",
